@@ -273,6 +273,9 @@ ${TABLE_HELP}
 
 ${world.seed.play === "classic" ? CLASSIC_RULES : FREE_RULES}
 
+## Die Uhr führt das Programm
+Die Zeit dieser Welt zählt in ${p.time?.unitPlural || "Zeiteinheiten"}. Jede Einheit hat sechs Abschnitte; der Erzähler sagt bei jeder Handlung, wie viele sie kostet, und wenn eine Einheit um ist, geschieht, was im Kalender fällig war. Führe darum keinen eigenen Wert ein, der Tage, Stunden oder vergangene Zeit zählt. Wo ein Verfahren Zeit kostet oder an eine Frist gebunden ist, nenne Abschnitte oder ganze Einheiten (eine kurze Rast etwa 1 Abschnitt, eine lange 3).
+
 ## Die Welt
 ${json({ title: p.title, pitch: p.pitch, tone: p.tone, scale: p.scale, time: p.time, pressure: p.pressure, kinds: p.kinds.map((k) => ({ id: k.id, plural: k.plural, form: k.form, text: k.text })) })}
 

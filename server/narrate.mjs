@@ -356,6 +356,7 @@ ${figureOf(world).name} ist hier: ${place ? place.name : "?"}. Die Spielerin sch
 
 ## Die Welt
 ${JSON.stringify({ title: p.title, pitch: p.pitch, tone: p.tone, time: p.time, pressure: p.pressure })}
+Die Uhr führt das Programm: Jede Zeiteinheit hat sechs Abschnitte. Wo das Verfahren Zeit kostet, nenne Abschnitte; führe keinen eigenen Zeitzähler ein.
 
 ## Werte, die es schon gibt
 ${bullet(world.traits.map((t) => `${t.id} · ${t.name} (${t.form}${t.form === "merkmal" ? "" : `, ${t.min} bis ${t.max}`}): ${t.text}`))}
