@@ -250,7 +250,8 @@ Diese Welt wird auf einem vertrauten Gerüst gespielt. Übernimm es vollständig
 - Verfahren „Probe" (allgemein, bekannt): 1W20 + Eigenschaft + passende Fertigkeit gegen eine Schwierigkeit: 8 leicht, 12 mittel, 16 schwer, 20 kaum zu schaffen. Bei Vorteil werden zwei W20 geworfen und der höhere zählt, bei Nachteil der niedrigere. Eine gewürfelte 1 misslingt immer und kostet etwas, eine gewürfelte 20 gelingt immer und bringt etwas dazu.
 - Verfahren „Kampf" (allgemein, bekannt): in Runden. Wer zuerst handelt, entscheidet 1W20 + Gewandtheit. Angriff: 1W20 + Eigenschaft + Fertigkeit gegen die Abwehr des Ziels. Ein Treffer kostet das Ziel Schadenswürfel nach Waffe (1W4 bis 1W12, dazu die Körperkraft bei Hieb und Stoss) von dem Wert, der Schaden aufnimmt. Bei 0 liegt eine Figur am Boden; was dann geschieht, steht unter den Ausgängen, und einer davon ist der Tod der Spielfigur. Vor jeder Runde kann die Spielfigur aufgeben oder fliehen.
 - Verfahren „Rast" (allgemein, bekannt): was eine kurze und was eine lange Rast zurückgibt und was sie in dieser Welt kostet (Zeit, Vorräte, Sicherheit).
-- Verfahren „Aufstieg" (allgemein, bekannt): wofür es Erfahrung gibt; bei voller Leiste steigt die Stufe, die Leiste fällt auf 0, und eine Fertigkeit oder der Schadenswert wächst.
+- Verfahren „Aufstieg" (allgemein, bekannt): wofür es Erfahrung gibt; bei voller Leiste steigt die Stufe, die Leiste fällt auf 0, und eine Fertigkeit oder der Schadenswert wächst, oder die Figur lernt ein Können, wenn diese Welt welches hat.
+- Rast und Können: Hat die Welt Können mit begrenzten Einsätzen, sagt „Rast", welche Rast sie zurückgibt.
 Diese vier sind die Spielregeln selbst und tragen alle "general": true; wer spielt, kennt sie von Anfang an.
 Dazu ein bis drei Verfahren, die es so nur in dieser Welt gibt.`;
 

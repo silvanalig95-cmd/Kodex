@@ -230,7 +230,7 @@ export function resetStage(world, stage) {
   if (stage === "truth") { world.truth = null; world.threads = []; }
   if (stage === "ground" || stage === "people") world.entries = world.entries.filter((e) => e.stage !== stage);
   if (stage === "calendar") { world.events = []; world.roles = []; }
-  if (stage === "rules") { world.traits = []; world.rules = []; }
+  if (stage === "rules") { world.traits = []; world.rules = []; world.abilities = []; }
   world.stages[stage] = { state: "pending" };
 }
 
