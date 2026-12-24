@@ -4,7 +4,7 @@
 // tells the story, and reports what changed. It never rolls and never keeps the books.
 // The texts are German because the game is; they say why as well as what.
 
-import { STYLE_RULE, TABLE_HELP, VALUE_FORMS } from "./prompts.mjs";
+import { PLAIN_PLAY, STYLE_RULE, TABLE_HELP, VALUE_FORMS } from "./prompts.mjs";
 import { dueEvents, figureOf, valueOf } from "./game.mjs";
 import { abilityLine, SEGMENTS, shownName, styleOf } from "./world.mjs";
 
@@ -42,7 +42,11 @@ Die meisten Handlungen brauchen kein Verfahren: Was gelingen muss, gelingt; was 
 - Eine Regel, die die Figur zum ersten Mal erlebt, lernt sie dabei kennen; das Programm trägt sie ein.
 - Braucht die Lage ein Verfahren, das es noch nicht gibt und das wiederkehren wird (eine neue Art von Wettstreit, Handwerk oder Kampf, etwas, das die Spielerin gerade entdeckt oder aufbaut), ist dein Urteil "invent". Es wird dann eigens geschrieben und gilt ab sofort. Für Einmaliges nimmst du die Grundregel.
 - Fehlt nur ein Wert (jemand kann etwas, wofür die Welt noch kein Wort hat), legst du ihn mit "trait" an und gibst ihn mit "value".
-- Was du neu anlegst (einen Wert, ein Verfahren, ein Können, eine Art von Einträgen), heisst so, dass man es auf Anhieb versteht: das gewöhnliche Wort, kein erfundenes. Ein eigenes Wort der Welt nur, wo es etwas benennt, das es nur hier gibt; der Text dazu sagt dann, was gemeint ist und wozu es gut ist. Sieh zuerst nach, ob es dafür schon etwas gibt.
+- Was du neu anlegst (einen Wert, einen Zustand, ein Können, eine Art von Einträgen), folgt den Regeln unter „Namen und Texte der Spielweise". Sieh zuerst nach, ob es dafür schon etwas gibt.
+
+## Namen und Texte der Spielweise
+${PLAIN_PLAY}
+Das gilt auch für das, was du am Spieltisch fragst: Titel, Einsatz und Wahlmöglichkeiten sagen schlicht, worum es geht und was es kosten kann. Erzählt wird im Erzähltext, nicht in den Erklärungen.
 
 ## Form deiner Antwort
 Genau in dieser Reihenfolge. Jede Zeile, die mit @ beginnt, steht für sich.
@@ -81,9 +85,9 @@ Neues (stand noch nirgends und widerspricht nichts Geschriebenem):
 {"op":"question","entry":"kennung","text":"eine offene Frage der Figur"}   mit "answered":true ist sie erledigt
 Werte und Zustände (ohne "entry" ist die Spielfigur gemeint):
 {"op":"value","trait":"kennung","by":-2,"why":"kurzer Grund"}   oder "to":5; bei Merkmalen "to":"Wort"; "known":true, wenn die Figur den Wert eines anderen kennt
-{"op":"trait","name":"Handgriff","form":"stufe","min":0,"max":5,"text":"was er misst"}   ein Wert, den es noch nicht gab
+{"op":"trait","name":"Schwimmen","form":"stufe","min":0,"max":5,"text":"ein nüchterner Satz: was er ist und wofür man ihn braucht"}   ein Wert, den es noch nicht gab
 {"op":"bounds","trait":"kennung","max":6,"why":"…"}   die Grenzen eines Wertes ändern sich, mit "entry" nur für einen Eintrag
-{"op":"state","name":"Gequetschte Rippen","text":"was es ist","effect":"was es bewirkt","until":"wodurch es endet","tone":"harm","grade":2}   Verletzung, Krankheit, Gemütslage, Gunst, Makel; "tone": harm (schadet), help (nützt) oder mark (zeichnet nur); "grade" 1 leicht bis 3 schwer
+{"op":"state","name":"Gequetschte Rippen","text":"was es ist, in einem nüchternen Satz","effect":"was es im Spiel bewirkt, mit Zahl wo möglich","until":"wodurch es endet","tone":"harm","grade":2}   Verletzung, Krankheit, Gemütslage, Gunst, Makel; "tone": harm (schadet), help (nützt) oder mark (zeichnet nur); "grade" 1 leicht bis 3 schwer
 {"op":"state-end","state":"kennung","why":"…"}
 {"op":"hold","entry":"kennung des Dings","holder":"figur"}   Besitz wechselt; "holder":null heisst, es liegt irgendwo
 Können (was jemand tun kann und andere nicht: Zauber, Gaben, Kniffe, Eingriffe am Körper; ohne "entry" ist die Spielfigur gemeint):
@@ -440,11 +444,13 @@ ${VALUE_FORMS}
 ## Was am Spieltisch möglich ist
 ${TABLE_HELP}
 
+## Namen und Texte der Spielweise
+${PLAIN_PLAY}
+
 ## Regeln für das Verfahren
 - Es nennt, wann es gilt, den genauen Ablauf mit Zahlen und jeden möglichen Ausgang mit seinen Folgen für Werte, Zeit oder Lage. Zwei Erzähler müssen es gleich ausführen können.
 - Es nutzt vorhandene Werte, wo sie passen, und bringt nur neue mit, wenn es sie braucht (höchstens fünf). Neue Werte dürfen zu Wesen oder Dingen gehören statt zur Spielfigur.
 - Jeder Ausgang verändert etwas. Wo die Spielfigur vor einem Wagnis zurücktreten kann, steht das im Ablauf.
-- Das Verfahren und seine Werte heissen so, dass man sie auf Anhieb versteht: gewöhnliche Wörter, keine erfundenen. Ein eigenes Wort der Welt nur, wo es etwas benennt, das es nur hier gibt, und dann erklärt es der Text.
 - "look": ein einzelnes Stichwort dafür, wie man es auf dem Bildschirm zeigen könnte (etwa duell, wettlauf, auktion, werkbank, karten).
 
 ## Ausgabe

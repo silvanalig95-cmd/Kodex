@@ -60,7 +60,7 @@ export async function libraryPage() {
 
 const PLAY = [
   { id: "free", label: "Eigen", text: "Die Welt bestimmt ihre Regeln selbst: eigene Werte, eigene Verfahren." },
-  { id: "classic", label: "Vertraut", text: "Eine vertraute Regelbasis: W20, Eigenschaften, Fertigkeiten, Trefferpunkte und Stufen, angepasst an die Welt." },
+  { id: "classic", label: "Vertraut", text: "Eine vertraute Regelbasis: W20, Eigenschaften, Fertigkeiten, Lebenspunkte und Stufen, angepasst an die Welt." },
 ];
 
 /** Things a player may fix before a world is written. Each is free text; the words here are only suggestions. */

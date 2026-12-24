@@ -38,7 +38,7 @@ aus acht Stapeln, und der Weltenbauer erfährt, welche Welten es schon gibt, dam
 wird. Wählbar ist ausserdem die Regelbasis:
 
 - **Eigen:** Die Welt bestimmt ihre Werte und Verfahren selbst.
-- **Vertraut:** ein Gerüst, wie man es von Rollenspielen am Tisch kennt (Trefferpunkte, die sechs
+- **Vertraut:** ein Gerüst, wie man es von Rollenspielen am Tisch kennt (Lebenspunkte, die sechs
   geläufigen Eigenschaften, Fertigkeiten wie Wahrnehmung, Heimlichkeit oder Naturkunde, Proben mit
   einem zwanzigseitigen Würfel, Kampf in Runden, Rast, Aufstieg), mit seinen gewöhnlichen Namen.
   Es ist eine Vorlage, kein Zwang: Die Welt übernimmt, was zu ihr passt, lässt weg, was in ihr
@@ -74,9 +74,13 @@ Der Kodex jeder Welt führt dieselben schlichten Rubriken: **Orte, Personen, Gru
 Wesen, Wissen**. Eine Rubrik, für die nichts geschrieben wurde, gibt es in dieser Welt nicht, und
 du siehst nur die, aus denen deine Figur schon etwas kennt. Eine eigene Rubrik legt eine Welt nur
 an, wenn ihre Geschichte etwas Zentrales hat, das in keine der sechs passt (etwa Zauber oder
-Schiffe), und dann unter einem gewöhnlichen Wort. Auch Werte und Verfahren heissen so, dass man
-sie auf Anhieb versteht; ein eigenes Wort der Welt gibt es nur dort, wo es etwas benennt, das es
-nur hier gibt.
+Schiffe), und dann unter einem gewöhnlichen Wort. Die Spielweise ist Werkzeug und wird sachlich benannt und beschrieben, in beiden Regelbasen und
+auch für alles, was erst im Spiel entsteht: Werte, Verfahren, Können und Zustände tragen die
+eingeführten Bezeichnungen (Lebenspunkte, Stärke, Charisma, Wahrnehmung, Probe, Kampf, Rast),
+auch wenn sie in jeder Welt gleich lauten, und ihre Erklärungen sagen nüchtern, was etwas ist,
+wofür man es braucht und was die Zahlen bedeuten. Einen eigenen Namen gibt es nur für etwas, das
+es nur in dieser Welt gibt, und auch er sagt, was gemessen oder geregelt wird. Erzählerisch ist
+die Geschichte, nicht die Regel.
 
 Während geschrieben wird, zeigt die Seite nur, dass und woran geschrieben wird. Inhalte erreichen
 die Seite beim Schreiben nicht.
