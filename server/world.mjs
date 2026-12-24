@@ -44,7 +44,7 @@ export class ShapeError extends Error {}
 
 // ---- A new, empty world ----------------------------------------------------------------
 
-export function newWorld({ text = "", ingredients = [], play = "free", settings = [] } = {}) {
+export function newWorld({ text = "", ingredients = [], play = "free", settings = [], style = "" } = {}) {
   const now = new Date();
   return {
     format: 1,
@@ -57,6 +57,8 @@ export function newWorld({ text = "", ingredients = [], play = "free", settings 
     seed: {
       play: play === "classic" ? "classic" : "free", // classic: a familiar rule base; free: the world decides
       text: str(text, 2000),
+      // How the player wants this world told ("trocken und lakonisch", "wie ein Schauerroman"). Optional.
+      style: str(style, 300),
       // Whatever the player fixed beforehand, as labelled wishes ("Grösse": "ein einziges Haus"). All optional.
       settings: list(settings).slice(0, 12).map((x) => ({ label: str(x?.label, 60), value: str(x?.value, 300) })).filter((x) => x.label && x.value),
       ingredients: list(ingredients).slice(0, 5).map((i) => ({ category: str(i?.category, 40), text: str(i?.text, 200) })).filter((i) => i.text),
@@ -396,6 +398,18 @@ export function settleLinks(world) {
 
 // ---- Views -----------------------------------------------------------------------------
 
+/** The cover of a world, not its blueprint: what drives it and how it is told stays with the narrator. */
+export const coverOf = (premise) => premise && (({ pressure, tone, naming, stats, ...cover }) => cover)(premise);
+
+/** How the player wants the world told: what they set last, else what they asked for at the start. */
+export const styleOf = (world) => (typeof world.style === "string" ? world.style : world.seed?.style || "");
+
+/** Changes the narrator's style from now on. What is written stays as it is written. */
+export function setStyle(world, text) {
+  world.style = str(text, 300);
+  return world.style;
+}
+
 /** How much of the world is still sealed: written and true, but not yet known. */
 export function sealedCounts(world) {
   return {
@@ -482,9 +496,10 @@ export function playerView(world, { common = false } = {}) {
     error: world.error,
     createdAt: world.createdAt,
     seed: world.seed,
+    style: styleOf(world),
     stages: stagesView(world),
     // The cover, not the blueprint: what drives this world and how it is told stays with the narrator.
-    premise: world.premise && (({ pressure, tone, naming, stats, ...cover }) => cover)(world.premise),
+    premise: coverOf(world.premise),
     entries: world.entries
       .filter((e) => knownIds.has(e.id))
       .map((e) => ({
@@ -502,7 +517,7 @@ export function playerView(world, { common = false } = {}) {
           .map((id) => {
             const t = (world.traits || []).find((x) => x.id === id);
             const b = e.bounds?.[id];
-            return t && e.values?.[id] != null ? { trait: id, name: t.name, form: t.form, value: e.values[id], min: b?.min ?? t.min, max: b?.max ?? t.max } : null;
+            return t && e.values?.[id] != null ? { trait: id, name: t.name, form: t.form, value: e.values[id], min: b?.min ?? t.min, max: b?.max ?? t.max, core: t.origin === "premise" } : null;
           })
           .filter(Boolean),
         props: (e.props || []).map((p) => ({ name: p.name, text: open(p.text) })),
@@ -511,7 +526,7 @@ export function playerView(world, { common = false } = {}) {
         holder: e.holder && knownIds.has(e.holder) ? e.holder : null,
         history: (e.history || []).filter((h) => h.known).map((h) => ({ unit: h.unit, text: open(h.text) })),
       })),
-    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text, who }) => ({ id, name, form, min, max, text, who: who || "" })),
+    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text, who, origin }) => ({ id, name, form, min, max, text, who: who || "", core: origin === "premise" })),
     rules: (world.rules || []).filter((r) => r.known && (!blank || r.general)).map((r) => ({ id: r.id, name: r.name, general: r.general, when: r.when, uses: r.uses || [], how: r.how, outcomes: r.outcomes, status: r.status, look: r.look || null })),
     events: world.events.filter((e) => e.known && !blank).map((e) => ({ id: e.id, when: e.when, title: e.title, text: open(e.text), status: e.status, done: e.done ? { unit: e.done.unit } : null })),
     threads: world.threads.filter((t) => t.known && !blank).map((t) => ({ id: t.id, title: t.title, question: t.question, stakes: t.stakes, closed: t.closed || null })),

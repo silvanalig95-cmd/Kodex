@@ -24,6 +24,9 @@ Form: Du antwortest ausschließlich mit JSON, wie es die jeweilige Aufgabe verla
 
 const json = (value) => JSON.stringify(value);
 
+/** What a style wish may and may not take from an author it names. */
+export const STYLE_RULE = "Nennt der Wunsch einen Autor oder ein Werk, dann triff die Art zu erzählen (Stimme, Rhythmus, Blick auf die Leute, Humor oder Schrecken) und übernimm nichts daraus: keine Figuren, Namen, Schauplätze, Handlungen oder Sätze.";
+
 function iconHelp() {
   const lines = Object.keys(FORMS).map((form) => `- ${form}: ${FORM_ICON_GROUPS[form].flatMap((g) => STORY_ICONS[g]).join(", ")}`);
   return `${lines.join("\n")}\n- Wesen und Tiere passen auch zu anderen Formen, wenn sie ein Wappen sein könnten: ${STORY_ICONS.creature.join(", ")}`;
@@ -46,7 +49,7 @@ Entwirf den Kern einer neuen Welt: was sie ist, wie sie sich anfühlt und welche
 ## Anstoß
 ${seed.text ? `Wer spielen wird, wünscht sich:\n${seed.text}` : "Kein Anstoß: Du hast freie Hand."}
 
-${(seed.settings || []).length ? `## Vorgaben\nDas hat die Spielerin vorab festgelegt. Es gilt, auch vor den Zutaten; alles, was sie offen gelassen hat, entscheidest du.\n${seed.settings.map((x) => `- ${x.label}: ${x.value}`).join("\n")}\n\n` : ""}## Zutaten
+${(seed.settings || []).length ? `## Vorgaben\nDas hat die Spielerin vorab festgelegt. Es gilt, auch vor den Zutaten; alles, was sie offen gelassen hat, entscheidest du.\n${seed.settings.map((x) => `- ${x.label}: ${x.value}`).join("\n")}\n\n` : ""}${seed.style ? `## Erzählstil\nSo soll diese Welt erzählt und geschrieben sein, die Erzählung wie jeder Eintrag im Kodex:\n${seed.style}\nSchreibe "tone" als Anweisung, die genau diesen Stil trifft, und halte dich in allen Texten selbst daran. ${STYLE_RULE}\n\n` : ""}## Zutaten
 ${ingredients}
 
 ## Welten, die es schon gibt

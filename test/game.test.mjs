@@ -8,7 +8,8 @@ import { createStepReader } from "../server/narrate.mjs";
 import { createTable, parseDice } from "../server/table.mjs";
 import { aheadDue } from "../server/game.mjs";
 import { createPlay } from "../server/turn.mjs";
-import { addEntry, addEvent, addRole, newWorld, normalizePremise, normalizeRules, normalizeTruth, playerView, settleLinks } from "../server/world.mjs";
+import { premisePrompt } from "../server/prompts.mjs";
+import { addEntry, addEvent, addRole, newWorld, normalizePremise, normalizeRules, normalizeTruth, playerView, setStyle, settleLinks } from "../server/world.mjs";
 
 const SECRET = "GEHEIM";
 
@@ -442,4 +443,23 @@ test("what lies ahead is written in the background, sealed, and holds when the f
   assert.equal(aheadDue(t.world), true);
   assert.equal(await t.play.settleAhead(t.world, { mark: { ...result.mark, figure: "jemand-anderes" }, items: [{ type: "entry", name: "Zu spät", kind: "orte" }] }), 0);
   assert.ok(!t.world.entries.some((e) => e.id === "zu-spaet"));
+});
+
+test("the player's style reaches the premise writer and the narrator, and can change later", async () => {
+  const seeded = newWorld({ text: "", style: "  trocken und lakonisch, wie ein Polizeibericht  " });
+  assert.equal(seeded.seed.style, "trocken und lakonisch, wie ein Polizeibericht");
+  const asked = premisePrompt({ seed: seeded.seed, others: [] });
+  assert.match(asked, /## Erzählstil[\s\S]*trocken und lakonisch[\s\S]*übernimm nichts daraus/);
+  assert.ok(!premisePrompt({ seed: newWorld({}).seed, others: [] }).includes("## Erzählstil"), "no wish, no section");
+
+  const t = await setup();
+  await t.begin();
+  assert.equal(playerView(t.world).style, "");
+  assert.ok(!t.prompts.at(-1).prompt.includes("Erzählstil"), "without a wish the narrator follows the world's tone alone");
+  assert.equal(setStyle(t.world, "altertümlich, mit langen Sätzen"), "altertümlich, mit langen Sätzen");
+  assert.equal(playerView(t.world).style, "altertümlich, mit langen Sätzen");
+  t.script.push(`@ruling {"kind":"plain"}\n@text\nNichts.\n@effects\n{"op":"time","segments":0}`);
+  await t.play.act(t.world, "Ich sehe mich um.", t.emit);
+  assert.match(t.prompts.at(-1).prompt, /Erzählstil, von der Spielerin gewählt[\s\S]*altertümlich, mit langen Sätzen/);
+  assert.ok(!t.prompts.at(-1).system.includes("altertümlich"), "the style travels with the step, so the kept world text stays as it is");
 });

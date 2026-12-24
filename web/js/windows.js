@@ -1,0 +1,400 @@
+// What fills the windows of a world: the lists, single entries, pack, tasks, chronicle,
+// the world's title page, the view settings, and the truth behind the curtain.
+// The story window lives in story.js, the map in mapview.js.
+
+import { entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, searchText, totalCount } from "./book.js";
+import { glyph, h, line, LINES, paragraphs, plural, s } from "./dom.js";
+import { clockTip, kindTip, ruleTip, stateTip, traitTip, wordTip } from "./explain.js";
+import { DIFFICULTY, KNOWLEDGE } from "./game.js";
+import { link, rich } from "./links.js";
+import { LANDSCAPES } from "./mapview.js";
+import { hint, term } from "./peek.js";
+import { applySettings, saveSettings, settings, SIZES, themeNow } from "./settings.js";
+import { KODEX_THEMEN } from "./themen.js";
+import { STATUS } from "./vocab.js";
+
+/** Ready-made layouts: name, columns of windows, a small picture, and the columns' widths. */
+const TONES = { harm: "Nachteil", help: "Vorteil", mark: "Merkmal" };
+const GRADES = ["leicht", "spürbar", "schwer"];
+const ENDS = { death: "gestorben", loss: "gescheitert", leave: "fortgegangen", done: "zu Ende erzählt" };
+
+export const PLANS = {
+  lesen: { name: "Nur lesen", columns: [["geschichte"]], picture: [[0, 0, 90, 46, true]] },
+  reisen: { name: "Reisen", columns: [["geschichte"], ["karte"]], widths: [0.42, 0.58], picture: [[0, 0, 38, 46, true], [41, 0, 49, 46]] },
+  forschen: { name: "Nachforschen", columns: [["geschichte"], ["kodex"], ["eintrag", "karte"]], widths: [0.4, 0.3, 0.3], picture: [[0, 0, 34, 46, true], [37, 0, 25, 46], [65, 0, 25, 22], [65, 24, 25, 22]] },
+  alles: { name: "Überblick", columns: [["geschichte"], ["karte", "aufgaben"], ["personen", "gepaeck"]], widths: [0.4, 0.32, 0.28], picture: [[0, 0, 34, 46, true], [37, 0, 25, 27], [37, 29, 25, 17], [65, 0, 25, 22], [65, 24, 25, 22]] },
+};
+
+const TITLES = { karte: "Karte", personen: "Personen", orte: "Orte", kodex: "Kodex", gepaeck: "Gepäck", aufgaben: "Aufgaben", chronik: "Chronik", ansicht: "Ansicht", welt: "Titelseite", wahrheit: "Die Wahrheit" };
+const LIST_FORM = { personen: "person", orte: "place", kodex: null };
+const EMPTY_LIST = {
+  personen: "Noch kennst du niemanden. Wer dir begegnet, steht hier.",
+  orte: "Noch kennst du keinen Ort. Wovon du erfährst, steht hier und auf der Karte.",
+  kodex: "Der Kodex ist noch leer. Er füllt sich mit allem, was du erfährst.",
+};
+const SOURCE_WORDS = { seen: "gesehen", heard: "gehört", guessed: "vermutet" };
+const TRAIT_FORMS = { stufe: "Stufe", vorrat: "Vorrat", leiste: "Leiste", merkmal: "Merkmal" };
+const PLAY_WORDS = { classic: "Vertraut: Würfel, Eigenschaften, Fertigkeiten und Stufen, angepasst an diese Welt.", free: "Eigen: Diese Welt bestimmt ihre Werte und Verfahren selbst." };
+
+const empty = (text) => h("p", { class: "leise empty" }, text);
+const pressed = (on) => String(!!on);
+/** A small mark of the program that explains itself. */
+const mark = (text, key) => hint(h("span", { class: "mark" }, text), wordTip(key));
+const sealedMark = () => mark("versiegelt", "sealed");
+const commas = (parts) => parts.filter(Boolean).flatMap((part, i) => (i ? [", ", part] : [part]));
+
+/** A row of small blocks: `on` of `of` filled. */
+const pips = (on, of, cls = "") => h("span", { class: `balken ${cls}`, "aria-hidden": "true" }, Array.from({ length: Math.min(of, 24) }, (_, i) => h("i", { class: i < Math.round((on * Math.min(of, 24)) / of) ? "an" : "" })));
+
+/** A value as text, with a small scale when it has an upper bound. */
+function valueShown(v) {
+  if (typeof v.value !== "number" || v.form === "merkmal") return [String(v.value)];
+  const low = v.min ?? 0;
+  if (v.form === "stufe" || v.max == null || !(v.max > low)) return [String(v.value)];
+  return [h("span", { class: "amount" }, `${v.value} / ${v.max}`), pips(v.value - low, v.max - low)];
+}
+
+/**
+ * `ctx`: `book()`, `isNew(id)`, `open(id, opt)`, `showPlace(id)`, `theme` `{ suggested(), chosen(), choose(id) }`,
+ * `plan(key)`, `landscape()`, `setLandscape(art)`, `curtain(open)`, `trash()`, `refresh(...types)`.
+ */
+export function createWindows(ctx) {
+  const filters = {};
+  const unitName = (book) => book.premise?.time?.unit || "Tag";
+  const when = (book, unit) => (unit == null ? "" : `${unitName(book)} ${unit}`);
+
+  // ---- Lists: people, places, the whole Kodex ------------------------------------------------
+
+  function row(book, e) {
+    const level = e.unwritten ? 0 : levelOf(e);
+    const cls = formClass(book, e);
+    const words = commas([
+      e.unwritten ? term("Erwähnt", wordTip("mentioned")) : book.kinds.has(e.kind) ? term(kindName(book, e), kindTip(book, e.kind)) : kindName(book, e),
+      !e.unwritten && term(LEVELS[level], wordTip(`level${level}`)),
+      !e.unwritten && totalCount(e) > 0 && term(`${knownCount(e)} von ${totalCount(e)}`, wordTip("known")),
+      e.figure && term("deine Figur", wordTip("figure")),
+      !e.known && term("versiegelt", wordTip("sealed")),
+    ]);
+    return h("article", { class: `stueck ${level === 2 ? "kapitel" : ""} ${e.known ? "" : "sealed"}` },
+      glyph(iconOf(book, e), cls),
+      h("div", {},
+        h("button", { type: "button", class: `name ${cls}`, "data-e": e.id }, h("strong", {}, e.name)),
+        h("span", { class: "leise" }, words, ctx.isNew(e.id) && [", ", h("b", { class: "fresh" }, "neu")]),
+        level > 0 && e.summary && h("p", {}, rich(book, e.summary)),
+        level === 2 && h("ul", { class: "unter" }, partsOf(e).map(([name, n]) => h("li", {}, h("span", {}, name), h("span", { class: "leise" }, String(n)))))));
+  }
+
+  function listView(id) {
+    const form = LIST_FORM[id];
+    const state = filters[id] || (filters[id] = { q: "", kind: "", sort: "neu" });
+    const search = h("input", { type: "search", "aria-label": "Suchen", placeholder: "Suchen", value: state.q });
+    const sort = h("select", { "aria-label": "Sortieren" }, [["neu", "Neuestes"], ["viel", "Umfang"], ["az", "Alphabet"]].map(([key, name]) => h("option", { value: key, selected: state.sort === key }, name)));
+    const chips = h("div", { class: "chips" });
+    const bar = h("div", { class: "filter" }, search, sort, form === null && chips);
+    const rows = h("div", { class: "liste" });
+    const groupOf = (e) => e.kind || "";
+
+    function draw() {
+      const held = rows.contains(document.activeElement) ? document.activeElement.dataset.e : null;
+      paint();
+      if (held && !rows.contains(document.activeElement)) [...rows.querySelectorAll("button[data-e]")].find((b) => b.dataset.e === held)?.focus();
+    }
+
+    function paint() {
+      const book = ctx.book();
+      const pool = form ? entriesOfForm(book, form) : book.entries;
+      bar.hidden = pool.length === 0;
+      if (!pool.length) return rows.replaceChildren(empty(EMPTY_LIST[id]));
+      // Only kinds that have entries are offered; what is merely mentioned comes last.
+      const groups = [...book.kinds.values()].map((k) => ({ id: k.id, name: k.plural || k.name, cls: formClass(book, { kind: k.id }), icon: k.icon })).concat({ id: "", name: "Erwähnt", cls: "u", icon: "secret-book" })
+        .map((g) => ({ ...g, n: pool.filter((e) => groupOf(e) === g.id).length })).filter((g) => g.n > 0);
+      if (form === null) {
+        if (state.kind && !groups.some((g) => (g.id || "@stub") === state.kind)) state.kind = "";
+        const chip = (key, cls, label, kids) => h("button", { type: "button", class: `chip ${cls}`, "aria-pressed": pressed(state.kind === key), "aria-label": label, title: label, onclick: () => { state.kind = key; draw(); chips.querySelector("[aria-pressed=true]")?.focus(); } }, kids);
+        chips.replaceChildren(chip("", "", null, h("span", {}, `Alle ${pool.length}`)), ...groups.map((g) => chip(g.id || "@stub", g.cls, g.name, [glyph(g.icon), h("span", {}, String(g.n))])));
+      }
+      const q = state.q.trim().toLowerCase().replace(/ß/g, "ss");
+      const wanted = state.kind === "@stub" ? "" : state.kind;
+      const found = pool.filter((e) => (!state.kind || groupOf(e) === wanted) && searchText(e).includes(q));
+      const size = (e) => knownCount(e) + e.values.length + e.props.length + e.history.length;
+      found.sort((a, b) => (state.sort === "az" ? a.name.localeCompare(b.name, "de") : state.sort === "viel" ? size(b) - size(a) : ctx.isNew(b.id) - ctx.isNew(a.id) || b.index - a.index));
+      if (!found.length) return rows.replaceChildren(empty("Nichts gefunden."));
+      const out = [];
+      if (form === null && !state.kind && groups.length > 1) {
+        for (const g of groups) {
+          const part = found.filter((e) => groupOf(e) === g.id);
+          if (part.length) out.push(h("h3", { class: `group ${g.cls}` }, term(g.name, g.id ? kindTip(book, g.id) : wordTip("mentioned")), h("span", { class: "leise" }, ` ${part.length}`)), ...part.map((e) => row(book, e)));
+        }
+      } else out.push(...found.map((e) => row(book, e)));
+      if (form === null && !book.full && book.sealed.entries > 0) out.push(h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(book.sealed.entries, "weiterer Eintrag ist", "weitere Einträge sind")} noch versiegelt.`));
+      rows.replaceChildren(...out);
+    }
+
+    search.addEventListener("input", () => { state.q = search.value; draw(); });
+    sort.addEventListener("change", () => { state.sort = sort.value; draw(); });
+    const top = form === null && h("div", { class: "list-top" }, h("button", { type: "button", class: "knopf", onclick: () => ctx.open("welt") }, "Titelseite: Welt, Werte und Regeln"));
+    draw();
+    return { nodes: [h("div", { class: "inhalt" }, top, bar, rows)], update: draw };
+  }
+
+  // ---- One entry -----------------------------------------------------------------------------
+
+  function sourceOf(book, f) {
+    if (!f.source) return null;
+    const from = f.source.from && book.byId.get(f.source.from);
+    const how = SOURCE_WORDS[f.source.how] ? term(SOURCE_WORDS[f.source.how], wordTip(f.source.how)) : "";
+    const parts = [how && (from ? [how, " von ", link(book, from)] : how), f.source.unit != null && when(book, f.source.unit)].filter(Boolean);
+    if (!parts.length) return null;
+    return h("em", { class: "leise" }, "(", parts.flatMap((part, i) => (i ? [", ", part] : [part])), ")");
+  }
+
+  function entryView(id) {
+    const book = ctx.book();
+    const e = book.byId.get(id);
+    if (!e) return { nodes: [h("div", { class: "inhalt pad" }, empty("Zu diesem Namen gibt es noch keinen Eintrag. Vielleicht ist er versiegelt."))] };
+    const cls = formClass(book, e);
+    const holder = e.holder && book.byId.get(e.holder);
+    const carried = book.entries.filter((x) => x.holder === e.id);
+    const facts = e.facts.filter((f) => f.known || book.full);
+    // The window's header names the kind already; under the name stands how things are with it.
+    const rank = [e.figure && term("Deine Figur", wordTip("figure")), !e.known && term("versiegelt", wordTip("sealed")), ...e.states.map((x) => term(x.name, stateTip(book, x, e)))].filter(Boolean).flatMap((part, i) => (i ? [" · ", part] : [part]));
+    const valueRows = [
+      ...e.values.map((v) => h("div", { class: `zeile ${v.sealed ? "sealed" : ""}` }, h("dt", {}, term(v.name, traitTip(book, v.trait, { value: v, entry: e }))), h("dd", {}, valueShown(v), v.sealed && sealedMark()))),
+      ...e.props.map((p) => h("div", { class: "zeile" }, h("dt", {}, p.name), h("dd", {}, rich(book, p.text)))),
+      holder && h("div", { class: "zeile" }, h("dt", {}, holder.id === book.figure?.id ? "Im Gepäck" : "Bei"), h("dd", {}, link(book, holder))),
+      carried.length > 0 && h("div", { class: "zeile" }, h("dt", {}, "Trägt"), h("dd", {}, carried.flatMap((x, i) => (i ? [", ", link(book, x)] : [link(book, x)])))),
+    ].filter(Boolean);
+    const body = e.unwritten
+      ? [h("p", { class: "zeile block" }, "Von diesem Eintrag ist die Rede, aber er ist noch nicht ausgeschrieben. Das geschieht, sobald das Spiel in seine Nähe kommt.")]
+      : [h("div", { class: "spalten" },
+          valueRows.length > 0 && h("dl", {}, valueRows),
+          e.states.length > 0 && h("div", {}, h("h3", {}, "Zustand"), e.states.map((x) => stateCard(book, x, e))),
+          h("div", {}, h("h3", {}, book.full ? "Was wahr ist" : "Bekannt"),
+            facts.length ? facts.map((f) => h("p", { class: `zeile block ${f.known ? "" : "sealed"}` }, rich(book, f.text), " ", sourceOf(book, f),
+              f.status === "open" && mark(STATUS.open.label, "open"),
+              !f.known && sealedMark())) : h("p", { class: "zeile block leise" }, "Noch nichts Sicheres."),
+            e.open.map((q) => h("p", { class: "zeile block" }, h("strong", {}, "Offen: "), q))),
+          e.history.length > 0 && h("div", {}, h("h3", {}, "Verlauf"), e.history.map((x) => h("p", { class: `zeile ${x.known ? "" : "sealed"}` }, h("span", { class: "leise when" }, when(book, x.unit)), h("span", {}, rich(book, x.text)))))),
+        totalCount(e) > 0 && h("div", { class: "known-bar" }, pips(knownCount(e), totalCount(e), cls), h("span", { class: "leise" }, `${knownCount(e)} von ${totalCount(e)} bekannt`))];
+    return { nodes: [h("div", { class: "inhalt" }, h("div", { class: `pad eintrag ${e.known ? "" : "sealed"}` },
+      h("div", { class: "entry-head" }, glyph(iconOf(book, e), `big ${cls}`), h("div", {}, h("h1", { class: cls }, e.name), rank.length > 0 && h("p", { class: "rank" }, rank))),
+      e.summary && h("p", { class: "tx" }, rich(book, e.summary)),
+      formOf(book, e) === "place" && h("p", { class: "entry-act" }, h("button", { type: "button", class: "knopf", onclick: () => ctx.showPlace(e.id) }, "Auf der Karte zeigen")),
+      body))] };
+  }
+
+  // ---- Pack, tasks, chronicle ----------------------------------------------------------------
+
+  function packView() {
+    const book = ctx.book();
+    const things = packOf(book);
+    if (!things.length) return { nodes: [h("div", { class: "inhalt pad" }, empty(book.game ? "Du trägst nichts bei dir." : "Noch trägst du nichts. Das Gepäck füllt sich im Spiel."))] };
+    const side = (e) => [...e.values.slice(0, 2).map((v) => `${v.name} ${typeof v.value === "number" && v.max != null && v.form !== "stufe" ? `${v.value}/${v.max}` : v.value}`), ...e.states.map((x) => x.name)];
+    return { nodes: [h("div", { class: "inhalt" }, h("div", { class: "liste" }, things.map((e) => h("div", { class: "stueck" },
+      glyph(iconOf(book, e), formClass(book, e)),
+      h("div", {}, h("button", { type: "button", class: `name ${formClass(book, e)}`, "data-e": e.id }, h("strong", {}, e.name)), e.summary && h("p", {}, rich(book, e.summary))),
+      h("span", { class: "leise side" }, side(e).flatMap((t, i) => (i ? [h("br"), t] : [t])))))))] };
+  }
+
+  function tasksView() {
+    const book = ctx.book();
+    const threads = book.threads.filter((t) => t.known || book.full);
+    const questions = book.entries.filter((e) => e.open.length && (e.known || book.full));
+    const out = [];
+    for (const t of threads) {
+      out.push(h("div", { class: `thread ${t.known ? "" : "sealed"} ${t.closed ? "closed" : ""}` },
+        h("h3", {}, line(t.closed ? LINES.check : LINES.ring, t.closed ? "w" : "leise"), h("span", {}, t.title), !t.known && sealedMark(), t.closed && h("span", { class: "mark" }, "abgeschlossen")),
+        t.question && h("p", { class: "question" }, t.question),
+        t.stakes && h("p", { class: "tx" }, rich(book, t.stakes)),
+        typeof t.closed === "object" && t.closed?.text && h("p", { class: "tx" }, rich(book, t.closed.text)),
+        Array.isArray(t.ends) && t.ends.length > 0 && h("ol", { class: "ends" }, t.ends.map((end) => h("li", {}, end)))));
+    }
+    if (questions.length) {
+      out.push(h("h3", {}, "Offene Fragen aus dem Kodex"));
+      for (const e of questions) for (const q of e.open) out.push(h("p", { class: "zeile block" }, q, " ", link(book, e)));
+    }
+    if (!out.length) out.push(empty("Noch ist nichts offen. Aufgaben ergeben sich aus dem, was du erfährst."));
+    if (!book.full && book.sealed.threads > 0) out.push(h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(book.sealed.threads, "weiterer Faden ist", "weitere Fäden sind")} versiegelt: Fragen, von denen du noch nichts ahnst.`));
+    return { nodes: [h("div", { class: "inhalt pad tasks" }, out)] };
+  }
+
+  /** A condition: what it is called, what it does, and what ends it. */
+  function stateCard(book, x, e) {
+    return h("div", { class: `state ${x.tone}` },
+      h("p", { class: "state-head" }, h("strong", {}, x.name), term(`${TONES[x.tone]}, ${GRADES[x.grade - 1]}`, stateTip(book, x, e), "leise"),
+        h("span", { class: "pips", "aria-hidden": "true" }, [1, 2, 3].map((n) => h("i", { class: n <= x.grade ? "on" : "" })))),
+      x.text && h("p", {}, rich(book, x.text)),
+      x.effect && h("p", {}, h("span", { class: "leise" }, "Wirkt: "), rich(book, x.effect)),
+      x.until && h("p", {}, h("span", { class: "leise" }, "Endet: "), rich(book, x.until)));
+  }
+
+  /** An earlier figure of this world: how long it lasted and how it ended. */
+  function annalEl(book, a) {
+    const t = a.tally || {};
+    const span = a.from != null && a.until != null ? (a.from === a.until ? when(book, a.from) : `${when(book, a.from)} bis ${when(book, a.until)}`) : "";
+    const found = [t.turns != null && plural(t.turns, "Zug", "Züge"), t.places != null && plural(t.places, "Ort", "Orte"), t.entries?.of > 0 && `${t.entries.known} von ${t.entries.of} Einträgen`].filter(Boolean).join(", ");
+    return h("div", { class: "annal" },
+      h("p", { class: "state-head" }, h("strong", {}, a.name || "Eine Figur ohne Namen"), h("span", { class: "leise" }, [span, ENDS[a.kind] || ENDS.done].filter(Boolean).join(" · "))),
+      a.end && h("p", {}, rich(book, a.end)),
+      found && h("p", { class: "leise" }, found));
+  }
+
+  function chronicleView() {
+    const book = ctx.book();
+    const events = book.events.filter((ev) => ev.known || book.full);
+    const coming = events.filter((ev) => !ev.done).sort((a, b) => a.when - b.when);
+    const past = [
+      ...(book.game?.chronicle || []).map((c, i) => ({ unit: c.unit, order: i, text: c.text })),
+      ...events.filter((ev) => ev.done).map((ev) => ({ unit: ev.done.unit ?? ev.when, order: -1, title: ev.title, text: ev.text })),
+    ].sort((a, b) => (b.unit ?? 0) - (a.unit ?? 0) || b.order - a.order);
+    const out = [];
+    if (coming.length) {
+      out.push(h("h3", {}, "Was kommt"));
+      for (const ev of coming) out.push(h("p", { class: `zeile ${ev.known ? "" : "sealed"}` }, h("span", { class: "leise when" }, when(book, ev.when)),
+        h("span", {}, h("strong", {}, ev.title), ev.status === "scheduled" && mark(STATUS.scheduled.label, "scheduled"), !ev.known && sealedMark(), h("br"), rich(book, ev.text))));
+    }
+    if (past.length) {
+      out.push(h("h3", {}, "Was geschah"));
+      for (const x of past) out.push(h("p", { class: "zeile" }, h("span", { class: "leise when" }, when(book, x.unit)), h("span", {}, x.title && [h("strong", {}, x.title), h("br")], rich(book, x.text))));
+    }
+    if (!out.length) out.push(empty("Noch ist nichts geschehen. Hier steht, was du erlebst und was angekündigt ist."));
+    if (book.annals.length) out.push(h("h3", {}, "Frühere Figuren"), ...book.annals.map((a) => annalEl(book, a)));
+    if (!book.full && book.sealed.events > 0) out.push(h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(book.sealed.events, "weiteres Ereignis ist", "weitere Ereignisse sind")} versiegelt. Sie geschehen trotzdem.`));
+    return { nodes: [h("div", { class: "inhalt pad chronicle" }, out)] };
+  }
+
+  // ---- The world's title page ----------------------------------------------------------------
+
+  function worldView() {
+    const book = ctx.book();
+    const p = book.premise || {};
+    const game = book.game;
+    const row = (name, value) => value && h("div", { class: "zeile" }, h("dt", {}, name), h("dd", {}, value));
+    const label = (list, id) => list.find((x) => x.id === id)?.label;
+    const kinds = [...book.kinds.values()].map((k) => ({ k, n: book.entries.filter((e) => e.kind === k.id && e.known).length })).filter((x) => x.n > 0 || book.full);
+    const sealed = book.sealed;
+    const sealedItem = (n, one, many) => n > 0 && h("span", {}, h("b", {}, String(n)), ` ${n === 1 ? one : many}`);
+    const sealedList = [sealedItem(sealed.secrets, "Geheimnis", "Geheimnisse"), sealedItem(sealed.entries, "Eintrag", "Einträge"), sealedItem(sealed.facts, "Tatsache", "Tatsachen"), sealedItem(sealed.events, "Ereignis", "Ereignisse"), sealedItem(sealed.threads, "Faden", "Fäden"), sealedItem(sealed.rules, "Regel", "Regeln")].filter(Boolean);
+    const seed = book.world.seed || {};
+    const origins = [seed.text && `«${seed.text}»`, ...(seed.ingredients || []).map((i) => i.text)].filter(Boolean);
+    return { nodes: [h("div", { class: "inhalt" }, h("div", { class: "pad eintrag world" },
+      h("h1", {}, p.title || "Eine Welt ohne Namen"),
+      p.tagline && h("p", { class: "rank" }, p.tagline),
+      paragraphs(p.pitch, (t) => rich(book, t)),
+      h("dl", {},
+        row("Raum", p.scale?.space), row("Zeit", p.scale?.time),
+        row("Spielweise", PLAY_WORDS[seed.play] || PLAY_WORDS.free),
+        game && row(term("Vorwissen", wordTip("knowledge")), label(KNOWLEDGE, game.knowledge)), game && row(term("Härte", wordTip("difficulty")), label(DIFFICULTY, game.difficulty)),
+        // What drives the world is for checking only: the player finds it out by playing.
+        book.full && row(p.pressure?.name || "Druck", p.pressure?.text), book.full && row("Ton", typeof p.tone === "string" ? p.tone : null)),
+      book.rules.length > 0 && [h("h3", {}, "Regeln"), book.rules.map((r) => h("div", { class: `rule ${r.known ? "" : "sealed"} ${r.status && r.status !== "active" ? "off" : ""}` },
+        h("p", { class: "rule-name" }, h("strong", {}, term(r.name, ruleTip(book, r.id))), r.status === "suspended" && h("span", { class: "mark" }, "ausgesetzt"), r.status === "retired" && h("span", { class: "mark" }, "gilt nicht mehr"), !r.known && sealedMark()),
+        r.when && h("p", {}, h("span", { class: "leise" }, "Wann: "), r.when),
+        r.how && h("p", {}, h("span", { class: "leise" }, "Wie: "), r.how),
+        r.outcomes.length > 0 && h("ul", {}, r.outcomes.map((o) => h("li", {}, typeof o === "string" ? o : o?.text || "")))))],
+      !book.full && sealed.rules > 0 && h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(sealed.rules, "weitere Regel zeigt", "weitere Regeln zeigen")} sich erst im Spiel.`),
+      book.traits.length > 0 && [h("h3", {}, "Werte dieser Welt"), h("dl", {}, book.traits.map((t) => h("div", { class: "zeile" }, h("dt", {}, term(t.name, traitTip(book, t.id))), h("dd", {}, h("span", { class: "leise" }, [TRAIT_FORMS[t.form], t.form !== "merkmal" && t.max != null && `${t.min ?? 0} bis ${t.max}`].filter(Boolean).join(", ")), t.text && [h("br"), h("span", { class: "plain" }, t.text)]))))],
+      kinds.length > 0 && [h("h3", {}, "Was dieser Kodex führt"), h("div", { class: "kinds" }, kinds.map(({ k, n }) => h("div", { class: "stueck" }, glyph(k.icon, formClass(book, { kind: k.id })), h("div", {}, term(h("strong", {}, k.plural || k.name), kindTip(book, k.id), formClass(book, { kind: k.id })), h("span", { class: "leise" }, ` ${n} bekannt`), k.text && h("p", {}, k.text)))))],
+      sealedList.length > 0 && !book.full && [h("h3", {}, term("Noch versiegelt", wordTip("sealed"))), h("p", { class: "sealed-tally" }, sealedList), h("p", { class: "leise" }, "All das ist schon geschrieben und wahr. Es wartet darauf, dass du es findest, und es geschieht, ob du hinsiehst oder nicht.")],
+      origins.length > 0 && [h("h3", {}, "Entstanden aus"), h("p", { class: "leise" }, origins.join(" · "))],
+      h("p", { class: "entry-act" }, h("button", { type: "button", class: "knopf", onclick: () => ctx.trash() }, "Welt weglegen"))))] };
+  }
+
+  function truthView() {
+    const book = ctx.book();
+    const truth = book.truth;
+    if (!book.full || !truth) return { nodes: [h("div", { class: "inhalt pad" }, empty("Versiegelt."))] };
+    return { nodes: [h("div", { class: "inhalt" }, h("div", { class: "pad eintrag" },
+      h("h1", {}, "Die Wahrheit"),
+      h("p", { class: "rank" }, "Was wirklich vor sich geht. Daran misst der Erzähler jede Szene."),
+      paragraphs(truth.backstory, (t) => rich(book, t)),
+      h("h3", {}, "Geheimnisse und ihre Spuren"),
+      (truth.secrets || []).map((x) => h("div", { class: "rule" }, h("p", { class: "tx" }, rich(book, x.text)), h("ul", {}, (x.clues || []).map((c) => h("li", {}, rich(book, c))))))))] };
+  }
+
+  // ---- Describing and filling ------------------------------------------------------------------
+
+  function describe(id) {
+    const book = ctx.book();
+    const [type, rest] = [id.split(":")[0], id.slice(id.indexOf(":") + 1)];
+    if (type === "geschichte") {
+      const clock = book.game?.clock;
+      return { title: book.premise?.title || "Geschichte", note: clock ? `${clock.label}${clock.segments ? ` · ${clock.segment + 1}/${clock.segments}` : ""}` : "", noteTip: clock ? clockTip(book) : null };
+    }
+    if (type === "eintrag") {
+      const e = book.byId.get(rest);
+      // The name stands large in the window itself, so the header names the kind only.
+      return e ? { title: e.name, head: kindName(book, e), headTip: e.unwritten ? wordTip("mentioned") : book.kinds.has(e.kind) ? kindTip(book, e.kind) : null } : { title: "Eintrag" };
+    }
+    return { title: TITLES[type] || id };
+  }
+
+  function content(id) {
+    const [type, rest] = [id.split(":")[0], id.slice(id.indexOf(":") + 1)];
+    if (type in LIST_FORM) return listView(type);
+    if (type === "eintrag") return entryView(rest);
+    if (type === "gepaeck") return packView();
+    if (type === "aufgaben") return tasksView();
+    if (type === "chronik") return chronicleView();
+    if (type === "welt") return worldView();
+    if (type === "wahrheit") return truthView();
+    if (type === "ansicht") return viewSettings(ctx);
+    return { nodes: [h("div", { class: "inhalt pad" }, empty("Dieses Fenster gibt es nicht."))] };
+  }
+
+  const exists = (id) => {
+    const type = id.split(":")[0];
+    if (type === "eintrag") return ctx.book().byId.has(id.slice(8));
+    if (type === "wahrheit") return ctx.book().full;
+    return type === "karte" || type in TITLES;
+  };
+
+  return { describe, content, exists };
+}
+
+// ---- Ansicht: themes, layouts, text size -------------------------------------------------------
+
+/**
+ * The view settings. Inside a world `ctx` brings the world's own choices (`plan`, `theme`,
+ * `landscape`, `curtain`); in the library only text size and the general theme are offered.
+ */
+export function viewSettings(ctx = {}) {
+  const box = h("div", { class: "inhalt pad ansicht" });
+
+  function draw() {
+    const book = ctx.book?.();
+    const inWorld = !!book;
+    const suggested = inWorld ? ctx.theme.suggested() : null;
+    const chosen = inWorld ? ctx.theme.chosen() : null;
+    const groups = [...new Set(KODEX_THEMEN.map((t) => t.gruppe))];
+    const pick = (id) => { if (inWorld) ctx.theme.choose(id); else { settings.theme = id; saveSettings(); applySettings(); } draw(); };
+    box.replaceChildren(...[
+      inWorld && [h("h3", {}, "Anordnung"), h("div", { class: "wahlen plans" }, Object.entries(PLANS).map(([key, plan]) => h("button", { type: "button", class: "knopf plan", onclick: () => ctx.plan(key) },
+        s("svg", { viewBox: "0 0 90 46", preserveAspectRatio: "none", "aria-hidden": "true" }, plan.picture.map(([x, y, width, height, main]) => s("rect", { x, y, width, height, class: main ? "h" : null }))), plan.name)))],
+      inWorld && [h("h3", {}, "Fenster, die das Spiel öffnet"), h("div", { class: "reihe" }, [["auto", "Automatisch öffnen"], ["ask", "Nur vorschlagen"]].map(([key, name]) => h("button", { type: "button", class: "knopf", "aria-pressed": pressed(settings.auto === key), onclick: () => { settings.auto = key; saveSettings(); draw(); } }, name)))],
+      h("h3", {}, "Schriftgrösse"),
+      h("div", { class: "reihe" }, SIZES.map(([size, name]) => h("button", { type: "button", class: "knopf", "aria-pressed": pressed(settings.size === size), onclick: () => { settings.size = size; saveSettings(); applySettings(); draw(); } }, name))),
+      inWorld && [h("h3", {}, "Landschaft der Karte"), h("div", { class: "reihe" }, LANDSCAPES.map(([key, name]) => h("button", { type: "button", class: "knopf", "aria-pressed": pressed(ctx.landscape() === key), onclick: () => { ctx.setLandscape(key); draw(); } }, name))),
+        h("p", { class: "leise" }, "Eine andere Landschaft zeichnet die Karte neu und setzt alle Orte um.")],
+      h("h3", {}, "Aussehen"),
+      h("p", { class: "leise" }, inWorld
+        ? (suggested ? [term("Vorschlag der Welt", wordTip("suggestion")), `: ${KODEX_THEMEN.find((t) => t.id === suggested)?.name || suggested}. Du kannst das Aussehen für diese Welt jederzeit ändern.`] : "Was du hier wählst, gilt für diese Welt.")
+        : "Gilt für die Bibliothek und für Welten, die kein eigenes Aussehen haben."),
+      inWorld && suggested && chosen && chosen !== suggested && h("p", {}, h("button", { type: "button", class: "knopf", onclick: () => pick(null) }, "Zum Vorschlag der Welt zurück")),
+      groups.map((group) => [h("h4", {}, group), h("div", { class: "wahlen" }, KODEX_THEMEN.filter((t) => t.gruppe === group).map((t) => h("button", { type: "button", class: "probe", "aria-pressed": pressed(themeNow() === t.id), style: `background:${t.farben[0]};color:${t.farben[1]}`, onclick: () => pick(t.id) },
+        h("b", { style: `font-family:${t.schrift}` }, t.name), h("small", {}, t.id === suggested ? `${t.art} · Vorschlag der Welt` : t.art), h("span", {}, t.farben.slice(2).map((f) => h("i", { style: `background:${f}` }))))))]),
+      inWorld && [h("h3", {}, "Zum Prüfen"),
+        h("p", { class: "leise" }, book.full
+          ? "Der Vorhang ist offen: Du siehst alles, was in dieser Welt versiegelt ist. Das ist ein Werkzeug zum Prüfen, nicht zum Spielen."
+          : "Hinter dem Vorhang steht alles, was in dieser Welt versiegelt ist: Geheimnisse, verborgene Einträge, kommende Ereignisse. Ein Werkzeug zum Prüfen, nicht zum Spielen."),
+        h("div", { class: "reihe" },
+          h("button", { type: "button", class: "knopf", "aria-pressed": pressed(book.full), onclick: () => ctx.curtain(!book.full) }, line(LINES.eye), book.full ? "Vorhang schliessen" : "Hinter den Vorhang schauen"),
+          book.full && h("button", { type: "button", class: "knopf", onclick: () => ctx.open("wahrheit") }, "Die Wahrheit zeigen"))],
+      h("h3", {}, "Verbindung"),
+      h("p", {}, h("a", { class: "knopf", href: "test.html" }, "Verbindung zu Claude prüfen")),
+    ].flat(Infinity).filter(Boolean));
+  }
+
+  draw();
+  return { nodes: [box], update: draw };
+}

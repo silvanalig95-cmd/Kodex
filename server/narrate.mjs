@@ -4,9 +4,9 @@
 // tells the story, and reports what changed. It never rolls and never keeps the books.
 // The texts are German because the game is; they say why as well as what.
 
-import { TABLE_HELP, VALUE_FORMS } from "./prompts.mjs";
+import { STYLE_RULE, TABLE_HELP, VALUE_FORMS } from "./prompts.mjs";
 import { dueEvents, figureOf, valueOf } from "./game.mjs";
-import { SEGMENTS, shownName } from "./world.mjs";
+import { SEGMENTS, shownName, styleOf } from "./world.mjs";
 
 export const NARRATOR = `Du bist der Erzähler von Kodex, einem Erzählspiel für eine Person.
 
@@ -210,6 +210,7 @@ function figureBlock(world) {
     `Spielfigur: ${f.id} · ${f.name}${f.unnamed ? " (noch ohne Namen)" : ""}`,
     `Vorwissen: ${KNOWLEDGE_WORDS[g.knowledge]}`,
     `Härte: ${DIFFICULTY_WORDS[g.difficulty] || DIFFICULTY_WORDS.hard}`,
+    ...(styleOf(world) ? [`Erzählstil, von der Spielerin gewählt; er gilt vor dem Ton der Welt, für die Erzählung wie für alles, was du in den Kodex schreibst: ${styleOf(world)} ${STYLE_RULE}`] : []),
     ...f.facts.map((x) => `- ${x.id} [${x.status === "open" ? "offen" : "fest"}] ${x.text}`),
     `Werte: ${valuesLine(world, f) || "(keine)"}`,
     ...(f.states || []).map((s) => `Zustand ${s.id}: ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}${s.until ? ` Bis: ${s.until}.` : ""}`),

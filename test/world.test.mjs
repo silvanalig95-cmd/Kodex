@@ -153,6 +153,8 @@ test("a world is written, and the player sees only what is known", async () => {
   assert.deepEqual(events.filter((e) => e.t === "stage" && e.state === "done").map((e) => e.stage), ["premise", "truth", "ground", "people", "calendar", "rules"]);
   assert.ok(!JSON.stringify(events).includes(SECRET), "nothing sealed is told while the world is written");
   assert.equal(events.filter((e) => e.t === "entry" && !e.known).length, 2, "sealed entries are announced as sealed");
+  const told = events.find((e) => e.t === "premise").premise;
+  assert.ok(told.title && !("pressure" in told) && !("tone" in told) && !("stats" in told), "while it is written, the page gets the cover and not the blueprint");
   assert.deepEqual(claude.asked.slice(0, 2), ["die Prämisse", "die Prämisse (nochmal)"], "an unusable answer is asked for again");
 
   const cover = await get(`/api/worlds/${id}`);

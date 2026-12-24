@@ -1,0 +1,631 @@
+/*
+ * themen.css: ein Block je Theme. Neues Theme = Block kopieren, Werte ändern, in themen.js eintragen, node test-themen.js laufen lassen.
+ * Aufbau, Fenster und Karte benutzen nur diese Variablen. h1-h8 = Landstufen der Karte, t1-t4 = Wasserstufen.
+ */
+.thema-folio {
+  --raum: #6d7672;
+  --blatt: #e9ede7;
+  --blatt2: #fbfcfa;
+  --text: #1b2226;
+  --leise: #4c5a5c;
+  --linie: #a4afa9;
+  --aktbg: #1b2226;
+  --aktfg: #ffffff;
+  --aktok: #b9d8b4;
+  --knopf: #a81f28;
+  --knopft: #ffffff;
+  --kante: #9aa59e;
+  --weg: #a81f28;
+  --da: #15191b;
+  --halo: #eef1ec;
+  --hl: #8a4b1e;
+  --wf: #bcd6e4;
+  --wl: #175487;
+  --wald: #2c6435;
+  --person: #a81f28;
+  --ort: #1f5c5a;
+  --fraktion: #5b3a86;
+  --gegenstand: #7d430f;
+  --wesen: #33672a;
+  --ereignis: #175487;
+  --leiste: #1d1512;
+  --leistet: #fbfcfa;
+  --leistea: #a07a55;
+  --schatten: 0.3;
+  --t1: #0f2b33;
+  --t2: #1a434c;
+  --t3: #245b64;
+  --t4: #2f737d;
+  --h1: #b4beb6;
+  --h2: #bec7bf;
+  --h3: #c8cfc9;
+  --h4: #d2d8d2;
+  --h5: #dce1dc;
+  --h6: #e6eae5;
+  --h7: #f0f2ef;
+  --h8: #fafbf8;
+  --titel: 'Old Standard TT', Georgia, serif;
+  --lese: 'STIX Two Text', Georgia, serif;
+  --ui: Barlow, 'Segoe UI', sans-serif;
+  --tg: 44px;
+  --tw: 700;
+  --lg: 20px;
+}
+.thema-folio .kopf{border-bottom:2px solid var(--text)}
+
+.thema-kerze {
+  --raum: #0d0907;
+  --blatt: #261b15;
+  --blatt2: #33251c;
+  --text: #f1e3c9;
+  --leise: #c3ab87;
+  --linie: #5e4632;
+  --aktbg: #f1e3c9;
+  --aktfg: #261b15;
+  --aktok: #4b5d17;
+  --knopf: #dfa03f;
+  --knopft: #1d130d;
+  --kante: #140d09;
+  --weg: #ffcf6b;
+  --da: #1a100a;
+  --halo: #e2c48d;
+  --hl: #a57f4f;
+  --wf: #12252c;
+  --wl: #6fb0b3;
+  --wald: #a9b866;
+  --person: #f39c82;
+  --ort: #b9cc76;
+  --fraktion: #aebcf0;
+  --gegenstand: #eebb55;
+  --wesen: #86cdbd;
+  --ereignis: #e6a3c4;
+  --leiste: #3a120f;
+  --leistet: #f1e3c9;
+  --leistea: #c08a3c;
+  --schatten: 0.5;
+  --t1: #070d12;
+  --t2: #0e1c23;
+  --t3: #152b33;
+  --t4: #1c3a44;
+  --h1: #4a3322;
+  --h2: #5f462e;
+  --h3: #74593b;
+  --h4: #896c47;
+  --h5: #9d7f53;
+  --h6: #b2925f;
+  --h7: #c7a56c;
+  --h8: #dcb878;
+  --titel: 'IM Fell English SC', Georgia, serif;
+  --lese: Alegreya, Georgia, serif;
+  --ui: Alegreya, Georgia, serif;
+  --tg: 44px;
+  --tw: 400;
+  --lg: 21px;
+}
+.thema-kerze .feld{box-shadow:inset 0 0 0 1px #7a5a34}
+.thema-kerze .kopf{border-bottom:4px double #8d6a3e}
+.thema-kerze .geschichte .inhalt{background:radial-gradient(ellipse 70% 420px at 50% 0,rgba(232,150,52,.17),rgba(0,0,0,0))}
+
+.thema-frost {
+  --raum: #33495a;
+  --blatt: #e6eef3;
+  --blatt2: #ffffff;
+  --text: #122230;
+  --leise: #44596a;
+  --linie: #a3b7c5;
+  --aktbg: #122230;
+  --aktfg: #f2f8fb;
+  --aktok: #a5dcd0;
+  --knopf: #8a1f2d;
+  --knopft: #ffffff;
+  --kante: #86a1b2;
+  --weg: #8a1f2d;
+  --da: #0d1a25;
+  --halo: #eff6fa;
+  --hl: #5b7f95;
+  --wf: #bcd9ea;
+  --wl: #12568f;
+  --wald: #2f6338;
+  --person: #9a1d2f;
+  --ort: #0f5f66;
+  --fraktion: #4a3f93;
+  --gegenstand: #7a4a08;
+  --wesen: #2f6338;
+  --ereignis: #12568f;
+  --leiste: #1a262f;
+  --leistet: #ffffff;
+  --leistea: #8fa9b8;
+  --schatten: 0.3;
+  --t1: #071a2b;
+  --t2: #13354b;
+  --t3: #1e4f6c;
+  --t4: #2a6a8c;
+  --h1: #9db9c9;
+  --h2: #abc3d1;
+  --h3: #b9cdd8;
+  --h4: #c7d7e0;
+  --h5: #d5e1e8;
+  --h6: #e3ebf0;
+  --h7: #f1f5f7;
+  --h8: #ffffff;
+  --titel: Metamorphous, Georgia, serif;
+  --lese: Spectral, Georgia, serif;
+  --ui: Spectral, Georgia, serif;
+  --tg: 38px;
+  --tw: 400;
+  --lg: 20px;
+}
+.thema-frost .kopf{border-bottom:0}
+.thema-frost .kopf::after{content:'';position:absolute;left:0;right:0;bottom:0;height:6px;background:repeating-linear-gradient(135deg,transparent 0 5px,#7f97a6 5px 7px),repeating-linear-gradient(45deg,transparent 0 5px,#7f97a6 5px 7px)}
+
+.thema-moor {
+  --raum: #0b120d;
+  --blatt: #1c2a20;
+  --blatt2: #26382b;
+  --text: #ebecd2;
+  --leise: #b0bd97;
+  --linie: #45593f;
+  --aktbg: #ebecd2;
+  --aktfg: #1c2a20;
+  --aktok: #3b5c14;
+  --knopf: #d9503a;
+  --knopft: #160b08;
+  --kante: #0b130d;
+  --weg: #ff7a5c;
+  --da: #0f1a10;
+  --halo: #d6dca4;
+  --hl: #7f9a52;
+  --wf: #0f211c;
+  --wl: #7fc0a4;
+  --wald: #a9c95c;
+  --person: #ff9c86;
+  --ort: #9fdc9a;
+  --fraktion: #bdb8f5;
+  --gegenstand: #efc765;
+  --wesen: #cfe06a;
+  --ereignis: #f0a5cf;
+  --leiste: #2a1c12;
+  --leistet: #ebecd2;
+  --leistea: #7f9a52;
+  --schatten: 0.45;
+  --t1: #050b08;
+  --t2: #10201a;
+  --t3: #1a352d;
+  --t4: #254a3f;
+  --h1: #33492f;
+  --h2: #4a5e3e;
+  --h3: #61724d;
+  --h4: #78875c;
+  --h5: #8e9c6b;
+  --h6: #a5b17a;
+  --h7: #bcc589;
+  --h8: #d3da98;
+  --titel: Fondamento, Georgia, serif;
+  --lese: Vollkorn, Georgia, serif;
+  --ui: Vollkorn, Georgia, serif;
+  --tg: 44px;
+  --tw: 400;
+  --lg: 19px;
+}
+.thema-moor .feld{border-radius:16px 5px 16px 5px}
+.thema-moor .geschichte .inhalt{background:radial-gradient(ellipse 90% 300px at 50% 100%,rgba(140,170,95,.16),rgba(0,0,0,0))}
+
+.thema-grenz {
+  --raum: #7e3b22;
+  --blatt: #efdcb8;
+  --blatt2: #fbf0d8;
+  --text: #2b1710;
+  --leise: #6b4a35;
+  --linie: #c9a877;
+  --aktbg: #2b1710;
+  --aktfg: #fbeecf;
+  --aktok: #d7d183;
+  --knopf: #1f5b60;
+  --knopft: #ffffff;
+  --kante: #7c3a1e;
+  --weg: #2b1710;
+  --da: #2b1710;
+  --halo: #f8e3b8;
+  --hl: #a4502a;
+  --wf: #a9d3c8;
+  --wl: #17575c;
+  --wald: #5f6d1c;
+  --person: #9c2118;
+  --ort: #17575c;
+  --fraktion: #5a3577;
+  --gegenstand: #7b4303;
+  --wesen: #47600f;
+  --ereignis: #1d4f86;
+  --leiste: #4a2313;
+  --leistet: #fbf0d8;
+  --leistea: #c58b4a;
+  --schatten: 0.32;
+  --t1: #0e4a50;
+  --t2: #24696b;
+  --t3: #398785;
+  --t4: #4fa6a0;
+  --h1: #a8492a;
+  --h2: #b35c39;
+  --h3: #be7048;
+  --h4: #c98357;
+  --h5: #d49766;
+  --h6: #dfaa75;
+  --h7: #eabe84;
+  --h8: #f5d193;
+  --titel: Rye, Rockwell, serif;
+  --lese: 'Crimson Pro', Georgia, serif;
+  --ui: 'Crimson Pro', Georgia, serif;
+  --tg: 36px;
+  --tw: 400;
+  --lg: 22px;
+}
+.thema-grenz .feld{box-shadow:inset 0 0 0 2px #8b5a2f}
+.thema-grenz .kopf{border-bottom:3px double #8b5a2f}
+
+.thema-station {
+  --raum: #b9c0c4;
+  --blatt: #f3f5f6;
+  --blatt2: #ffffff;
+  --text: #14181b;
+  --leise: #4f5a61;
+  --linie: #c3cbd0;
+  --aktbg: #14181b;
+  --aktfg: #ffffff;
+  --aktok: #9fe0c0;
+  --knopf: #c93a0a;
+  --knopft: #ffffff;
+  --kante: #8c979e;
+  --weg: #e0480f;
+  --da: #14181b;
+  --halo: #f6f8f9;
+  --hl: #7a868d;
+  --wf: #cdd6db;
+  --wl: #2c3a42;
+  --wald: #0b6a5b;
+  --person: #b8300a;
+  --ort: #0b6a5b;
+  --fraktion: #5a3fb0;
+  --gegenstand: #7c5200;
+  --wesen: #3c6a10;
+  --ereignis: #0b57a8;
+  --leiste: #59646b;
+  --leistet: #ffffff;
+  --leistea: #dfe5e8;
+  --schatten: 0.28;
+  --t1: #0c1114;
+  --t2: #1d2529;
+  --t3: #2e383f;
+  --t4: #3f4c54;
+  --h1: #a9b3b9;
+  --h2: #b5bec3;
+  --h3: #c2c9cd;
+  --h4: #ced4d7;
+  --h5: #dadee1;
+  --h6: #e6e9eb;
+  --h7: #f3f4f5;
+  --h8: #ffffff;
+  --titel: 'Chakra Petch', 'Segoe UI', sans-serif;
+  --lese: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --ui: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --tg: 42px;
+  --tw: 700;
+  --lg: 18px;
+}
+.thema-station .feld{clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+.thema-station .kopf{border-bottom:3px solid var(--weg)}
+
+.thema-tief {
+  --raum: #05090b;
+  --blatt: #101d22;
+  --blatt2: #182a30;
+  --text: #e0eff0;
+  --leise: #92b0b5;
+  --linie: #2f484f;
+  --aktbg: #c8f0e4;
+  --aktfg: #0d1a1e;
+  --aktok: #0a5a4a;
+  --knopf: #ff7d5c;
+  --knopft: #1a0b07;
+  --kante: #050a0c;
+  --weg: #ff7d5c;
+  --da: #06100f;
+  --halo: #bdeee0;
+  --hl: #3f8a88;
+  --wf: #07151a;
+  --wl: #7fd0ff;
+  --wald: #7fe0b8;
+  --person: #ff9e8a;
+  --ort: #7fe0b8;
+  --fraktion: #b7b3ff;
+  --gegenstand: #ffc977;
+  --wesen: #c7e576;
+  --ereignis: #7fd0ff;
+  --leiste: #0b1317;
+  --leistet: #e0eff0;
+  --leistea: #3f7c80;
+  --schatten: 0.55;
+  --t1: #020506;
+  --t2: #051115;
+  --t3: #091e24;
+  --t4: #0c2a33;
+  --h1: #1c4a50;
+  --h2: #326265;
+  --h3: #497a7a;
+  --h4: #5f928f;
+  --h5: #76aaa3;
+  --h6: #8cc2b8;
+  --h7: #a3dacd;
+  --h8: #b9f2e2;
+  --titel: Oxanium, 'Segoe UI', sans-serif;
+  --lese: 'Exo 2', 'Segoe UI', sans-serif;
+  --ui: 'Exo 2', 'Segoe UI', sans-serif;
+  --tg: 44px;
+  --tw: 600;
+  --lg: 19px;
+}
+.thema-tief .feld{box-shadow:inset 0 0 0 1px #2f484f}
+.thema-tief .geschichte .inhalt{background:linear-gradient(#15262c 1px,transparent 1px),linear-gradient(90deg,#15262c 1px,transparent 1px);background-size:40px 40px}
+
+.thema-oede {
+  --raum: #3f3d37;
+  --blatt: #cbbd98;
+  --blatt2: #ded2b2;
+  --text: #221b12;
+  --leise: #51452f;
+  --linie: #a08f68;
+  --aktbg: #221b12;
+  --aktfg: #efe3c2;
+  --aktok: #c9d36a;
+  --knopf: #8f2f0c;
+  --knopft: #ffffff;
+  --kante: #59412a;
+  --weg: #221b12;
+  --da: #1b140c;
+  --halo: #e8d8ae;
+  --hl: #7c4c26;
+  --wf: #a9b04a;
+  --wl: #444e08;
+  --wald: #3a4d0a;
+  --person: #8c1d10;
+  --ort: #1c4f47;
+  --fraktion: #4c2f6a;
+  --gegenstand: #663a00;
+  --wesen: #3a4d0a;
+  --ereignis: #1d4270;
+  --leiste: #2a2822;
+  --leistet: #ded2b2;
+  --leistea: #c78a12;
+  --schatten: 0.38;
+  --t1: #2b3208;
+  --t2: #4c550f;
+  --t3: #6e7715;
+  --t4: #8f9a1c;
+  --h1: #6b3f22;
+  --h2: #7c5434;
+  --h3: #8d6846;
+  --h4: #9e7d58;
+  --h5: #b0916a;
+  --h6: #c1a67c;
+  --h7: #d2ba8e;
+  --h8: #e3cfa0;
+  --titel: 'Saira Stencil One', Impact, sans-serif;
+  --lese: 'Zilla Slab', Rockwell, serif;
+  --ui: 'Zilla Slab', Rockwell, serif;
+  --tg: 44px;
+  --tw: 400;
+  --lg: 20px;
+}
+.thema-oede .kopf{border-bottom:0;padding-bottom:7px}
+.thema-oede .kopf::after{content:'';position:absolute;left:0;right:0;bottom:0;height:7px;background:repeating-linear-gradient(135deg,#c78a12 0 11px,#1b1a16 11px 22px)}
+.thema-oede .geschichte .inhalt{background:radial-gradient(ellipse 260px 190px at 92% 12%,rgba(80,52,18,.24),transparent),radial-gradient(ellipse 320px 220px at 4% 88%,rgba(80,52,18,.2),transparent)}
+
+.thema-spore {
+  --raum: #150d1b;
+  --blatt: #2b1c35;
+  --blatt2: #3a2747;
+  --text: #f8ead6;
+  --leise: #c8afc6;
+  --linie: #573f63;
+  --aktbg: #f3cf8b;
+  --aktfg: #2b1c35;
+  --aktok: #7a1f3f;
+  --knopf: #f3a05c;
+  --knopft: #231028;
+  --kante: #150c1b;
+  --weg: #ffe9b0;
+  --da: #1f1127;
+  --halo: #d9c8e2;
+  --hl: #8b6f97;
+  --wf: #c9684c;
+  --wl: #f4c277;
+  --wald: #8fe0c0;
+  --person: #ffa39a;
+  --ort: #8fe0c0;
+  --fraktion: #c3b7ff;
+  --gegenstand: #f8c96a;
+  --wesen: #d5e67c;
+  --ereignis: #8fd3ff;
+  --leiste: #1b1022;
+  --leistet: #f8ead6;
+  --leistea: #c9684c;
+  --schatten: 0.45;
+  --t1: #f4dba0;
+  --t2: #dfaa83;
+  --t3: #ca7a67;
+  --t4: #b5494a;
+  --h1: #46324f;
+  --h2: #564360;
+  --h3: #675372;
+  --h4: #776483;
+  --h5: #887494;
+  --h6: #9885a5;
+  --h7: #a995b7;
+  --h8: #b9a6c8;
+  --titel: 'Faculty Glyphic', 'Segoe UI', sans-serif;
+  --lese: Literata, Georgia, serif;
+  --ui: Literata, Georgia, serif;
+  --tg: 43px;
+  --tw: 400;
+  --lg: 19px;
+}
+.thema-spore .feld{border-radius:22px}
+.thema-spore .geschichte .inhalt{background:radial-gradient(circle at 100% 0,#392644 0 130px,transparent 131px),radial-gradient(circle at 0 100%,#352240 0 170px,transparent 171px)}
+
+.thema-messing {
+  --raum: #1c1410;
+  --blatt: #e4d3b1;
+  --blatt2: #f3e7cd;
+  --text: #26180f;
+  --leise: #614832;
+  --linie: #b99a6b;
+  --aktbg: #3a2015;
+  --aktfg: #f9ecd0;
+  --aktok: #e3c565;
+  --knopf: #7c3414;
+  --knopft: #ffffff;
+  --kante: #6d4520;
+  --weg: #96231a;
+  --da: #24160d;
+  --halo: #f6e2b4;
+  --hl: #8a5a2c;
+  --wf: #a9cdbb;
+  --wl: #1d5a4c;
+  --wald: #465f12;
+  --person: #96231a;
+  --ort: #1d5a4c;
+  --fraktion: #54357a;
+  --gegenstand: #784500;
+  --wesen: #465f12;
+  --ereignis: #1f4f7d;
+  --leiste: #33201a;
+  --leistet: #f3e7cd;
+  --leistea: #d6a24a;
+  --schatten: 0.36;
+  --t1: #123c3a;
+  --t2: #265853;
+  --t3: #3b756b;
+  --t4: #4f9184;
+  --h1: #8a5a2c;
+  --h2: #996c3c;
+  --h3: #a87e4c;
+  --h4: #b7905c;
+  --h5: #c6a36c;
+  --h6: #d5b57c;
+  --h7: #e4c78c;
+  --h8: #f3d99c;
+  --titel: Smythe, Georgia, serif;
+  --lese: Gelasio, Georgia, serif;
+  --ui: Gelasio, Georgia, serif;
+  --tg: 44px;
+  --tw: 400;
+  --lg: 19px;
+}
+.thema-messing .feld{box-shadow:inset 0 0 0 2px #8a6128}
+.thema-messing .kopf{background:linear-gradient(#f0d18c,#c9973f);color:#24160d;border-bottom:2px solid #6d4520;padding-left:26px}
+.thema-messing .kopf .leise{color:#3d2610}
+.thema-messing .kopf::before{content:'';position:absolute;left:9px;top:50%;width:9px;height:9px;margin-top:-5px;border-radius:50%;background:#7a5526;box-shadow:inset 1px 1px 1px #3a2412}
+
+.thema-abgrund {
+  --raum: #010608;
+  --blatt: #0a1d22;
+  --blatt2: #122b31;
+  --text: #d9ebe2;
+  --leise: #8db0a8;
+  --linie: #24474b;
+  --aktbg: #d9ebe2;
+  --aktfg: #0a1d22;
+  --aktok: #1c5f4a;
+  --knopf: #d8c46a;
+  --knopft: #10190f;
+  --kante: #010709;
+  --weg: #e9cf74;
+  --da: #04110f;
+  --halo: #a7d3bd;
+  --hl: #3b7a75;
+  --wf: #031014;
+  --wl: #5fb0a8;
+  --wald: #4f9c78;
+  --person: #ff9d92;
+  --ort: #86dcbc;
+  --fraktion: #b9bcff;
+  --gegenstand: #e9cf74;
+  --wesen: #bfe58a;
+  --ereignis: #8fcdf5;
+  --leiste: #041014;
+  --leistet: #d9ebe2;
+  --leistea: #5f9c90;
+  --schatten: 0.55;
+  --t1: #000203;
+  --t2: #031014;
+  --t3: #071e25;
+  --t4: #0a2c36;
+  --h1: #123c40;
+  --h2: #244f4f;
+  --h3: #36615e;
+  --h4: #48746d;
+  --h5: #59877b;
+  --h6: #6b9a8a;
+  --h7: #7dac99;
+  --h8: #8fbfa8;
+  --titel: 'Della Respira', Georgia, serif;
+  --lese: 'EB Garamond', Georgia, serif;
+  --ui: 'EB Garamond', Georgia, serif;
+  --tg: 44px;
+  --tw: 400;
+  --lg: 21px;
+}
+.thema-abgrund .geschichte .inhalt{background:linear-gradient(rgba(70,150,140,.2),rgba(0,4,6,.62) 85%)}
+.thema-abgrund .kopf{border-bottom:1px solid #3b7a75}
+
+.thema-neon {
+  --raum: #000000;
+  --blatt: #15161a;
+  --blatt2: #212329;
+  --text: #f1f2ec;
+  --leise: #a7abb3;
+  --linie: #3b3e47;
+  --aktbg: #f5e74a;
+  --aktfg: #15161a;
+  --aktok: #7a1140;
+  --knopf: #ff4d8d;
+  --knopft: #1a0610;
+  --kante: #050507;
+  --weg: #ff4d8d;
+  --da: #0a0b0d;
+  --halo: #c6f2f7;
+  --hl: #46717c;
+  --wf: #2a0f22;
+  --wl: #ff4d8d;
+  --wald: #5fe3c0;
+  --person: #ff8fb3;
+  --ort: #5fe3c0;
+  --fraktion: #b9b0ff;
+  --gegenstand: #f5e74a;
+  --wesen: #b6ec6a;
+  --ereignis: #6fd3ff;
+  --leiste: #0a0b0d;
+  --leistet: #f1f2ec;
+  --leistea: #f5e74a;
+  --schatten: 0.55;
+  --t1: #050507;
+  --t2: #110915;
+  --t3: #1e0e22;
+  --t4: #2a1230;
+  --h1: #26313a;
+  --h2: #354953;
+  --h3: #44616b;
+  --h4: #537984;
+  --h5: #62919c;
+  --h6: #71a9b5;
+  --h7: #80c1cd;
+  --h8: #8fd9e6;
+  --titel: Tomorrow, 'Segoe UI', sans-serif;
+  --lese: 'Titillium Web', 'Segoe UI', sans-serif;
+  --ui: 'Titillium Web', 'Segoe UI', sans-serif;
+  --tg: 40px;
+  --tw: 700;
+  --lg: 19px;
+}
+.thema-neon .feld{clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
+.thema-neon .kopf{border-bottom:2px solid #f5e74a}
+.thema-neon .geschichte .inhalt{background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 4px)}

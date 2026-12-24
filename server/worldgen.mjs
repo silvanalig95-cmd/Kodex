@@ -5,7 +5,7 @@
 import { plainText } from "../web/js/refs.js";
 import { STAGES } from "../web/js/vocab.js";
 import { calendarPrompt, groundPrompt, peoplePrompt, premisePrompt, repairPrompt, rulesPrompt, SYSTEM, truthPrompt } from "./prompts.mjs";
-import { addEntry, addEvent, addRole, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleLinks, ShapeError } from "./world.mjs";
+import { addEntry, addEvent, addRole, coverOf, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleLinks, ShapeError } from "./world.mjs";
 
 /** Which model writes which stage. The first two decide what the world is; the rest fill it in. */
 export const WRITERS = {
@@ -170,7 +170,7 @@ const RUN = {
   async premise(world, ctx) {
     const { value, meta } = await askObject(ctx, "premise", premisePrompt({ seed: world.seed, others: ctx.others }), normalizePremise);
     world.premise = value;
-    ctx.emit({ t: "premise", premise: value });
+    ctx.emit({ t: "premise", premise: coverOf(value) }); // the page gets the cover, never the blueprint
     return meta;
   },
 

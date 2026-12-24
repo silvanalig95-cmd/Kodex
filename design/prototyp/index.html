@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kodex Prototyp</title>
+<meta name="claude:search" content="Bedienbarer Prototyp der Oberfläche von Kodex, einem deutschsprachigen Text-Rollenspiel mit wachsendem Lexikon. Geschichte, Karte, Personen, Orte, Gepäck und Einträge öffnen sich als Fenster, die sich ohne Überlappung anordnen und verschieben lassen. Zwölf wechselbare Themes von Fantasy bis Cyberpunk.">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="themen.css">
+<link rel="stylesheet" href="kodex.css">
+<style>@media(min-width:760px){#leiste .nurhandy{display:none}}</style>
+</head>
+<body class="thema-folio">
+<div id="kodex"><nav id="leiste" aria-label="Menü"></nav><main id="flaeche"><div id="ziel"></div></main></div>
+<div id="meldung" role="status"></div>
+<script src="kodex-karte.js"></script>
+<script src="kodex-fenster.js"></script>
+<script src="themen.js"></script>
+<script src="welten-beispiel.js"></script>
+<script src="kodex-app.js"></script>
+</body>
+</html>

@@ -1,0 +1,292 @@
+// The pages outside a game: the library of worlds, the making of a new one, and the
+// screen that shows a world being written. Each fills the main window of the desk.
+
+import { KODEX_THEMEN } from "./themen.js";
+import { api, eventsUrl, explain, resumeWorld, send, stopWorld, trashWorld } from "./api.js";
+import { confirmDialog, glyph, h, line, LINES, plural } from "./dom.js";
+import { setWorldTheme } from "./settings.js";
+import { STAGES } from "./vocab.js";
+
+const STATE_WORDS = { writing: "wird geschrieben", paused: "angehalten", failed: "unterbrochen" };
+const seconds = (ms) => (ms >= 60000 ? `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s` : `${Math.round(ms / 1000)} s`);
+const day = (date) => new Date(date).toLocaleDateString("de-CH", { day: "numeric", month: "long", year: "numeric" });
+
+/** Throws a world away after asking. Resolves to whether it is gone. */
+export async function trashAfterAsking(id) {
+  if (!(await confirmDialog({ title: "Diese Welt weglegen?", text: "Sie kommt in den Papierkorb im Ordner der Spielstände und verschwindet aus dem Regal.", yes: "In den Papierkorb" }))) return false;
+  await trashWorld(id);
+  return true;
+}
+
+// ---- Library ---------------------------------------------------------------------------
+
+function worldCard(w) {
+  const ready = w.status === "ready";
+  // A world that suggests a theme wears its colours on the shelf already.
+  const worn = KODEX_THEMEN.some((t) => t.id === w.theme) ? ` thema-${w.theme}` : "";
+  return h("a", { class: `book${worn}`, href: `#/w/${w.id}${ready ? "" : "/entstehung"}` },
+    h("strong", {}, w.title || "Eine Welt ohne Namen"),
+    w.tagline && h("p", {}, w.tagline),
+    h("span", { class: "sigils" }, (w.sigils || []).map((sig) => glyph(sig.icon))),
+    ready && w.playing && h("span", { class: "book-run" }, `Es spielt: ${w.playing.figure || "deine Figur"}, ${plural(w.playing.turns || 0, "Zug", "Züge")}`),
+    ready && !w.playing && w.runs > 0 && h("span", { class: "book-run" }, `${plural(w.runs, "Figur", "Figuren")} bisher`),
+    h("span", { class: "leise book-foot" }, ready ? `${plural(w.known, "Eintrag", "Einträge")} bekannt · ${w.sealed} versiegelt` : h("b", {}, STATE_WORDS[w.status] || w.status), ` · ${day(w.createdAt)}`));
+}
+
+export async function libraryPage() {
+  const [{ worlds }, health] = await Promise.all([api("/api/worlds"), api("/api/health")]);
+  return {
+    title: "Deine Welten",
+    view: { nodes: [h("div", { class: "inhalt", tabindex: "-1" }, h("div", { class: "shelf" },
+      h("header", {}, h("h1", {}, "Deine Welten"),
+        h("p", { class: "lead" }, worlds.length ? "Jede Welt ist ein eigenes Buch. Was darin geschrieben steht, gilt." : "Das Regal ist noch leer. Lass die erste Welt schreiben.")),
+      !health.ok && h("div", { class: "hinweis problem", role: "alert" }, h("span", {}, explain({ code: "no-cli" }))),
+      h("div", { class: "books" },
+        h("a", { class: "book new", href: "#/neu" }, line(LINES.quill), h("strong", {}, "Neue Welt"), h("p", {}, "Ein Anstoss von dir, drei Zutaten vom Zufall, der Rest wird geschrieben.")),
+        worlds.map(worldCard)),
+      h("p", { class: "leise where" }, "Spielstände liegen als Dateien auf diesem Computer: ", h("code", {}, health.saves))))] },
+  };
+}
+
+// ---- New world -------------------------------------------------------------------------
+
+const PLAY = [
+  { id: "free", label: "Eigen", text: "Die Welt bestimmt ihre Regeln selbst: eigene Werte, eigene Verfahren." },
+  { id: "classic", label: "Vertraut", text: "Eine vertraute Regelbasis: W20, Eigenschaften, Fertigkeiten, Trefferpunkte und Stufen, angepasst an die Welt." },
+];
+
+/** Things a player may fix before a world is written. Each is free text; the words here are only suggestions. */
+const KNOBS = [
+  { label: "Grösse", hint: "Wie weit reicht die Welt?", ideas: ["ein einziges Haus", "ein Dorf", "eine Stadt", "ein ganzes Land"] },
+  { label: "Zeitspanne", hint: "Wie lange dauert, was erzählt wird?", ideas: ["eine Nacht", "eine Woche", "ein Jahr", "ein ganzes Leben"] },
+  { label: "Stimmung", hint: "Wie fühlt sie sich an?", ideas: ["unheimlich", "heiter", "melancholisch", "rau"] },
+  { label: "Schwerpunkt", hint: "Worum geht es vor allem?", ideas: ["Intrige", "Entdeckung", "Überleben", "Rätsel"] },
+  { label: "Gefahr", hint: "Wie nah ist das Schlimmste?", ideas: ["kaum", "lauernd", "allgegenwärtig"] },
+  { label: "Zeitalter", hint: "Wann spielt sie?", ideas: ["vor den Maschinen", "Gegenwart", "ferne Zukunft", "zeitlos"] },
+  { label: "Übernatürliches", hint: "Gibt es mehr, als man sieht?", ideas: ["keines", "selten und unheimlich", "alltäglich"] },
+];
+
+/** The knobs as a form. `read()` gives the pairs that were set. */
+function knobsForm() {
+  const rows = KNOBS.map((knob, i) => {
+    const input = h("input", { type: "text", id: `knob-${i}`, maxlength: "120", autocomplete: "off", placeholder: knob.hint });
+    const ideas = knob.ideas.map((idea) => h("button", { type: "button", class: "knopf small idea", "aria-pressed": "false", onclick: () => { input.value = input.value === idea ? "" : idea; mark(); } }, idea));
+    const mark = () => ideas.forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === input.value)));
+    input.addEventListener("input", mark);
+    return { el: h("div", { class: "knob" }, h("label", { for: input.id }, knob.label), input, h("div", { class: "reihe" }, ideas)), read: () => ({ label: knob.label, value: input.value.trim() }) };
+  });
+  const ownLabel = h("input", { type: "text", id: "knob-own-label", maxlength: "60", autocomplete: "off", placeholder: "Was?", "aria-label": "Eigene Vorgabe: was" });
+  const ownValue = h("input", { type: "text", id: "knob-own-value", maxlength: "120", autocomplete: "off", placeholder: "Wie?", "aria-label": "Eigene Vorgabe: wie" });
+  const el = h("details", { class: "knobs" },
+    h("summary", {}, h("strong", {}, "Vorgaben setzen"), h("span", { class: "leise" }, " freiwillig; was du offen lässt, entscheidet der Weltenbauer")),
+    h("div", { class: "knob-grid" }, rows.map((r) => r.el),
+      h("div", { class: "knob" }, h("label", { for: ownLabel.id }, "Eigene Vorgabe"), h("div", { class: "knob-own" }, ownLabel, ownValue))));
+  const read = () => [...rows.map((r) => r.read()), { label: ownLabel.value.trim(), value: ownValue.value.trim() }].filter((pair) => pair.label && pair.value);
+  return { el, read };
+}
+
+export async function newPage() {
+  let cards = (await api("/api/ingredients?count=3")).ingredients;
+  let play = PLAY[0].id;
+  const text = h("textarea", { id: "seed", maxlength: "2000", rows: "4", placeholder: "Zum Beispiel: Etwas am Meer, eher Rätsel als Kampf. Oder: Science-Fiction, aber ruhig. Oder gar nichts." });
+  const deck = h("div", { class: "cards" });
+  const problem = h("div", { class: "hinweis problem", role: "alert", hidden: true });
+  const start = h("button", { type: "button", class: "knopf haupt" }, "Welt schreiben lassen");
+  const knobs = knobsForm();
+
+  // Categories go back to the server as it named them, whatever the page shows.
+  const draw = async (count, without) => (await api(`/api/ingredients?count=${count}&without=${encodeURIComponent(without.join("|"))}`)).ingredients;
+  const others = () => cards.filter(Boolean).map((c) => c.category);
+  function deal(focus) {
+    deck.replaceChildren(...cards.map((card, i) => (card
+      ? h("div", { class: "card" }, h("span", { class: "leise kicker" }, card.category), h("span", { class: "card-text" }, card.text),
+          h("div", { class: "reihe" },
+            h("button", { type: "button", class: "knopf small", onclick: async () => { cards[i] = (await draw(1, others()))[0] || card; deal(i); } }, "Neu ziehen"),
+            h("button", { type: "button", class: "knopf small", onclick: () => { cards[i] = null; deal(i); } }, "Weglassen")))
+      : h("div", { class: "card none" }, h("button", { type: "button", class: "knopf small", onclick: async () => { cards[i] = (await draw(1, others()))[0] || null; deal(i); } }, "Zutat ziehen")))));
+    if (focus != null) deck.children[focus]?.querySelector("button")?.focus();
+  }
+  deal();
+
+  start.addEventListener("click", async () => {
+    start.disabled = true;
+    problem.hidden = true;
+    try {
+      const settings = knobs.read();
+      const { id } = await send("/api/worlds", { text: text.value, ingredients: cards.filter(Boolean), play, ...(settings.length ? { settings } : {}) });
+      location.hash = `#/w/${id}/entstehung`;
+    } catch (err) {
+      problem.replaceChildren(h("span", {}, explain(err)), err.code === "busy" && err.id && h("a", { class: "knopf", href: `#/w/${err.id}/entstehung` }, "Zur Welt, die gerade entsteht"));
+      problem.hidden = false;
+      start.disabled = false;
+    }
+  });
+
+  const pick = (option) => {
+    const input = h("input", { type: "radio", name: "play", value: option.id, checked: play === option.id });
+    input.addEventListener("change", () => { play = option.id; });
+    return h("label", { class: "pick" }, input, h("span", {}, h("strong", {}, option.label), h("span", { class: "pick-text" }, option.text)));
+  };
+
+  return {
+    title: "Neue Welt",
+    view: { nodes: [h("div", { class: "inhalt", tabindex: "-1" }, h("div", { class: "lauf" }, h("div", { class: "text" },
+      h("header", {}, h("p", { class: "leise kicker" }, "Neue Welt"), h("h1", {}, "Woraus soll sie entstehen?"),
+        h("p", { class: "lead" }, "Du gibst höchstens die Richtung vor. Was in der Welt wahr ist, wird geschrieben und versiegelt, bevor du sie betrittst.")),
+      h("div", { class: "field" }, h("label", { for: "seed" }, "Dein Anstoss (freiwillig)"), text),
+      h("div", {}, h("h3", {}, "Drei Zutaten vom Zufall"),
+        h("p", { class: "leise" }, "Das Programm zieht sie, damit keine Welt der anderen gleicht. Der Weltenbauer muss jede verarbeiten, darf sie aber frei deuten."), deck),
+      h("fieldset", { class: "picks row" }, h("legend", {}, "Spielweise"), PLAY.map(pick)),
+      knobs.el,
+      h("div", { class: "reihe" }, start,
+        h("button", { type: "button", class: "knopf", onclick: async () => { cards = await draw(3, []); deal(); } }, "Alle neu ziehen"),
+        h("a", { class: "knopf", href: "#/" }, "Zurück")),
+      h("p", { class: "leise" }, "Das Schreiben dauert einige Minuten und läuft über dein Claude-Abo. Du kannst dabei zusehen."),
+      problem)))] },
+  };
+}
+
+// ---- A world being written ---------------------------------------------------------------
+
+export function genesisPage(id) {
+  const g = { status: "writing", premise: null, stages: {}, chars: {}, entries: [], sealed: {}, threads: 0, events: 0, roles: 0, traits: 0, rules: 0, error: null, written: null, fresh: [] };
+  const els = {
+    stages: h("ol", { class: "stages" }),
+    head: h("header", {}),
+    tally: h("p", { class: "tally-line", "aria-live": "polite" }),
+    kinds: h("div", { class: "kinds" }),
+    actions: h("div", { class: "reihe" }),
+    note: h("p", { class: "leise" }),
+  };
+  let source = null;
+
+  function drawStages() {
+    els.stages.replaceChildren(...STAGES.map((stage) => {
+      const st = g.stages[stage.id] || {};
+      const writing = st.state === "writing" && g.status === "writing";
+      const detail = st.state === "done" ? (st.ms ? `fertig nach ${seconds(st.ms)}` : "fertig") : writing ? `${stage.doing} …${g.chars[stage.id] ? ` ${g.chars[stage.id].toLocaleString("de-CH")} Zeichen` : ""}` : "steht noch aus";
+      return h("li", { class: `stage ${st.state === "done" ? "done" : writing ? "writing" : ""}` },
+        line(st.state === "done" ? LINES.check : writing ? LINES.quill : LINES.ring), h("div", {}, h("b", {}, stage.label), h("small", { class: "leise" }, detail)));
+    }));
+  }
+
+  function drawHead() {
+    const p = g.premise;
+    els.head.replaceChildren(
+      h("p", { class: "leise kicker" }, g.status === "ready" ? "Geschrieben" : "Eine Welt entsteht"),
+      h("h1", {}, p?.title || "Noch ohne Namen"),
+      h("p", { class: "lead" }, p?.tagline || "Zuerst wird festgelegt, was für eine Welt das ist. Das dauert etwa eine Minute."));
+  }
+
+  // The names of what is written stay in the book: here only the counts are shown, so a
+  // player can still enter the world knowing next to nothing.
+  function drawKinds() {
+    const kinds = g.premise?.kinds || [];
+    els.kinds.replaceChildren(...kinds.map((kind) => {
+      // A world opened again says how much of each kind is written (`written`); what arrives after that is counted on top.
+      const n = g.written ? (Number(g.written[kind.id]) || 0) + g.fresh.filter((e) => e.kind === kind.id).length : g.entries.filter((e) => e.kind === kind.id).length;
+      return h("div", { class: "stueck" }, glyph(kind.icon), h("div", {},
+        h("strong", {}, kind.plural || kind.name), h("span", { class: "leise" }, n ? ` ${n} geschrieben` : g.status === "writing" ? " noch keine" : ""),
+        n > 0 && h("div", { class: "tokens", "aria-hidden": "true" }, Array.from({ length: n }, () => h("i", {})))));
+    }));
+  }
+
+  function drawTally() {
+    const sealed = g.sealed;
+    const item = (n, one, many) => n > 0 && `${n} ${n === 1 ? one : many}`;
+    const parts = [
+      item(g.entries.length, "Eintrag bekannt", "Einträge bekannt"),
+      item(sealed.entries, "Eintrag versiegelt", "Einträge versiegelt"),
+      item(sealed.secrets, "Geheimnis versiegelt", "Geheimnisse versiegelt"),
+      item(g.threads, "offener Faden", "offene Fäden"),
+      item(sealed.threads, "Faden versiegelt", "Fäden versiegelt"),
+      item(g.events, "Ereignis angekündigt", "Ereignisse angekündigt"),
+      item(sealed.events, "Ereignis versiegelt", "Ereignisse versiegelt"),
+      item(g.roles, "Einstieg", "Einstiege"),
+      item(g.traits, "Wert", "Werte"),
+      item(g.rules, "Regel bekannt", "Regeln bekannt"),
+      item(sealed.rules, "Regel versiegelt", "Regeln versiegelt"),
+    ].filter(Boolean);
+    els.tally.replaceChildren(...parts.map((part) => h("span", {}, part)));
+  }
+
+  function drawActions() {
+    const again = async () => { try { await resumeWorld(id); g.status = "writing"; g.error = null; redraw(); listen(); } catch (err) { g.error = err; g.status = "failed"; drawActions(); } };
+    const bin = async () => { if (await trashAfterAsking(id)) location.hash = "#/"; };
+    const st = g.status;
+    els.actions.replaceChildren(...[
+      st === "ready" && h("a", { class: "knopf haupt", href: `#/w/${id}` }, "Welt betreten"),
+      st === "writing" && h("button", { type: "button", class: "knopf", onclick: () => stopWorld(id).catch(() => {}) }, "Anhalten"),
+      (st === "paused" || st === "failed") && h("button", { type: "button", class: "knopf haupt", onclick: again }, "Weiterschreiben"),
+      (st === "paused" || st === "failed") && h("button", { type: "button", class: "knopf", onclick: bin }, "Weglegen"),
+    ].filter(Boolean));
+    els.note.textContent = "";
+    els.note.append(h("span", {},
+      st === "ready" ? "Was geschrieben ist, gilt. Versiegeltes kommt erst im Spiel ans Licht." :
+      st === "failed" ? explain(g.error) :
+      st === "paused" ? "Angehalten. Fertige Abschnitte bleiben erhalten; der angefangene wird neu geschrieben." :
+      "Du kannst die Seite verlassen. Geschrieben wird weiter, solange Kodex läuft."));
+  }
+
+  function redraw() { drawStages(); drawHead(); drawKinds(); drawTally(); drawActions(); }
+
+  function apply(ev) {
+    if (ev.t === "snapshot") {
+      const w = ev.world;
+      Object.assign(g, {
+        status: w.status, premise: w.premise, stages: w.stages || {}, error: w.error,
+        entries: (w.entries || []).filter((e) => !e.unwritten && e.known !== false),
+        threads: (w.threads || []).length, events: (w.events || []).length, roles: (w.roles || []).length,
+        traits: (w.traits || []).length, rules: (w.rules || []).length, sealed: { ...w.sealed },
+        written: w.written?.kinds && typeof w.written.kinds === "object" ? w.written.kinds : null, fresh: [],
+      });
+      if (w.premise?.theme) setWorldTheme(w.premise.theme);
+      return redraw();
+    }
+    if (ev.t === "stage") { g.stages[ev.stage] = { state: ev.state === "start" ? "writing" : "done", ms: ev.ms }; return drawStages(); }
+    if (ev.t === "tick") { g.chars[ev.stage] = ev.chars; return drawStages(); }
+    if (ev.t === "premise") { g.premise = ev.premise; if (ev.premise?.theme) setWorldTheme(ev.premise.theme); drawHead(); return drawKinds(); }
+    const more = (key) => { g.sealed[key] = (g.sealed[key] || 0) + 1; };
+    if (ev.t === "truth") g.sealed.secrets = ev.secrets;
+    else if (ev.t === "thread") { if (ev.known) g.threads++; else more("threads"); }
+    else if (ev.t === "entry") { if (ev.known) { g.entries.push(ev); g.fresh.push(ev); drawKinds(); } else more("entries"); }
+    else if (ev.t === "event") { if (ev.known) g.events++; else more("events"); }
+    else if (ev.t === "role") g.roles++;
+    else if (ev.t === "rules") { g.traits = Number(ev.traits) || 0; g.rules = Array.isArray(ev.known) ? ev.known.length : Number(ev.known) || 0; g.sealed.rules = Number(ev.sealed) || 0; }
+    else if (ev.t === "done") { g.status = "ready"; g.sealed = { ...g.sealed, ...ev.sealed }; source?.close(); return redraw(); }
+    else if (ev.t === "failed") { g.status = "failed"; g.error = ev; source?.close(); drawStages(); return drawActions(); }
+    else if (ev.t === "stopped") { g.status = "paused"; source?.close(); drawStages(); return drawActions(); }
+    else if (ev.t === "idle") { source?.close(); return; }
+    drawTally();
+  }
+
+  function listen() {
+    source?.close();
+    source = new EventSource(eventsUrl(id));
+    source.onmessage = (msg) => { try { apply(JSON.parse(msg.data)); } catch { /* a line that cannot be read is skipped */ } };
+    source.onerror = () => { if (source.readyState === EventSource.CLOSED) return; source.close(); if (g.status === "writing") { g.status = "paused"; drawStages(); drawActions(); } };
+  }
+
+  redraw();
+  listen();
+  return {
+    title: "Eine Welt entsteht",
+    view: {
+      nodes: [h("div", { class: "inhalt", tabindex: "-1" }, h("div", { class: "genesis" },
+        h("aside", { class: "genesis-side", "aria-label": "Fortschritt" }, els.stages, els.actions, els.note),
+        h("div", { class: "genesis-main" }, els.head, els.tally, els.kinds)))],
+      leave: () => source?.close(),
+    },
+  };
+}
+
+/** What is shown when a page cannot be loaded. */
+export function errorPage(err) {
+  const gone = err?.status === 404;
+  return {
+    title: "Kodex",
+    view: { nodes: [h("div", { class: "inhalt", tabindex: "-1" }, h("div", { class: "lauf" }, h("div", { class: "text" },
+      h("header", {}, h("h1", {}, gone ? "Diese Welt gibt es nicht" : "Das hat nicht geklappt"), h("p", { class: "lead" }, gone ? "Vielleicht liegt sie im Papierkorb." : explain(err))),
+      h("div", { class: "reihe" }, h("a", { class: "knopf haupt", href: "#/" }, "Zu den Welten")))))] },
+  };
+}

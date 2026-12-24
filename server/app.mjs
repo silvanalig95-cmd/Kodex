@@ -33,7 +33,7 @@ import { EFFORTS, MODELS } from "./claude.mjs";
 import { drawIngredients } from "./ingredients.mjs";
 import { aheadDue } from "./game.mjs";
 import { createPlay, PLAYERS } from "./turn.mjs";
-import { fullView, newWorld, playerView, slug, summaryOf } from "./world.mjs";
+import { fullView, newWorld, playerView, setStyle, slug, summaryOf } from "./world.mjs";
 import { resetStage, upgradeWorld, WRITERS, writeWorld } from "./worldgen.mjs";
 
 const MAX_BODY = 4 * 1024 * 1024;
@@ -257,7 +257,7 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
         if (!input) return;
         if (!claude.version()) return json(res, 503, { error: "Claude Code was not found on this computer.", code: "no-cli" });
         if (running()) return json(res, 409, { error: "Another world is being written.", code: "busy", id: running() });
-        const world = newWorld({ text: input.text, ingredients: input.ingredients, play: input.play, settings: input.settings });
+        const world = newWorld({ text: input.text, ingredients: input.ingredients, play: input.play, settings: input.settings, style: input.style });
         await store.save(world);
         startJob(world);
         return json(res, 201, { id: world.id });
@@ -285,6 +285,21 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
       if (typeof desk !== "object" || Array.isArray(desk) || JSON.stringify(desk).length > 256 * 1024) return json(res, 400, { error: "a JSON object of at most 256 KB" });
       await store.saveDesk(id, desk);
       return json(res, 200, { ok: true });
+    }
+    if (action === "style" && req.method === "PUT") {
+      const input = await body(req, res);
+      if (!input) return;
+      if (playing.has(world.id) || running() === world.id) return json(res, 409, { error: "This world is busy.", code: "busy" });
+      // Under the same lock as a turn, so that a turn never saves over it.
+      playing.add(world.id);
+      try {
+        const fresh = upgradeWorld(await store.load(id));
+        const style = setStyle(fresh, input.style);
+        await store.save(fresh);
+        return json(res, 200, { ok: true, style });
+      } finally {
+        playing.delete(world.id);
+      }
     }
     if (action === "game" && sub === "sheet" && req.method === "POST") {
       const input = await body(req, res);
