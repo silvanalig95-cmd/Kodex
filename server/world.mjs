@@ -103,7 +103,7 @@ export function normalizePremise(raw) {
     if (!name || !id || stats.some((x) => x.id === id)) continue;
     const min = int(s.min, -1000, 1000, 0);
     const max = Math.max(min + 1, int(s.max, -1000, 100000, 10));
-    stats.push({ id, name, text: str(s.text, 300), min, max, start: int(s.start, min, max, max) });
+    stats.push({ id, name, text: str(s.text, 600), min, max, start: int(s.start, min, max, max) });
   }
 
   return {
@@ -180,7 +180,7 @@ export function addTrait(world, raw, origin = "play") {
   const min = form === "merkmal" ? null : int(raw.min, -1000, 100000, 0);
   const max = form === "merkmal" ? null : Math.max(min + 1, int(raw.max, -1000, 100000, form === "stufe" ? 5 : 10));
   const start = form === "merkmal" || raw.start == null ? null : int(raw.start, min, max, min);
-  const trait = { id, name, form, min, max, start, who: str(raw.who, 200), text: str(raw.text, 400), origin };
+  const trait = { id, name, form, min, max, start, who: str(raw.who, 200), text: str(raw.text, 600), origin };
   world.traits.push(trait);
   return trait;
 }
