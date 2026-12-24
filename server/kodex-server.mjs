@@ -41,7 +41,12 @@ const quoted = (s) => `"${s}"`;
 function findClaude() {
   const exe = process.platform === "win32" ? "claude.exe" : "claude";
   const candidates = [process.env.KODEX_CLAUDE, "claude", path.join(os.homedir(), ".local", "bin", exe)];
-  if (process.platform === "win32") candidates.push("claude.cmd");
+  if (process.platform === "win32") {
+    // A window opened before the install does not know the new search path yet, so the
+    // folder winget installs into is tried directly as well.
+    const local = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+    candidates.push(path.join(local, "Microsoft", "WinGet", "Packages", "Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe", exe), "claude.cmd");
+  }
   for (const cmd of candidates.filter(Boolean)) {
     const shell = needsShell(cmd);
     const run = spawnSync(shell ? quoted(cmd) : cmd, ["--version"], { encoding: "utf8", shell, windowsHide: true, timeout: 20000 });

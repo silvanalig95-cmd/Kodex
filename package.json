@@ -8,6 +8,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "start": "node server/kodex-server.mjs"
+    "start": "node server/kodex-server.mjs",
+    "test": "node test/selftest.mjs"
   }
 }
