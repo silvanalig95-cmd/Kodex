@@ -4,6 +4,7 @@
 import { STORY_ICONS } from "../web/js/icons.js";
 import { KODEX_THEMEN } from "../web/js/themen.js";
 import { FORMS, FORM_ICON_GROUPS, PIGMENTS } from "../web/js/vocab.js";
+import { spanWords } from "../web/js/zeit.js";
 import { writtenId } from "./world.mjs";
 
 export const SYSTEM = `Du bist der Weltenbauer von Kodex, einem Erzählspiel für eine Person.
@@ -62,7 +63,7 @@ ${existing}
 Triff jede bewusst und nicht aus Gewohnheit.
 1. Die Geschichte. Was ist hier im Gang, in das jemand hineingeraten kann, und warum will man wissen, wie es ausgeht? Alles Weitere dient ihr.
 2. Massstab. Wie gross ist der Raum (ein Haus, eine Strasse, ein Tal, ein Archipel, ein Sternsystem), wie lang die Zeit (eine Nacht, eine Woche, eine Jahreszeit, Jahrzehnte)? Nimm, was dieser Geschichte dient, nicht den Mittelweg.
-3. Zeit. In welcher Einheit rechnet der Kalender dieser Welt (Stunde, Wache, Tag, Markttag, Woche, Mond, Jahr), und wie viele dieser Einheiten reicht der vorgeschriebene Kalender voraus?
+3. Zeit. In welcher Einheit rechnet der Kalender dieser Welt (Stunde, Wache, Tag, Markttag, Woche, Mond, Jahr), und wie viele dieser Einheiten reicht der vorgeschriebene Kalender voraus? Sag mit "lasts" auch, wie lange eine solche Einheit dauert: eine Zahl und eines von "Minuten", "Stunden", "Tage", "Wochen", "Monate", "Jahre" (ein Markttag {"amount": 1, "of": "Tage"}, ein Mond {"amount": 4, "of": "Wochen"}). Die Einheit gilt nur für den Kalender; im Spiel vergeht die Zeit in Minuten, Stunden oder Tagen, je nachdem, was geschieht.
 4. Druck. Was sorgt in dieser Geschichte dafür, dass Abwarten etwas kostet? Kein Zähler, der abläuft, sondern etwas in der Welt selbst.
 
 ${seed.play === "classic" ? CLASSIC_PREMISE : ""}## Erscheinungsbild (für "theme")
@@ -80,7 +81,7 @@ Ein einziges JSON-Objekt mit genau diesen Feldern:
   "tone": "zwei bis drei Sätze Anweisung an den späteren Erzähler: Stimme, Rhythmus, Wortwahl und was er meidet",
   "naming": "wie Namen in dieser Welt klingen und gebildet werden, mit sechs Beispielen",
   "scale": {"space": "ein Halbsatz", "time": "ein Halbsatz"},
-  "time": {"unit": "Einzahl", "unitPlural": "Mehrzahl", "horizon": 12, "segment": "wie lange ein Sechstel dieser Einheit ungefähr dauert, in gewöhnlichen Worten (etwa «vier Stunden», «ein Tag», «zwei Monate»)", "start": "wann die Geschichte einsetzt, in den Worten der Welt"},
+  "time": {"unit": "Einzahl", "unitPlural": "Mehrzahl", "horizon": 12, "lasts": {"amount": 1, "of": "Tage"}, "start": "wann die Geschichte einsetzt, in den Worten der Welt"},
   "pressure": {"name": "zwei bis vier Wörter", "text": "zwei Sätze"}
 }`;
 }
@@ -233,8 +234,8 @@ export const VALUE_FORMS = `- stufe: wie gut jemand etwas kann oder wie viel etw
 - leiste: etwas, das sich in Abschnitten füllt und bei einer Marke etwas auslöst (Erfahrung, Verdacht, Fortschritt)
 - merkmal: ein Stichwort ohne Zahl (Art, Herkunft, Eigenart), das Verfahren abfragen können`;
 
-/** How the narrator measures time: by what happened in the world, never by the fact that the player acted. */
-export const TIME_HELP = `eine Zeiteinheit der Welt hat sechs Abschnitte, und die Lage sagt, wie lange ein Abschnitt hier dauert. Miss daran, wie lange das Erzählte in der Welt gedauert hat, nie daran, dass gehandelt wurde. Ein Gedanke, ein Blick, eine Frage und ihre Antwort, ein Griff: 0. Was merklich dauert, aber keinen Abschnitt füllt (ein Gespräch, ein Raum, den man durchsucht, ein Weg durchs Dorf): der Bruchteil, der es ist (0.05, 0.1, 0.25, 0.5); das Programm zählt die Bruchteile zusammen. Ganze Abschnitte (1, 2, 3 und mehr) nur, wenn wirklich so viel Zeit vergeht: ein weiter Weg, eine lange Arbeit, Warten, Schlaf, oder was ein Verfahren als Preis nennt. So bleibt der Figur Raum, sich umzusehen, zu überlegen und zu reagieren. Ist ein Abschnitt sehr lang (Wochen, Monate, Jahre), kostet eine ganze Szene oft 0; dort geht die Zeit in Sprüngen weiter, wenn eine Szene endet oder die Figur etwas Langes unternimmt. Die Zeit steht aber nie lange still, und du treibst sie mit: Wer verweilt, immer weiter fragt oder sucht, verbraucht sie in kleinen Stücken. Sagt die Lage, dass seit mehreren Schritten keine Zeit vergangen ist, dann lass jetzt vergehen, was sich angesammelt hat (bei sehr langen Abschnitten: führe die Szene zu einem Ende, damit der nächste Sprung kommen kann), und zeig in der Erzählung, dass die Welt inzwischen weitergeht (das Licht wandert, jemand bricht auf, eine Glocke schlägt, eine Frist rückt näher). Ohne diese Zeile vergeht keine Zeit.`;
+/** How the narrator measures time: by what happened in the world, in ordinary spans, never by the fact that the player acted. */
+export const TIME_HELP = `wie viel Zeit in der Welt vergangen ist und welcher Zeitpunkt jetzt ist. Die Dauer nennst du in gewöhnlichen Spannen: "minutes", "hours", "days", "weeks", "months" oder "years", auch mehrere zusammen ({"op":"time","days":2,"hours":6}). Miss daran, wie lange das Erzählte in der Welt gedauert hat, nie daran, dass gehandelt wurde. Ein Gedanke, ein Blick, eine kurze Frage und ihre Antwort: keine Zeit oder ein, zwei Minuten. Ein Gespräch: einige Minuten. Einen Raum durchsuchen, ein Weg durch den Ort: eine Viertel- bis eine ganze Stunde. Ein weiter Weg, eine Arbeit: Stunden. Schlaf: die Nacht. Eine Reise, eine Genesung, langes Warten: Tage oder mehr. Wer viele kurze Schritte macht, verbraucht so nicht mehr Zeit als jemand, der dasselbe in einem langen Schritt sagt. "now": zwei bis vier Wörter dafür, welcher Zeitpunkt jetzt ist, wie man es in dieser Welt sagen würde («später Vormittag», «kurz vor Schichtende», «dritter Tag der Überfahrt», «Herbst 1823»), ohne die Nummer der Zeiteinheit; gib es im ersten Schritt an und immer, wenn sich der Zeitpunkt merklich geändert hat. Das Programm zählt zusammen, zeigt beides an und lässt den Kalender eintreten: Die Lage sagt dir, wann die nächste Zeiteinheit beginnt. Soll sie mit diesem Schritt beginnen (die Figur schläft bis zum Morgen, wartet den Markttag ab), dann lass mindestens so viel Zeit vergehen. Die Zeit steht nie lange still, und du bringst sie mit voran: Verweilt die Figur (die Lage sagt es), dann handelt die Welt von sich aus. Etwas Fälliges oder Dringendes tritt ein, jemand kommt auf die Figur zu, etwas Unerwartetes geschieht, oder es vergeht spürbar Zeit, und du erzählst den Sprung (es wird Abend, die Leute brechen auf). Das soll nicht hetzen: Wer sich umsieht und nachfragt, hat dafür Raum; aber die Welt wartet nicht ewig. Ohne diese Zeile vergeht keine Zeit.`;
 
 export const TABLE_HELP = `- würfeln: beliebige Würfel (Anzahl und Seiten), dazu Werte und Zuschläge, gegen eine feste Zahl oder gegen einen Gegenwurf; auch zwei Würfel, von denen der höhere oder der niedrigere zählt
 - vergleichen: kein Zufall; ein Wert gegen eine Schwelle oder gegen den Wert eines anderen
@@ -307,7 +308,7 @@ ${PLAIN_PLAY}
 ${SHEET_HELP}
 
 ## Die Uhr führt das Programm
-Die Zeit dieser Welt zählt in ${p.time?.unitPlural || "Zeiteinheiten"}. Jede Einheit hat sechs Abschnitte${p.time?.segment ? ` (ein Abschnitt dauert etwa: ${p.time.segment})` : ""}. Der Erzähler misst bei jedem Schritt, wie viel Zeit in der Welt wirklich vergangen ist: bei einem Blick oder einem Wortwechsel keine, bei Kürzerem einen Bruchteil eines Abschnitts, den das Programm aufsummiert; und er lässt sie weitergehen, wenn die Figur verweilt. Wenn eine Einheit um ist, geschieht, was im Kalender fällig war. Führe darum keinen eigenen Wert ein, der Tage, Stunden oder vergangene Zeit zählt. Wo ein Verfahren Zeit kostet oder an eine Frist gebunden ist, nenne Abschnitte oder ganze Einheiten (eine kurze Rast etwa 1 Abschnitt, eine lange 3).
+Der Kalender dieser Welt zählt in ${p.time?.unitPlural || "Zeiteinheiten"}${p.time?.minutes ? ` (eine Einheit dauert ${spanWords(p.time.minutes)})` : ""}. Die Zeit selbst führt das Programm in gewöhnlichen Spannen: Der Erzähler nennt bei jeder Antwort, wie viel Zeit in der Welt vergangen ist (keine, Minuten, Stunden, Tage), und wenn eine Einheit des Kalenders um ist, geschieht, was fällig war. Führe darum keinen eigenen Wert ein, der Tage, Stunden oder vergangene Zeit zählt. Wo ein Verfahren Zeit kostet oder an eine Frist gebunden ist, nenne die Dauer in gewöhnlichen Zeitangaben (eine kurze Rast etwa eine Stunde, eine lange eine Nacht).
 
 ## Die Welt
 ${json({ title: p.title, pitch: p.pitch, tone: p.tone, scale: p.scale, time: p.time, pressure: p.pressure, kinds: p.kinds.map((k) => ({ id: k.id, plural: k.plural, form: k.form, text: k.text })) })}

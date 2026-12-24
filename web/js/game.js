@@ -155,7 +155,7 @@ export function readItem(raw) {
   if (t === "no") item.kind = raw.kind === "not-yours" ? "not-yours" : "impossible";
   if (t === "table") Object.assign(item, { label: text(raw.label), rolls: list(raw.rolls).map(readRoll), target: raw.target ?? null, mode: raw.mode === "under" ? "under" : "meet", outcome: text(raw.outcome), choice: text(raw.choice), number: Number.isFinite(raw.number) ? raw.number : null,
     revealed: raw.revealed && Number.isFinite(Number(raw.revealed.value)) ? { label: text(raw.revealed.label) || "Verdeckt", value: Number(raw.revealed.value) } : null, by: raw.by === "world" ? "world" : "figure", show: text(raw.show) || "", look: text(raw.look), rule: text(raw.rule) || null });
-  if (t === "note") Object.assign(item, { kind: text(raw.kind) || "entry", entry: text(raw.entry) || null, rule: text(raw.rule) || null, trait: text(raw.trait) || null, ability: text(raw.ability) || null });
+  if (t === "note") Object.assign(item, { kind: text(raw.kind) || "entry", entry: text(raw.entry) || null, rule: text(raw.rule) || null, trait: text(raw.trait) || null, ability: text(raw.ability) || null, now: text(raw.now) });
   return item;
 }
 
@@ -209,7 +209,7 @@ export function readGame(world) {
   if (!g || typeof g !== "object") return null;
   const c = g.clock && typeof g.clock === "object" ? g.clock : null;
   const unitName = world.premise?.time?.unit || "";
-  const clock = c ? { unit: Number(c.unit) || 1, segment: Number(c.segment) || 0, part: Math.min(0.99, Math.max(0, Number(c.part) || 0)), segments: Number(c.segments) || 0, span: text(c.span), label: text(c.label) || `${unitName} ${Number(c.unit) || 1}`.trim() } : null;
+  const clock = c ? { unit: Number(c.unit) || 1, label: text(c.label) || `${unitName} ${Number(c.unit) || 1}`.trim(), now: text(c.now), share: Math.min(1, Math.max(0, Number(c.share) || 0)), shareWords: text(c.shareWords), lasts: text(c.lasts), since: text(c.since), horizon: Number(c.horizon) || 0 } : null;
   return {
     figure: text(g.figure) || null,
     place: text(g.place) || null,

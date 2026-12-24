@@ -279,6 +279,8 @@ export function createStory(ctx) {
     if (item.t === "act") return h("div", { class: "tat" }, item.text);
     if (item.t === "no") return h("div", { class: "nein" }, h("b", {}, item.kind === "not-yours" ? "Das liegt nicht in deiner Hand." : "Das geht nicht."), h("span", {}, rich(book, item.text)));
     if (item.t === "table") return showTable(item, { ...showCtx(book), live });
+    // How much time an answer took: a quiet line under it, not a box.
+    if (item.t === "note" && item.kind === "span") return h("p", { class: "zeit" }, h("span", {}, item.text), item.now && h("span", {}, `Jetzt: ${item.now}`));
     if (item.t === "note") {
       const needsEntry = ["place", "entry", "value", "state", "ability"].includes(item.kind);
       // The map only for what lies on it: anything else called a place opens as an entry.

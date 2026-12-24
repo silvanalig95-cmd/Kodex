@@ -7,14 +7,16 @@ const KEY = "kodex-ansicht-1";
 
 export const SIZES = [[0.9, "Klein"], [1, "Mittel"], [1.15, "Gross"], [1.3, "Sehr gross"]];
 
-export const settings = { theme: "folio", size: 1, auto: "auto", mapStyle: "relief" };
+// `open`: whether the game may open a window by itself ("auto") or only points at it ("ask", the default).
+export const settings = { theme: "folio", size: 1, open: "ask", mapStyle: "relief" };
 
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
   if (saved && typeof saved === "object") {
     if (KODEX_THEMEN.some((t) => t.id === saved.theme)) settings.theme = saved.theme;
     if (SIZES.some(([size]) => size === saved.size)) settings.size = saved.size;
-    if (saved.auto === "ask") settings.auto = "ask";
+    // An earlier version opened windows unless told otherwise and saved that as "auto" without being asked; only a choice made since counts.
+    if (saved.open === "auto") settings.open = "auto";
     if (saved.mapStyle === "linien") settings.mapStyle = "linien";
   }
 } catch { /* without storage everything still works, it is only not remembered */ }

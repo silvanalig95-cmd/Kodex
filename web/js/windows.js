@@ -388,7 +388,7 @@ export function createWindows(ctx) {
     const [type, rest] = [id.split(":")[0], id.slice(id.indexOf(":") + 1)];
     if (type === "geschichte") {
       const clock = book.game?.clock;
-      return { title: book.premise?.title || "Geschichte", note: clock ? `${clock.label}${clock.segments ? ` · ${clock.segment + 1}/${clock.segments}` : ""}` : "", noteTip: clock ? clockTip(book) : null };
+      return { title: book.premise?.title || "Geschichte", note: clock ? `${clock.label}${clock.now ? ` · ${clock.now}` : ""}` : "", noteTip: clock ? clockTip(book) : null };
     }
     if (type === "eintrag") {
       const e = book.byId.get(rest);
@@ -479,7 +479,8 @@ export function viewSettings(ctx = {}) {
     box.replaceChildren(...[
       inWorld && [h("h3", {}, "Anordnung"), h("div", { class: "wahlen plans" }, Object.entries(PLANS).map(([key, plan]) => h("button", { type: "button", class: "knopf plan", onclick: () => ctx.plan(key) },
         s("svg", { viewBox: "0 0 90 46", preserveAspectRatio: "none", "aria-hidden": "true" }, plan.picture.map(([x, y, width, height, main]) => s("rect", { x, y, width, height, class: main ? "h" : null }))), plan.name)))],
-      inWorld && [h("h3", {}, "Fenster, die das Spiel öffnet"), h("div", { class: "reihe" }, [["auto", "Automatisch öffnen"], ["ask", "Nur vorschlagen"]].map(([key, name]) => h("button", { type: "button", class: "knopf", "aria-pressed": pressed(settings.auto === key), onclick: () => { settings.auto = key; saveSettings(); draw(); } }, name)))],
+      inWorld && [h("h3", {}, "Fenster, die das Spiel öffnet"), h("div", { class: "reihe" }, [["ask", "Nur vorschlagen"], ["auto", "Karte und Gepäck öffnen"]].map(([key, name]) => h("button", { type: "button", class: "knopf", "aria-pressed": pressed(settings.open === key), onclick: () => { settings.open = key; saveSettings(); draw(); } }, name))),
+        h("p", { class: "leise" }, "Einträge wie Personen öffnet das Spiel nie von selbst: Ein Klick auf den Namen im Text zeigt sie.")],
       h("h3", {}, "Schriftgrösse"),
       h("div", { class: "reihe" }, SIZES.map(([size, name]) => h("button", { type: "button", class: "knopf", "aria-pressed": pressed(settings.size === size), onclick: () => { settings.size = size; saveSettings(); applySettings(); draw(); } }, name))),
       inWorld && [h("h3", {}, "Landschaft der Karte"), h("div", { class: "reihe" }, LANDSCAPES.map(([key, name]) => h("button", { type: "button", class: "knopf", "aria-pressed": pressed(ctx.landscape() === key), onclick: () => { ctx.setLandscape(key); draw(); } }, name))),

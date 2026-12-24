@@ -11,7 +11,8 @@ import { applyOps, dueEvents, endCover, figureOf, KNOWLEDGE, startGame, takeAhea
 import { actTask, aheadTask, backTask, calendarTask, changesSince, createStepReader, entryBlock, inventPrompt, NARRATOR, openingTask, renderWorld, resultTask, sheetPrompt, stepPrompt, unseenEndTask } from "./narrate.mjs";
 import { SYSTEM as BUILDER } from "./prompts.mjs";
 import { createTable, parseDice } from "./table.mjs";
-import { askView, findEntry, int, list, slug, str } from "./world.mjs";
+import { spanWords } from "../web/js/zeit.js";
+import { askView, elapsed, findEntry, int, list, slug, str } from "./world.mjs";
 import { parseObject } from "./worldgen.mjs";
 
 /** Who narrates what. A step should be quick; a new rule may take its time. */
@@ -315,7 +316,11 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       const rule = used && world.rules.find((r) => r.id === used);
       if (rule && !rule.known) { rule.known = true; notes.push({ kind: "rule", entry: null, rule: rule.id, text: `Neue Regel: ${rule.name}` }); }
 
+      const clockBefore = elapsed(world);
       const result = applyOps(world, reply.effects);
+      // Every answer says how much time it took, and what moment it is now.
+      const took = elapsed(world) - clockBefore;
+      if (took > 0) notes.push({ kind: "span", entry: null, minutes: took, text: `Vergangen: ${spanWords(took)}`, now: g.clock.now || "" });
       notes.push(...result.notes);
       g.refused = [...result.refused, ...reply.broken.map((b) => `Nicht lesbar: ${b}`)];
       lacked(world, [...result.lacking, ...reply.broken.map((b) => ({ kind: "unread", name: "zeile", text: String(b).slice(0, 300) }))]);
@@ -441,7 +446,7 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       if (g.todo) throw new PlayError("owed", "Der letzte Zug ist noch nicht zu Ende erzählt.");
       const action = str(text, 1200);
       if (!action) throw new PlayError("empty", "Es fehlt, was die Figur tut.");
-      g.timeAt ??= g.turn; // a game from before the clock followed the story starts counting now
+      g.lull ||= { turn: g.turn }; // a game from before the world moved by itself starts counting now
       g.turn += 1;
       const offered = g.options;
       g.options = [];

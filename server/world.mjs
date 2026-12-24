@@ -13,6 +13,7 @@ import { hasIcon } from "../web/js/icons.js";
 import { mapRefs, parseRefs } from "../web/js/refs.js";
 import { KODEX_THEMEN } from "../web/js/themen.js";
 import { FORMS, FORM_ICON, PIGMENTS, STAGES } from "../web/js/vocab.js";
+import { DAY, guessUnit, minutesOf, shareWords, spanWords } from "../web/js/zeit.js";
 
 const UMLAUTS = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
 
@@ -36,8 +37,35 @@ export const int = (value, min, max, fallback) => {
 };
 export const list = (value) => (Array.isArray(value) ? value : []);
 
-/** A unit of the world's time is played in this many segments. */
+/** Older saves and procedures count a unit of the world's time in this many segments. */
 export const SEGMENTS = 6;
+
+/**
+ * How long one unit of the world's time lasts, in minutes: what the world says, else a guess from
+ * the unit's name. `known` is false when neither tells; a day stands in until the narrator says.
+ */
+export function unitSpan(world) {
+  const t = world.premise?.time || {};
+  const known = Math.round(Number(t.minutes) > 0 ? Number(t.minutes) : minutesOf(t.segment) * SEGMENTS || guessUnit(t.unit));
+  return { minutes: known || DAY, known: known > 0 };
+}
+
+/** A clock from before time was counted in minutes is carried over, once. */
+export function settleClock(world) {
+  const c = world.game?.clock;
+  if (!c || typeof c.at === "number") return;
+  c.at = Math.round((((Number(c.segment) || 0) + (Number(c.part) || 0)) / SEGMENTS) * unitSpan(world).minutes);
+  delete c.segment;
+  delete c.part;
+}
+
+/** How much time has passed since this story began, in minutes. */
+export function elapsed(world) {
+  const g = world.game;
+  if (!g?.clock) return 0;
+  settleClock(world);
+  return Math.max(0, (g.clock.unit - (g.started || 1)) * unitSpan(world).minutes + g.clock.at - (g.startedAt || 0));
+}
 
 /** What the world builder got wrong, in words it can act on when asked again. */
 export class ShapeError extends Error {}
@@ -131,8 +159,8 @@ export function normalizePremise(raw) {
       unit: str(raw.time?.unit, 30) || "Tag",
       unitPlural: str(raw.time?.unitPlural, 30) || str(raw.time?.unit, 30) || "Tage",
       horizon: int(raw.time?.horizon, 3, 60, 12),
-      // How long a sixth of a unit lasts, in ordinary words: the measure for how much time an action takes.
-      segment: str(raw.time?.segment, 80),
+      // How long one unit lasts, in minutes; zero when the world did not say.
+      minutes: Math.round(minutesOf(raw.time?.lasts) || minutesOf(raw.time?.segment) * SEGMENTS || 0),
       start: str(raw.time?.start, 240),
     },
     pressure: { name: str(raw.pressure?.name, 60), text: str(raw.pressure?.text, 500) },
@@ -481,6 +509,24 @@ export function settleLinks(world) {
 /** The cover of a world, not its blueprint: what drives it and how it is told stays with the narrator. */
 export const coverOf = (premise) => premise && (({ pressure, tone, naming, stats, ...cover }) => cover)(premise);
 
+/** The clock as the page shows it: where the story stands, in the world's words and in ordinary spans. */
+function clockView(world) {
+  const g = world.game;
+  settleClock(world);
+  const span = unitSpan(world);
+  const share = Math.min(1, g.clock.at / span.minutes);
+  return {
+    unit: g.clock.unit,
+    label: `${world.premise.time.unit || "Tag"} ${g.clock.unit}`,
+    now: g.clock.now || "",
+    share,
+    shareWords: shareWords(share),
+    lasts: span.known ? spanWords(span.minutes) : "",
+    since: spanWords(elapsed(world)),
+    horizon: world.premise.time.horizon,
+  };
+}
+
 /** How the player wants the world told: what they set last, else what they asked for at the start. */
 export const styleOf = (world) => (typeof world.style === "string" ? world.style : world.seed?.style || "");
 
@@ -535,7 +581,7 @@ function gameView(world, open) {
     figure: g.figure,
     knowledge: g.knowledge,
     place: g.place,
-    clock: { unit: g.clock.unit, segment: g.clock.segment, part: g.clock.part || 0, segments: SEGMENTS, span: world.premise.time.segment || "", label: `${unit} ${g.clock.unit}`, horizon: world.premise.time.horizon },
+    clock: clockView(world),
     turn: g.turn,
     scene: g.scene.n,
     items: g.story.slice(-80).map((item) => (item.text ? { ...item, text: open(item.text) } : item)),

@@ -123,11 +123,25 @@ Ein Zug:
 
 Was sonst gilt:
 
-- **Die Zeit folgt dem Geschehen, nicht deinen Eingaben.** Jede Zeiteinheit der Welt hat sechs
-  Abschnitte, und die Welt sagt, wie lange einer dauert. Der Erzähler misst bei jedem Schritt, wie
-  viel Zeit in der Welt wirklich vergangen ist: Ein Blick, ein Gedanke oder ein Wortwechsel kostet
-  nichts, Kürzeres einen Bruchteil eines Abschnitts (das Programm zählt die Bruchteile zusammen),
-  ein weiter Weg oder eine lange Arbeit mehrere Abschnitte. Ohne Angabe vergeht keine Zeit.
+- **Die Zeit folgt dem Geschehen, nicht deinen Eingaben.** Der Erzähler nennt mit jeder Antwort,
+  wie viel Zeit in der Welt vergangen ist, in gewöhnlichen Spannen: bei einem Blick oder einer
+  Frage nichts oder Minuten, bei einem Weg oder einer Arbeit Stunden, bei Schlaf die Nacht, bei
+  einer Reise Tage. Dazu sagt er in den Worten der Welt, welcher Zeitpunkt jetzt ist. Das Programm
+  zählt zusammen und zeigt beides: in der Kopfzeile («Tag 1 · später Vormittag») und als leise
+  Zeile unter der Antwort («Vergangen: 20 Minuten»). Viele kurze Eingaben kosten nicht mehr Zeit
+  als eine lange. Ohne Angabe vergeht keine Zeit.
+- **Wer verweilt, den holt die Welt ein.** Hat sich fünf Eingaben lang nichts Grösseres getan,
+  bekommt der Erzähler den Hinweis, die Welt von sich aus handeln zu lassen: Etwas Fälliges tritt
+  ein, jemand kommt auf die Figur zu, oder es wird einfach später.
+- **Der Kalender hat seine eigene Einheit.** Jede Welt sagt, in welcher Einheit ihr Kalender
+  zählt (Tag, Markt, Mond, Jahrzehnt) und wie lange eine dauert. Welten, die das noch nicht
+  sagen, erraten es aus dem Namen der Einheit oder lassen es den Erzähler einmal festlegen;
+  ältere Spielstände werden umgerechnet. Eine Geschichte beginnt mitten in ihrer ersten Einheit
+  (am Morgen, nicht um Mitternacht): Wer bis zum nächsten Morgen schläft, wacht in «Tag 2» auf.
+- **Das Spiel öffnet keine Fenster von selbst.** Unter der Antwort steht ein Hinweis mit einem
+  Knopf («Karte zeigen», «Gepäck zeigen», «Eintrag zeigen»); Namen im Text bleiben der Weg zu
+  einem Eintrag. Wer mag, stellt unter «Ansicht» ein, dass Karte und Gepäck von selbst aufgehen.
+  Einträge wie Personen öffnet das Spiel nie von selbst.
 - **Die Welt wartet nicht.** Ist eine Zeiteinheit um, geschieht, was im Kalender fällig war, mit
   dir oder ohne dich.
 - **Die Welt ist dir voraus.** Zwischen den Zügen schreibt der Erzähler im Hintergrund fest, was

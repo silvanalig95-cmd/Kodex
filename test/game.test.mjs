@@ -157,7 +157,7 @@ test("a stranger starts with an almost empty Kodex and learns by playing", async
   assert.equal(after.summary, "Die Hafenmeisterin.");
   assert.deepEqual(after.facts.map((f) => [f.id, f.source.how, f.source.from]), [["f1", "heard", "anna-vogt"]]);
   assert.equal(after.sealedFacts, 1);
-  assert.equal(playerView(t.world).game.clock.segment, 1);
+  assert.equal(t.world.game.clock.at, 7 * 60 + 240, "the story began in the morning; a step still written in segments counts as a sixth of the day");
   assert.match(t.world.game.refused.join(" "), /keine Tatsache f9/, "what the program refused is told to the narrator");
   t.script.push(`@ruling {"kind":"plain"}\n@text\nNichts.\n@effects\n{"op":"time","segments":0}`);
   await t.play.act(t.world, "Ich warte.", t.emit);
@@ -307,38 +307,123 @@ test("time follows what happens, not that something was done", async () => {
   await t.begin();
   const step = (effects) => `@ruling {"kind":"plain"}\n@text\nEs geschieht.\n@effects\n${effects}`;
   const clock = () => ({ ...t.world.game.clock });
-  assert.deepEqual(clock(), { unit: 1, segment: 0 });
+  const spans = () => playerView(t.world).game.items.filter((i) => i.t === "note" && i.kind === "span");
+  // The world says its story begins «am Morgen»: the first day is seven hours old.
+  assert.deepEqual(clock(), { unit: 1, at: 420 });
 
-  // A glance, and a step that names no time at all: nothing passes.
-  t.script.push(step(`{"op":"time","segments":0}`), step(`{"op":"fact","entry":"figur","text":"Du hast dich umgesehen."}`));
+  // A glance, and a step that names no time at all: nothing passes, and nothing is said about time.
+  t.script.push(step(`{"op":"time","minutes":0,"now":"früher Morgen"}`), step(`{"op":"fact","entry":"figur","text":"Du hast dich umgesehen."}`));
   await t.play.act(t.world, "Ich sehe mich um.", t.emit);
   await t.play.act(t.world, "Ich denke nach.", t.emit);
-  assert.deepEqual(clock(), { unit: 1, segment: 0 }, "an input alone moves no clock");
-  assert.ok(!/keine Zeit vergangen/.test(t.prompts.at(-1).prompt), "two quiet steps are room to look around");
-  t.script.push(step(`{"op":"time","segments":0}`), step(`{"op":"time","segments":0}`));
-  await t.play.act(t.world, "Ich frage weiter.", t.emit);
-  await t.play.act(t.world, "Ich frage noch einmal.", t.emit);
-  assert.match(t.prompts.at(-1).prompt, /Seit \d Schritten ist keine Zeit vergangen/, "after a few, the narrator is told to move time along");
+  assert.deepEqual(clock(), { unit: 1, at: 420, now: "früher Morgen" }, "an input alone moves no clock");
+  assert.equal(spans().length, 0);
 
-  // Shorter things are kept as fractions and add up to a segment.
-  t.script.push(step(`{"op":"time","segments":0.25}`), step(`{"op":"time","segments":0.5}`), step(`{"op":"time","segments":0.25}`));
-  await t.play.act(t.world, "Ich rede lange mit Anna.", t.emit);
-  assert.deepEqual(clock(), { unit: 1, segment: 0, part: 0.25 });
-  assert.equal(playerView(t.world).game.clock.part, 0.25);
+  // Each answer says how long it took, in ordinary spans; the program adds them up.
+  t.script.push(step(`{"op":"time","minutes":3}`), step(`{"op":"time","minutes":40}`), step(`{"op":"time","hours":2,"minutes":30,"now":"später Vormittag"}`));
+  await t.play.act(t.world, "Ich frage Anna etwas.", t.emit);
+  assert.deepEqual(clock(), { unit: 1, at: 423, now: "früher Morgen" }, "a few minutes leave the moment's name alone");
   await t.play.act(t.world, "Ich durchsuche den Turm.", t.emit);
-  assert.deepEqual(clock(), { unit: 1, segment: 0, part: 0.75 });
-  await t.play.act(t.world, "Ich gehe zum Hafen zurück.", t.emit);
-  assert.deepEqual(clock(), { unit: 1, segment: 1 }, "three short things made one segment");
-
-  // A long stretch carries the fraction along, and nonsense passes no time.
-  t.script.push(step(`{"op":"time","segments":0.4}`), step(`{"op":"time","segments":2}`), step(`{"op":"time","segments":"viel"}\n{"op":"time","segments":-3}`));
-  await t.play.act(t.world, "Ich warte kurz.", t.emit);
   await t.play.act(t.world, "Ich wandere um die Bucht.", t.emit);
-  assert.deepEqual(clock(), { unit: 1, segment: 3, part: 0.4 });
+  assert.deepEqual(clock(), { unit: 1, at: 613, now: "später Vormittag" });
+  assert.deepEqual(spans().map((n) => [n.text, n.now]), [["Vergangen: 3 Minuten", "früher Morgen"], ["Vergangen: 40 Minuten", "früher Morgen"], ["Vergangen: 2 Stunden 30 Minuten", "später Vormittag"]]);
+  const view = playerView(t.world).game.clock;
+  assert.deepEqual([view.label, view.now, view.since, view.lasts], ["Tag 1", "später Vormittag", "3 Stunden 13 Minuten", "1 Tag"]);
+  assert.ok(!("at" in view) && !("segment" in view));
+
+  // A long stretch without new words for the moment drops the old ones; nonsense passes no time.
+  t.script.push(step(`{"op":"time","hours":5}`), step(`{"op":"time","hours":"viel"}\n{"op":"time","minutes":-30}\n{"op":"time"}`));
+  await t.play.act(t.world, "Ich warte am Kai.", t.emit);
+  assert.deepEqual(clock(), { unit: 1, at: 913 });
   await t.play.act(t.world, "Ich warte.", t.emit);
-  assert.deepEqual(clock(), { unit: 1, segment: 3, part: 0.4 });
-  assert.match(t.prompts.at(-1).prompt, /Abschnitt 4 von 6, davon 40 % vergangen/, "the narrator is told how far the segment has gone");
-  assert.match(t.prompts.at(-1).system, /nie daran, dass gehandelt wurde/, "and how to measure");
+  assert.deepEqual(clock(), { unit: 1, at: 913 });
+
+  // Several days at once: the calendar comes in, and one note says which day it is.
+  t.script.push(step(`{"op":"time","days":2,"now":"gegen Mittag"}`), step(`{"op":"time","minutes":0,"now":"Mittag"}`));
+  await t.play.act(t.world, "Ich liege zwei Tage krank.", t.emit);
+  assert.deepEqual(clock(), { unit: 3, at: 913, now: "Mittag" });
+  const days = playerView(t.world).game.items.filter((i) => i.t === "note" && i.kind === "time").map((i) => i.text);
+  assert.deepEqual(days, ["Tag 3 beginnt."]);
+  assert.equal(spans().at(-1).text, "Vergangen: 2 Tage");
+  assert.match(t.prompts.at(-1).system, /nie daran, dass gehandelt wurde/, "the narrator is told how to measure");
+  assert.match(t.prompts.at(-1).prompt, /Zeit: Tag 3 von etwa 3; jetzt: „gegen Mittag“\. Die Zeiteinheit „Tag“ dauert 1 Tag; von der laufenden sind 15 Stunden vorbei, Tag 4 beginnt in 9 Stunden\. Seit Beginn dieser Geschichte: 2 Tage 8 Stunden\./, "and where the story stands");
+  assert.match(t.prompts[1].prompt, /jetzt: \(noch nicht benannt/, "at first the moment has no name yet");
+});
+
+test("the world moves by itself when the figure lingers", async () => {
+  const t = await setup();
+  await t.begin();
+  const step = (effects) => `@ruling {"kind":"plain"}\n@text\nEs geschieht.\n@effects\n${effects}`;
+  const told = () => /Die Figur verweilt seit \d+ Schritten/.test(t.prompts.at(-1).prompt);
+  // Four short steps are room to look around.
+  for (let i = 0; i < 4; i++) { t.script.push(step(`{"op":"time","minutes":2}`)); await t.play.act(t.world, "Ich frage nach.", t.emit); assert.ok(!told(), `step ${i + 1}`); }
+  // With the fifth the narrator is told to let the world act, but not with every step after it.
+  t.script.push(step(`{"op":"time","minutes":2}`));
+  await t.play.act(t.world, "Ich frage weiter.", t.emit);
+  assert.ok(told(), "after five quiet steps the narrator is told");
+  t.script.push(step(`{"op":"time","minutes":2}`));
+  await t.play.act(t.world, "Ich frage noch einmal.", t.emit);
+  assert.ok(!told(), "the reminder does not come with every step");
+  // A longer stretch counts as the world having moved: the count starts again.
+  t.script.push(step(`{"op":"time","hours":1}`), step(`{"op":"time","minutes":1}`), step(`{"op":"time","minutes":1}`));
+  await t.play.act(t.world, "Ich gehe zum Turm.", t.emit);
+  await t.play.act(t.world, "Ich sehe mich um.", t.emit);
+  await t.play.act(t.world, "Ich sehe genauer hin.", t.emit);
+  assert.ok(!told());
+});
+
+test("a world that does not say how long its unit lasts learns it once, and an older clock is carried over", async () => {
+  const t = await setup();
+  t.world.premise.time.unit = "Markt";
+  await t.begin();
+  const step = (effects) => `@ruling {"kind":"plain"}\n@text\nEs geschieht.\n@effects\n${effects}`;
+  t.script.push(step(`{"op":"time","minutes":10}`));
+  await t.play.act(t.world, "Ich sehe mich um.", t.emit);
+  assert.match(t.prompts.at(-1).prompt, /Wie lange „Markt“ dauert, steht noch nicht fest/);
+  t.script.push(step(`{"op":"time","unitLasts":{"days":7},"hours":1}`), step(`{"op":"time","unitLasts":{"days":2},"days":3}`));
+  await t.play.act(t.world, "Ich gehe los.", t.emit);
+  assert.equal(t.world.premise.time.minutes, 7 * 24 * 60);
+  await t.play.act(t.world, "Ich reise weiter.", t.emit);
+  assert.equal(t.world.premise.time.minutes, 7 * 24 * 60, "only once");
+  assert.deepEqual({ ...t.world.game.clock }, { unit: 1, at: 70 + 3 * 24 * 60 });
+  assert.match(t.prompts.at(-1).prompt, /Die Zeiteinheit „Markt“ dauert 7 Tage/);
+  // A clock from before: the fourth of six segments, 40 % gone, becomes its share of the unit.
+  t.world.game.clock = { unit: 2, segment: 3, part: 0.4 };
+  assert.equal(playerView(t.world).game.clock.label, "Markt 2");
+  assert.deepEqual({ ...t.world.game.clock }, { unit: 2, at: Math.round((3.4 / 6) * 7 * 24 * 60) });
+  // A step still written in segments counts as sixths of the unit.
+  t.script.push(step(`{"op":"time","segments":1}`));
+  await t.play.act(t.world, "Ich warte.", t.emit);
+  assert.equal(t.world.game.clock.at, Math.round((3.4 / 6) * 7 * 24 * 60) + (7 * 24 * 60) / 6);
+});
+
+test("a story begins somewhere inside its first unit, and a night's sleep brings the next day", async () => {
+  const opening = (time) => OPENING.replace(/\{"op":"time"[^}]*\}/, time);
+  assert.notEqual(opening("X"), OPENING, "the opening names a time");
+
+  // The narrator says the hour with the first step.
+  let t = await setup();
+  t.script.push(opening(`{"op":"time","minutes":0,"now":"später Nachmittag","into":{"hours":16}}`));
+  await t.play.begin(t.world, { role: "gast", name: "Mara", knowledge: "little" }, t.emit);
+  assert.deepEqual({ ...t.world.game.clock }, { unit: 1, at: 16 * 60, now: "später Nachmittag" });
+  assert.equal(playerView(t.world).game.clock.since, "keine Zeit");
+  assert.match(t.prompts.at(-1).prompt, /"into":\{"hours":6\}/, "the opening asks for it");
+  const step = (effects) => `@ruling {"kind":"plain"}\n@text\nEs geschieht.\n@effects\n${effects}`;
+  t.script.push(step(`{"op":"time","hours":14,"now":"früher Morgen","into":{"hours":2}}`), step(`{"op":"time","minutes":0}`));
+  await t.play.act(t.world, "Ich schlafe bis zum Morgen.", t.emit);
+  assert.match(t.prompts.at(-2).prompt, /Tag 2 beginnt in 8 Stunden/, "the narrator is told when the next day begins");
+  assert.deepEqual({ ...t.world.game.clock }, { unit: 2, at: 6 * 60, now: "früher Morgen" }, "the night brought day 2; a later \"into\" changes nothing");
+  assert.equal(playerView(t.world).game.clock.since, "14 Stunden");
+
+  // Without an hour, the words for the moment place a day's start; other words leave it at the beginning.
+  t = await setup();
+  t.script.push(opening(`{"op":"time","minutes":0,"now":"gegen Mittag"}`));
+  await t.play.begin(t.world, { role: "gast", name: "Mara", knowledge: "little" }, t.emit);
+  assert.equal(t.world.game.clock.at, 12 * 60);
+  t = await setup();
+  t.world.premise.time.start = "";
+  t.script.push(opening(`{"op":"time","minutes":0,"now":"im dritten Jahr des Friedens"}`));
+  await t.play.begin(t.world, { role: "gast", name: "Mara", knowledge: "little" }, t.emit);
+  assert.equal(t.world.game.clock.at, 0);
 });
 
 test("the calendar does not wait", async () => {
@@ -351,7 +436,7 @@ test("the calendar does not wait", async () => {
   );
   await t.play.act(t.world, "Ich lege mich schlafen.", t.emit);
   const g = t.world.game;
-  assert.deepEqual(g.clock, { unit: 2, segment: 1 });
+  assert.deepEqual(g.clock, { unit: 2, at: 11 * 60 }, "from seven in the morning, 28 hours on");
   const markt = t.world.events.find((e) => e.id === "markt");
   assert.equal(markt.done.auto, true, "what was due and unattended has happened anyway");
   assert.equal(t.world.events.find((e) => e.id === "flut").done.unit, 2);

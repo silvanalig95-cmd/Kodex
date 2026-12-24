@@ -70,7 +70,7 @@ function step(system, prompt) {
         { op: "entry", name: "Reisetasche", kind: s.entries.find((e) => /Ding|Stück|Gegenstand/i.test(e.kind))?.kind || s.entries[0]?.kind, summary: "Was du mitgebracht hast." },
         { op: "hold", entry: "reisetasche", holder: "figur" },
         ...(start ? [{ op: "move", to: start.id }] : []),
-        { op: "time", segments: 0 },
+        { op: "time", minutes: 0, now: "früher Morgen" },
       ],
       options,
     });
@@ -78,7 +78,7 @@ function step(system, prompt) {
   if (/^Die Zeit ist fortgeschritten/.test(s.now)) {
     return out({
       text: `Die Zeit vergeht, ohne dass du viel davon merkst. Als du wieder aufsiehst, hat sich an ${here} das Licht geändert.${s.due.length ? ` Man spricht von: ${s.due.map((d) => d.title).join(", ")}.` : ""}`,
-      effects: [...s.due.map((d) => ({ op: "event", id: d.id, done: true, text: "Es ist geschehen, wie es angekündigt war.", known: true })), { op: "time", segments: 0 }],
+      effects: [...s.due.map((d) => ({ op: "event", id: d.id, done: true, text: "Es ist geschehen, wie es angekündigt war.", known: true })), { op: "time", minutes: 0, now: "ein neuer Morgen" }],
       options,
     });
   }
@@ -95,55 +95,55 @@ function step(system, prompt) {
     ],
   });
   if (/^Ergebnis am Spieltisch/.test(s.now) && /Handgemenge/.test(s.now)) {
-    if (/gewählt: Zurückweichen/.test(s.now)) return out({ text: "Du gibst Raum, Schritt um Schritt, bis nichts mehr zwischen euch ist als Abstand. Er setzt nicht nach.", effects: [{ op: "time", segments: 1 }], options });
+    if (/gewählt: Zurückweichen/.test(s.now)) return out({ text: "Du gibst Raum, Schritt um Schritt, bis nichts mehr zwischen euch ist als Abstand. Er setzt nicht nach.", effects: [{ op: "time", minutes: 40 }], options });
     const hit = /Dein Hieb: [^;]*→ erreicht/.test(s.now);
     const hurt = Number(/Sein Schaden \(Gegenseite\): [^;=]*= (\d+)/.exec(s.now)?.[1] || 0);
     const left = trait ? trait.value - hurt : 1;
     const text = `${hit ? "Dein Hieb sitzt; er taumelt gegen die Wand." : "Du schlägst ins Leere."} ${hurt ? "Sein Gegenschlag trifft dich, und dir bleibt die Luft weg." : "Sein Gegenschlag geht an dir vorbei."}`;
-    if (trait && hurt && left <= 0) return out({ ruling: { kind: "rule", rule: general?.id, end: "death" }, text: `${text} Du gehst zu Boden und stehst nicht mehr auf.`, effects: [{ op: "value", trait: trait.id, by: -hurt, why: "der Gegenschlag" }, { op: "time", segments: 0 }, { op: "end", kind: "death", text: "Hier endet diese Geschichte. Die Welt geht weiter, ohne dich.", cause: "Du hast dich auf ein Handgemenge eingelassen, das du nicht gewinnen konntest.", missed: ["Du hättest zurückweichen können, solange der Weg frei war."] }] });
-    return out({ ruling: { kind: "rule", rule: general?.id }, text, effects: [...(trait && hurt ? [{ op: "value", trait: trait.id, by: -hurt, why: "der Gegenschlag" }] : []), { op: "time", segments: 0 }], ask: round() });
+    if (trait && hurt && left <= 0) return out({ ruling: { kind: "rule", rule: general?.id, end: "death" }, text: `${text} Du gehst zu Boden und stehst nicht mehr auf.`, effects: [{ op: "value", trait: trait.id, by: -hurt, why: "der Gegenschlag" }, { op: "time", minutes: 2 }, { op: "end", kind: "death", text: "Hier endet diese Geschichte. Die Welt geht weiter, ohne dich.", cause: "Du hast dich auf ein Handgemenge eingelassen, das du nicht gewinnen konntest.", missed: ["Du hättest zurückweichen können, solange der Weg frei war."] }] });
+    return out({ ruling: { kind: "rule", rule: general?.id }, text, effects: [...(trait && hurt ? [{ op: "value", trait: trait.id, by: -hurt, why: "der Gegenschlag" }] : []), { op: "time", minutes: 2 }], ask: round() });
   }
   if (/^Ergebnis am Spieltisch/.test(s.now)) {
     const missed = /nicht erreicht|verfehlt|darunter|unterlegen/.test(s.now);
     return out({
       ruling: { kind: "rule", rule: general?.id },
       text: missed ? "Es geht daneben. Du spürst es, bevor du es siehst, und es kostet dich etwas." : "Es gelingt. Nicht elegant, aber es gelingt, und niemand hat etwas dagegen einzuwenden.",
-      effects: [...(missed && trait ? [{ op: "value", trait: trait.id, by: -1, why: "der misslungene Versuch" }, { op: "state", name: "Aus dem Tritt", text: "Du bist verunsichert.", effect: "Der nächste Versuch fällt schwerer.", until: "eine Rast", tone: "harm", grade: 1 }] : []), { op: "time", segments: 1 }],
+      effects: [...(missed && trait ? [{ op: "value", trait: trait.id, by: -1, why: "der misslungene Versuch" }, { op: "state", name: "Aus dem Tritt", text: "Du bist verunsichert.", effect: "Der nächste Versuch fällt schwerer.", until: "eine Rast", tone: "harm", grade: 1 }] : []), { op: "time", minutes: 40 }],
       options,
     });
   }
-  if (/tritt zurück/.test(s.now)) return out({ text: "Du lässt es bleiben. Die Gelegenheit ist nicht verloren, aber sie wartet auch nicht ewig.", effects: [{ op: "time", segments: 0 }], options });
+  if (/tritt zurück/.test(s.now)) return out({ text: "Du lässt es bleiben. Die Gelegenheit ist nicht verloren, aber sie wartet auch nicht ewig.", effects: [{ op: "time", minutes: 2 }], options });
 
   const said = (/„([\s\S]*)“/.exec(s.now)?.[1] || "").toLowerCase();
   const has = (...words) => words.some((w) => said.includes(w));
   if (has("plötzlich", "finde ich")) return out({ ruling: { kind: "not-yours" }, text: "Was dort liegt oder geschieht, bestimmst nicht du. Du kannst nachsehen, suchen oder jemanden fragen." });
   if (has("unmöglich", "flieg")) return out({ ruling: { kind: "no" }, text: "Das geht in dieser Welt nicht. Du kannst es auf einem anderen Weg versuchen." });
   if (has("duell", "wettkampf", "erfind") && !s.rules.some((r) => r.id === "kraeftemessen") && !prompt.includes("kraeftemessen")) return `@ruling ${line({ kind: "invent", need: "Ein Kräftemessen zwischen zwei Leuten, in Runden." })}`;
-  if (has("duell", "wettkampf", "erfind")) return out({ ruling: { kind: "rule", rule: "kraeftemessen" }, text: "Ihr stellt euch gegenüber. Jemand zählt an.", effects: [{ op: "time", segments: 1 }], ask: { kind: "roll", rule: "kraeftemessen", label: "Erste Runde", stakes: "Du gehst in Führung.", price: "Der andere geht in Führung.", rolls: [{ label: "Du", dice: "1d6", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }, { label: "Gegenüber", dice: "1d6", add: [{ label: "Können", value: 1 }] }] } });
-  if (has("vorteil")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Die Lage ist günstig. Du nimmst dir die Zeit, es richtig anzusetzen.", effects: [{ op: "time", segments: 0 }], ask: { kind: "roll", rule: general?.id, label: "Mit Vorteil", stakes: "Es gelingt sauber.", price: "Es kostet dich Zeit.", optional: true, rolls: [{ label: "Du", dice: "2d20", keep: "high", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }], target: 12 } });
-  if (has("w20")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Das ist nicht sicher. Du misst die Entfernung mit den Augen.", effects: [{ op: "time", segments: 0 }], ask: { kind: "roll", rule: general?.id, label: "Probe", stakes: "Es gelingt.", price: "Es misslingt, und jemand merkt es.", optional: true, rolls: [{ label: "Du", dice: "1d20", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }], target: 12 } });
-  if (has("würfel", "wage", "kletter", "schleich")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Das ist ein Wagnis. Noch hast du nichts angerührt.", effects: [{ op: "time", segments: 0 }], ask: { kind: "roll", rule: general?.id, label: "Das Wagnis", stakes: "Du kommst unbemerkt durch.", price: "Man sieht dich, und es kostet dich etwas.", optional: true, rolls: [{ label: "Du", dice: "2d6", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }], target: 8 } });
-  if (has("karte", "zieh")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Jemand hält dir einen Stapel hin. „Zieh.“", effects: [{ op: "time", segments: 0 }], ask: { kind: "roll", by: "world", label: "Vom Stapel", rolls: [{ label: "Gezogen", draw: ["Sturm", "Flaute", "Rückenwind", "Nebel", "Klare Sicht"], count: 2 }] } });
-  if (has("wähl", "entscheid")) return out({ text: "Drei Wege liegen vor dir, und für alle drei reicht die Zeit nicht.", effects: [{ op: "time", segments: 0 }], ask: { kind: "choose", prompt: "Welchen Weg nimmst du?", options: [{ id: "a", label: "Den kurzen", note: "schnell, aber man sieht dich" }, { id: "b", label: "Den langen", note: "kostet Zeit" }, { id: "c", label: "Keinen", note: "du bleibst, wo du bist" }] } });
-  if (has("biet", "feilsch")) return out({ text: "„Was ist es dir wert?“ Die Frage kommt ohne Lächeln.", effects: [{ op: "time", segments: 0 }], ask: { kind: "number", prompt: "Wie viel bietest du?", min: 0, max: Math.max(1, trait?.value ?? 5), hidden: { label: "Die Forderung", value: 2 } } });
-  if (has("vergleich")) return out({ text: "Hier entscheidet kein Glück, nur wer mehr mitbringt.", effects: [{ op: "time", segments: 0 }], ask: { kind: "compare", label: "Kräfte messen", left: trait ? { label: trait.name, trait: trait.id } : { label: "Du", value: 2 }, right: { label: "Schwelle", value: 3 } } });
-  if (has("verlern")) return out({ text: "Du versuchst es noch einmal, aber die Hände wissen es nicht mehr.", effects: [{ op: "ability-end", ability: "ruhige-hand", why: "aus der Übung" }, { op: "time", segments: 1 }], options });
+  if (has("duell", "wettkampf", "erfind")) return out({ ruling: { kind: "rule", rule: "kraeftemessen" }, text: "Ihr stellt euch gegenüber. Jemand zählt an.", effects: [{ op: "time", minutes: 40 }], ask: { kind: "roll", rule: "kraeftemessen", label: "Erste Runde", stakes: "Du gehst in Führung.", price: "Der andere geht in Führung.", rolls: [{ label: "Du", dice: "1d6", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }, { label: "Gegenüber", dice: "1d6", add: [{ label: "Können", value: 1 }] }] } });
+  if (has("vorteil")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Die Lage ist günstig. Du nimmst dir die Zeit, es richtig anzusetzen.", effects: [{ op: "time", minutes: 2 }], ask: { kind: "roll", rule: general?.id, label: "Mit Vorteil", stakes: "Es gelingt sauber.", price: "Es kostet dich Zeit.", optional: true, rolls: [{ label: "Du", dice: "2d20", keep: "high", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }], target: 12 } });
+  if (has("w20")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Das ist nicht sicher. Du misst die Entfernung mit den Augen.", effects: [{ op: "time", minutes: 2 }], ask: { kind: "roll", rule: general?.id, label: "Probe", stakes: "Es gelingt.", price: "Es misslingt, und jemand merkt es.", optional: true, rolls: [{ label: "Du", dice: "1d20", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }], target: 12 } });
+  if (has("würfel", "wage", "kletter", "schleich")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Das ist ein Wagnis. Noch hast du nichts angerührt.", effects: [{ op: "time", minutes: 2 }], ask: { kind: "roll", rule: general?.id, label: "Das Wagnis", stakes: "Du kommst unbemerkt durch.", price: "Man sieht dich, und es kostet dich etwas.", optional: true, rolls: [{ label: "Du", dice: "2d6", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }], target: 8 } });
+  if (has("karte", "zieh")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Jemand hält dir einen Stapel hin. „Zieh.“", effects: [{ op: "time", minutes: 2 }], ask: { kind: "roll", by: "world", label: "Vom Stapel", rolls: [{ label: "Gezogen", draw: ["Sturm", "Flaute", "Rückenwind", "Nebel", "Klare Sicht"], count: 2 }] } });
+  if (has("wähl", "entscheid")) return out({ text: "Drei Wege liegen vor dir, und für alle drei reicht die Zeit nicht.", effects: [{ op: "time", minutes: 2 }], ask: { kind: "choose", prompt: "Welchen Weg nimmst du?", options: [{ id: "a", label: "Den kurzen", note: "schnell, aber man sieht dich" }, { id: "b", label: "Den langen", note: "kostet Zeit" }, { id: "c", label: "Keinen", note: "du bleibst, wo du bist" }] } });
+  if (has("biet", "feilsch")) return out({ text: "„Was ist es dir wert?“ Die Frage kommt ohne Lächeln.", effects: [{ op: "time", minutes: 2 }], ask: { kind: "number", prompt: "Wie viel bietest du?", min: 0, max: Math.max(1, trait?.value ?? 5), hidden: { label: "Die Forderung", value: 2 } } });
+  if (has("vergleich")) return out({ text: "Hier entscheidet kein Glück, nur wer mehr mitbringt.", effects: [{ op: "time", minutes: 2 }], ask: { kind: "compare", label: "Kräfte messen", left: trait ? { label: trait.name, trait: trait.id } : { label: "Du", value: 2 }, right: { label: "Schwelle", value: 3 } } });
+  if (has("verlern")) return out({ text: "Du versuchst es noch einmal, aber die Hände wissen es nicht mehr.", effects: [{ op: "ability-end", ability: "ruhige-hand", why: "aus der Übung" }, { op: "time", minutes: 40 }], options });
   if (has("lern")) return out({ text: "Jemand zeigt dir den Griff, dreimal, ohne ein Wort. Beim vierten Mal sitzt er.", effects: [
     { op: "ability", name: "Ruhige Hand", mode: "active", when: "vor einem Wagnis", text: "Du sammelst dich: Dein nächster Wurf zählt mit Vorteil.", uses: { max: 2, per: "kommt nach einer Rast zurück" }, why: "abgeschaut" },
     { op: "ability", name: "Dickes Fell", mode: "passive", when: "immer", text: "Spott und Drohungen prallen an dir ab; wer dich einschüchtern will, hat Nachteil.", price: "Du merkst auch Freundlichkeit später als andere." },
-    { op: "time", segments: 1 }], options: ["Ruhige Hand einsetzen", "Mich erholen", "Warten"] });
-  if (has("einsetz")) return out({ text: "Du atmest aus, bis nichts mehr zittert.", effects: [{ op: "use", ability: "ruhige-hand" }, { op: "state", name: "Gesammelt", text: "Für einen Augenblick ist alles ruhig.", effect: "Vorteil beim nächsten Wagnis.", until: "das nächste Wagnis", tone: "help", grade: 1 }, { op: "time", segments: 0 }], options });
-  if (has("erhol")) return out({ text: "Du setzt dich, bis die Schultern sinken.", effects: [{ op: "ability", ability: "ruhige-hand", uses: { left: 2 } }, { op: "time", segments: 1 }], options });
-  if (has("verletz")) return out({ text: "Du rutschst ab. Der Schmerz kommt erst nach einem Atemzug.", effects: [{ op: "state", name: "Geprellte Schulter", text: "Der Arm lässt sich kaum heben.", effect: "Nachteil bei allem, was Kraft braucht.", until: "zwei Tage Ruhe oder eine kundige Hand", tone: "harm", grade: 2 }, { op: "time", segments: 1 }], options });
-  if (has("segen")) return out({ text: "Jemand legt dir die Hand auf den Arm und sagt ein Wort, das du nicht kennst. Dir wird leichter.", effects: [{ op: "state", name: "Guter Zuspruch", text: "Du gehst aufrechter.", effect: "Vorteil beim nächsten Wagnis.", until: "das nächste Wagnis", tone: "help", grade: 1 }, { op: "time", segments: 1 }], options });
-  if (has("wart", "schlaf")) return out({ text: "Du wartest. Es wird still, dann wieder laut, dann ist es vorbei.", effects: [{ op: "time", segments: 6 }] });
-  if (has("szene")) return out({ text: "Hier gibt es nichts mehr zu tun. Du gehst.", effects: [{ op: "time", segments: 1 }, { op: "scene-end", summary: `Die Figur hat sich an ${here} umgesehen und ist weitergezogen.` }], options });
-  if (has("kampf", "angriff", "greife an", "prügel")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Er stellt sich dir in den Weg, die Fäuste schon oben. Hinter dir ist die Tür noch offen.", effects: [{ op: "time", segments: 0 }], ask: round() });
-  if (has("vorzeichen", "spur", "warnung")) return out({ text: "Am Rand des Wegs liegen drei tote Krähen, in einer Reihe, als hätte sie jemand hingelegt. Der Boden dahinter ist dunkler als der davor.", effects: [{ op: "sign", text: "Drei tote Krähen lagen in einer Reihe vor dem dunklen Boden.", threat: "death" }, { op: "time", segments: 0 }], options: ["Über den dunklen Boden gehen", "Einen anderen Weg suchen", "Warten"] });
-  if (has("abgrund", "spring", "dunklen boden")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Vor dir fällt der Boden ab. Drüben ist Halt, aber es ist weit, und unten hört man nichts aufschlagen.", effects: [{ op: "time", segments: 0 }], ask: { kind: "roll", rule: general?.id, label: "Der Sprung", stakes: "Du bist drüben.", price: "Du fällst.", final: "death", optional: true, rolls: [{ label: "Du", dice: "2d6", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }], target: 9 } });
+    { op: "time", minutes: 40 }], options: ["Ruhige Hand einsetzen", "Mich erholen", "Warten"] });
+  if (has("einsetz")) return out({ text: "Du atmest aus, bis nichts mehr zittert.", effects: [{ op: "use", ability: "ruhige-hand" }, { op: "state", name: "Gesammelt", text: "Für einen Augenblick ist alles ruhig.", effect: "Vorteil beim nächsten Wagnis.", until: "das nächste Wagnis", tone: "help", grade: 1 }, { op: "time", minutes: 2 }], options });
+  if (has("erhol")) return out({ text: "Du setzt dich, bis die Schultern sinken.", effects: [{ op: "ability", ability: "ruhige-hand", uses: { left: 2 } }, { op: "time", minutes: 40 }], options });
+  if (has("verletz")) return out({ text: "Du rutschst ab. Der Schmerz kommt erst nach einem Atemzug.", effects: [{ op: "state", name: "Geprellte Schulter", text: "Der Arm lässt sich kaum heben.", effect: "Nachteil bei allem, was Kraft braucht.", until: "zwei Tage Ruhe oder eine kundige Hand", tone: "harm", grade: 2 }, { op: "time", minutes: 40 }], options });
+  if (has("segen")) return out({ text: "Jemand legt dir die Hand auf den Arm und sagt ein Wort, das du nicht kennst. Dir wird leichter.", effects: [{ op: "state", name: "Guter Zuspruch", text: "Du gehst aufrechter.", effect: "Vorteil beim nächsten Wagnis.", until: "das nächste Wagnis", tone: "help", grade: 1 }, { op: "time", minutes: 40 }], options });
+  if (has("wart", "schlaf")) return out({ text: "Du wartest. Es wird still, dann wieder laut, dann ist es vorbei.", effects: [{ op: "time", segments: 6, now: "viel später" }] });
+  if (has("szene")) return out({ text: "Hier gibt es nichts mehr zu tun. Du gehst.", effects: [{ op: "time", minutes: 40 }, { op: "scene-end", summary: `Die Figur hat sich an ${here} umgesehen und ist weitergezogen.` }], options });
+  if (has("kampf", "angriff", "greife an", "prügel")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Er stellt sich dir in den Weg, die Fäuste schon oben. Hinter dir ist die Tür noch offen.", effects: [{ op: "time", minutes: 2 }], ask: round() });
+  if (has("vorzeichen", "spur", "warnung")) return out({ text: "Am Rand des Wegs liegen drei tote Krähen, in einer Reihe, als hätte sie jemand hingelegt. Der Boden dahinter ist dunkler als der davor.", effects: [{ op: "sign", text: "Drei tote Krähen lagen in einer Reihe vor dem dunklen Boden.", threat: "death" }, { op: "time", minutes: 2 }], options: ["Über den dunklen Boden gehen", "Einen anderen Weg suchen", "Warten"] });
+  if (has("abgrund", "spring", "dunklen boden")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Vor dir fällt der Boden ab. Drüben ist Halt, aber es ist weit, und unten hört man nichts aufschlagen.", effects: [{ op: "time", minutes: 2 }], ask: { kind: "roll", rule: general?.id, label: "Der Sprung", stakes: "Du bist drüben.", price: "Du fällst.", final: "death", optional: true, rolls: [{ label: "Du", dice: "2d6", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }], target: 9 } });
   if (has("sterb")) {
     // Held back once: the unforeseen comes as harm first.
-    if (/zurückgehalten/.test(s.now)) return out({ text: "Etwas reisst dich von den Füssen. Als du wieder Luft bekommst, liegst du auf der Seite, und dein Arm gehorcht dir nicht.", effects: [{ op: "state", name: "Gebrochener Arm", text: "Der Arm hängt herab.", effect: "Nachteil bei allem, was zwei Hände braucht.", until: "eine kundige Hand und viele Tage", tone: "harm", grade: 3 }, { op: "sign", text: "Der Boden hier trägt nicht; er hat dich einmal fast verschluckt.", threat: "death" }, { op: "time", segments: 1 }], options });
+    if (/zurückgehalten/.test(s.now)) return out({ text: "Etwas reisst dich von den Füssen. Als du wieder Luft bekommst, liegst du auf der Seite, und dein Arm gehorcht dir nicht.", effects: [{ op: "state", name: "Gebrochener Arm", text: "Der Arm hängt herab.", effect: "Nachteil bei allem, was zwei Hände braucht.", until: "eine kundige Hand und viele Tage", tone: "harm", grade: 3 }, { op: "sign", text: "Der Boden hier trägt nicht; er hat dich einmal fast verschluckt.", threat: "death" }, { op: "time", minutes: 40 }], options });
     const seen = s.signs.filter((x) => x.turn < s.turn).map((x) => x.id);
     return out({ ruling: { kind: "plain", end: "death" }, text: "Es geht schneller, als du gedacht hast.", effects: [{ op: "end", kind: "death", text: "Hier endet diese Geschichte. Die Welt geht weiter, ohne dich.", cause: "Du bist weitergegangen, wo der Boden nicht trug.", signs: seen, missed: seen.length ? ["Du hast nicht geprüft, was die Krähen getötet hat."] : [] }] });
   }
@@ -152,7 +152,7 @@ function step(system, prompt) {
     text: next
       ? `Du siehst dich an ${here} um. Dabei fällt dir etwas auf: [[${next.id}|${/Person|Leute|Pächter|Mensch|Wesen/i.test(next.kind) ? "jemand, den du nicht kennst" : next.name}]].`
       : `Du siehst dich an ${here} um. Es ist alles, wie es war.`,
-    effects: [{ op: "time", segments: 1 }],
+    effects: [{ op: "time", minutes: 40 }],
     options,
   });
 }

@@ -124,17 +124,20 @@ function showPlace(id, byGame = false) {
   session.map.showPlace(id);
 }
 
-/** What the game opens by itself after a turn: the first thing the turn pointed at. */
+/**
+ * What the game opens by itself after a turn, and only if the player asked for that: the map for
+ * a new place, the pack for a new thing. An entry, such as a person, is never opened: its name in
+ * the text is the way in.
+ */
 function openForTurn(items) {
-  if (settings.auto !== "auto" || desk.narrow()) return;
+  if (settings.open !== "auto" || desk.narrow()) return;
   const book = session.book;
-  const note = items.find((item) => item.t === "note" && ["place", "thing", "entry"].includes(item.kind));
+  const note = items.find((item) => item.t === "note" && ["place", "thing"].includes(item.kind));
   if (!note) return;
   const noted = book.byId.get(note.entry);
   const onMap = noted && formOf(book, noted) === "place" && !noted.holder;
   if (note.kind === "place" && onMap) showPlace(note.entry, true);
   else if (note.kind === "thing" && (!noted || noted.holder === book.figure?.id)) desk.open("gepaeck", { spiel: true });
-  else if (book.byId.has(note.entry)) desk.open(`eintrag:${note.entry}`, { spiel: true });
 }
 
 /** Takes in a new state of the world, notes what is new, and brings every window up to date. */

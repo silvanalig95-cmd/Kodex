@@ -6,7 +6,8 @@
 
 import { PLAIN_PLAY, STYLE_RULE, TABLE_HELP, TIME_HELP, VALUE_FORMS } from "./prompts.mjs";
 import { dueEvents, figureOf, valueOf } from "./game.mjs";
-import { abilityLine, SEGMENTS, shownName, styleOf } from "./world.mjs";
+import { abilityLine, elapsed, SEGMENTS, settleClock, shownName, styleOf, unitSpan } from "./world.mjs";
+import { spanAtLeast, spanWords } from "../web/js/zeit.js";
 
 export const NARRATOR = `Du bist der Erzähler von Kodex, einem Erzählspiel für eine Person.
 
@@ -55,7 +56,7 @@ Genau in dieser Reihenfolge. Jede Zeile, die mit @ beginnt, steht für sich.
 @text
 Die Erzählung.
 @effects
-{"op":"time","segments":0}
+{"op":"time","minutes":5,"now":"später Vormittag"}
 {"op":"reveal","entry":"kennung","facts":["f2"],"how":"heard","from":"kennung"}
 @ask {"kind":"roll","label":"…","rolls":[{"label":"Du","dice":"1d20"}],"target":12}
 @options ["Den Schlüssel einstecken","Zum Turm aufbrechen"]
@@ -70,7 +71,7 @@ Die Erzählung.
 
 ## Folgen (für @effects)
 Zeit, in jeder Antwort mit @effects genau einmal:
-{"op":"time","segments":0}   wie viel Zeit in der Welt vergangen ist, gemessen in Abschnitten; ${TIME_HELP}
+{"op":"time","minutes":5,"now":"später Vormittag"}   ${TIME_HELP}
 Ort:
 {"op":"move","to":"kennung"}
 Wissen (stand schon geschrieben, die Figur erfährt es jetzt):
@@ -159,8 +160,26 @@ function valuesLine(world, entry) {
   return parts.filter(Boolean).join("; ");
 }
 
-/** How long the clock has stood still, for the narrator: after a few steps it is time to let some pass. */
-const stillWords = (g) => { const still = g.turn - (g.timeAt ?? g.turn); return still >= 3 ? ` Seit ${still} Schritten ist keine Zeit vergangen.` : ""; };
+/** After this many steps in which the world did not move, the narrator is told; then every few steps again. */
+const LULL_STEPS = 5;
+const LULL_AGAIN = 3;
+
+/** What the narrator reads about time: where the story stands, how long a unit lasts, and whether the figure lingers. */
+function timeLine(world) {
+  const g = world.game;
+  const t = world.premise.time;
+  settleClock(world);
+  const span = unitSpan(world);
+  const parts = [`Zeit: ${t.unit} ${g.clock.unit} von etwa ${t.horizon}; jetzt: ${g.clock.now ? `„${g.clock.now}“` : `(noch nicht benannt: nenne den Zeitpunkt mit "now")`}.`];
+  parts.push(span.known
+    ? `Die Zeiteinheit „${t.unit}“ dauert ${spanWords(span.minutes)}; ${g.clock.at > 0 ? `von der laufenden sind ${spanWords(g.clock.at)} vorbei` : "die laufende hat eben begonnen"}, ${t.unit} ${g.clock.unit + 1} beginnt in ${spanWords(spanAtLeast(span.minutes - g.clock.at))}.`
+    : `Wie lange „${t.unit}“ dauert, steht noch nicht fest (vorläufig gilt 1 Tag). Lege es jetzt einmal fest, nach dem, was diese Welt sagt: {"op":"time","unitLasts":{"days":7}}.`);
+  if (/Abschnitt/.test(JSON.stringify([world.rules, world.abilities]))) parts.push(`Wo ein Verfahren „Abschnitte“ nennt: Einer ist ein Sechstel der Einheit, hier ${spanWords(span.minutes / SEGMENTS)}.`);
+  parts.push(`Seit Beginn dieser Geschichte: ${spanWords(elapsed(world))}.`);
+  const quiet = g.turn - (g.lull?.turn ?? g.turn);
+  if (quiet >= LULL_STEPS && (quiet - LULL_STEPS) % LULL_AGAIN === 0) parts.push(`Die Figur verweilt seit ${quiet} Schritten, ohne dass die Welt sich gerührt hat: Lass sie jetzt von sich aus etwas tun.`);
+  return parts.join(" ");
+}
 
 export function entryBlock(world, e) {
   const kind = world.premise.kinds.find((k) => k.id === e.kind);
@@ -235,7 +254,7 @@ function figureBlock(world) {
   const things = world.entries.filter((e) => e.holder === f.id);
   const due = dueEvents(world);
   return [
-    `Zeit: ${world.premise.time.unit} ${g.clock.unit} von etwa ${world.premise.time.horizon}, Abschnitt ${g.clock.segment + 1} von ${SEGMENTS}${g.clock.part ? `, davon ${Math.round(g.clock.part * 100)} % vergangen` : ""}. ${world.premise.time.segment ? `Ein Abschnitt dauert hier etwa: ${world.premise.time.segment}.` : `Wie lange ein Abschnitt dauert, ergibt sich aus dieser Welt und ihren Verfahren; schätze es und bleib dabei.`}${stillWords(g)}`,
+    timeLine(world),
     `Ort: ${place ? `${place.id} · ${place.name}` : "(noch keiner)"}`,
     `Spielfigur: ${f.id} · ${f.name}${f.unnamed ? " (noch ohne Namen)" : ""}`,
     `Vorwissen: ${KNOWLEDGE_WORDS[g.knowledge]}`,
@@ -324,7 +343,7 @@ Deine Antwort:
    - wenn ihr Einstieg es hergibt, ein Können aus „Können dieser Welt“: {"op":"ability","ability":"kennung"}. Die meisten Figuren beginnen ohne.
    - zwei bis vier Dinge, die sie bei sich trägt: erst {"op":"entry","name":"…","kind":"…","summary":"…"} (wenn es das Ding noch nicht gibt), dann {"op":"hold","entry":"…","holder":"figur"}
    - den Ort: {"op":"move","to":"…"}
-   Danach wie immer: Zeit (0) und was die Figur in der Szene erfährt.
+   Danach wie immer, was die Figur in der Szene erfährt, und die Zeit: Es vergeht noch keine, aber du nennst den Zeitpunkt${(world.annals || []).length ? "" : ` und, wie weit die laufende Zeiteinheit „${world.premise.time.unit}“ schon fortgeschritten ist, wenn die Geschichte beginnt: {"op":"time","minutes":0,"now":"früher Morgen","into":{"hours":6}} für einen Tag, der um sechs Uhr früh beginnt. Beginnt die Geschichte am Anfang der Einheit, lässt du "into" weg`}.
 4. @options: drei erste Schritte.`;
 }
 
@@ -404,7 +423,7 @@ Erzähle in 40 bis 120 Wörtern, wie die Zeit bis hierher vergangen ist und wie 
 - Regeln, die zu einem festen Zeitpunkt oder in jeder Zeiteinheit gelten (Zuteilungen, Abgaben, Verfall, Erholung), wendest du jetzt an und meldest ihre Folgen. Braucht eine davon eine Entscheidung der Figur, stellst du sie an den Spieltisch.
 - Zustände, deren Dauer abgelaufen ist, enden: {"op":"state-end",…}.
 - ${due ? `Im Kalender ist etwas fällig (siehe „Fällig im Kalender“). Erzähle, was die Figur davon mitbekommt. Was sie nicht mitbekommen kann, erzählst du nicht; es geschieht trotzdem. Melde für jedes fällige Ereignis, das schon eingetreten ist: {"op":"event","id":"…","done":true,"text":"was geschah","known":true oder false}.` : "Im Kalender ist für diese Zeiteinheit nichts vorgeschrieben. Die Welt steht trotzdem nicht still: Zeige an einer Kleinigkeit, dass andere inzwischen ihren Dingen nachgegangen sind."}
-Urteil "plain" (oder "rule", wenn du eine Regel anwendest), Zeit 0, danach @options.`;
+Urteil "plain" (oder "rule", wenn du eine Regel anwendest); dieser Schritt selbst kostet keine weitere Zeit, nenne mit "now" nur den Zeitpunkt; danach @options.`;
 }
 
 export function resultTask(item, extra = "") {
@@ -433,7 +452,7 @@ ${figureOf(world).name} ist hier: ${place ? place.name : "?"}. Die Spielerin sch
 
 ## Die Welt
 ${JSON.stringify({ title: p.title, pitch: p.pitch, tone: p.tone, time: p.time, pressure: p.pressure })}
-Die Uhr führt das Programm: Jede Zeiteinheit hat sechs Abschnitte. Wo das Verfahren Zeit kostet, nenne Abschnitte; führe keinen eigenen Zeitzähler ein.
+Die Uhr führt das Programm, in gewöhnlichen Zeitspannen. Wo das Verfahren Zeit kostet, nenne die Dauer in Minuten, Stunden oder Tagen; führe keinen eigenen Zeitzähler ein.
 
 ## Werte, die es schon gibt
 ${bullet(world.traits.map((t) => `${t.id} · ${t.name} (${t.form}${t.form === "merkmal" ? "" : `, ${t.min} bis ${t.max}`}): ${t.text}`))}

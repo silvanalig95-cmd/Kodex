@@ -9,7 +9,8 @@
 
 import { mapRefs } from "../web/js/refs.js";
 import { FORMS } from "../web/js/vocab.js";
-import { abilityLine, addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, settleBases, shapeAbility, shownName, slug, str, tally, uniqueId } from "./world.mjs";
+import { DAY, dayTime, minutesOf } from "../web/js/zeit.js";
+import { abilityLine, addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, settleBases, settleClock, shapeAbility, shownName, slug, str, tally, uniqueId, unitSpan } from "./world.mjs";
 
 export const KNOWLEDGE = ["little", "some", "much"];
 /** How hard the world is on the figure. The player chooses at the start of a game. */
@@ -154,9 +155,10 @@ export function startGame(world, { role, text, name, knowledge, difficulty, answ
     difficulty,
     place,
     started: before ? before.clock.unit : 1,
-    clock: before ? { ...before.clock } : { unit: 1, segment: 0 },
+    startedAt: before ? before.clock.at || 0 : 0,
+    clock: before ? { unit: before.clock.unit, at: before.clock.at || 0 } : { unit: 1, at: 0 },
     turn: 0,
-    timeAt: 0, // the turn in which time last passed
+    lull: { turn: 0 }, // the turn in which the world last moved by itself or by a longer stretch
     seq: 0,
     scene: { n: 1, unit: before ? before.clock.unit : 1, from: 0 },
     base: null, // the world as it was last written out for the narrator, and where the log stood then
@@ -250,36 +252,74 @@ export const dueEvents = (world) => world.events.filter((e) => !e.done && e.when
 function finishEvent(world, event, { text, known, auto } = {}) {
   const g = world.game;
   event.done = { unit: g.clock.unit, turn: g.turn, auto: !!auto };
+  moved(world);
   if (text) event.outcome = linkText(world, text);
   if (known) event.known = true;
   record(world, `Kalender: „${event.title}“ ist geschehen${auto ? " (ohne die Spielfigur)" : ""}.${event.outcome ? " " + event.outcome : ""}`, { known: event.known });
 }
 
-/** How much time an action took, in segments: nothing, a fraction, or several. Without a number, none. */
-export function timeOf(raw) {
-  const n = Number(raw);
-  return Number.isFinite(n) ? Math.min(2 * SEGMENTS, Math.max(0, Math.round(n * 100) / 100)) : 0;
+/** One step may let at most this many units of the world's time pass. */
+const MAX_UNITS = 12;
+/** A step that takes at least this share of a unit counts as the world having moved. */
+const MOVED = 1 / 48;
+
+/**
+ * How much time a step took, in minutes: what the narrator names in ordinary spans
+ * (`minutes`, `hours`, `days`, `weeks`, `months`, `years`). Without one, none passes.
+ */
+export function spanOf(world, op) {
+  const unit = unitSpan(world).minutes;
+  const { op: _, now, unitLasts, segments, ...rest } = op || {};
+  let m = minutesOf(rest);
+  // Older steps counted in sixths of a unit.
+  const sixths = Number(segments);
+  if (Number.isFinite(sixths) && sixths > 0) m += (sixths / SEGMENTS) * unit;
+  return Math.min(MAX_UNITS * unit, Math.max(0, Math.round(m)));
 }
 
-function passTime(world, segments, notes) {
+/** The world did something by itself, or a longer stretch passed: the figure is no longer lingering. */
+function moved(world) {
+  world.game.lull = { turn: world.game.turn };
+}
+
+/**
+ * Where inside its first unit a story begins: a day does not start when the story does. The
+ * narrator says it with the first step ("into"); for a unit of one day the hour is otherwise
+ * read from the words for the moment. Only the first story of a world, before any time passed.
+ */
+function anchor(world, op) {
   const g = world.game;
-  // Time follows what happened, not that something was done: a glance costs nothing, and what
-  // takes less than a segment is kept as a fraction until the fractions make one.
-  const total = Math.round(((g.clock.part || 0) + segments) * 100) / 100;
-  const whole = Math.floor(total);
-  const part = Math.round((total - whole) * 100) / 100;
-  if (part > 0) g.clock.part = part; else delete g.clock.part;
-  // When time last moved: the narrator is told how long it has stood still, and moves it along.
-  if (segments > 0) g.timeAt = g.turn;
-  g.clock.segment += whole;
-  while (g.clock.segment >= SEGMENTS) {
-    g.clock.segment -= SEGMENTS;
+  settleClock(world);
+  if (g.anchored || g.turn > 0 || (world.annals || []).length || g.clock.unit !== 1 || g.clock.at !== 0) return;
+  const { minutes: unit, known } = unitSpan(world);
+  let at = Math.round(minutesOf(op.into));
+  if (!(at > 0) && known && unit === DAY) at = Math.max(0, dayTime(`${op.now || ""} ${op.now ? "" : world.premise.time.start || ""}`));
+  if (!(at > 0) || at >= unit) return;
+  g.anchored = true;
+  g.clock.at = at;
+  g.startedAt = at;
+}
+
+function passTime(world, minutes, notes, now) {
+  const g = world.game;
+  settleClock(world);
+  const unit = unitSpan(world).minutes;
+  // The moment in the world's words comes with the time; words from before a long stretch no longer fit.
+  const label = str(now, 40);
+  if (label) g.clock.now = label;
+  else if (minutes >= unit / 24) delete g.clock.now;
+  if (minutes <= 0) return;
+  if (minutes >= unit * MOVED) moved(world);
+  g.clock.at += minutes;
+  const first = g.clock.unit;
+  while (g.clock.at >= unit) {
+    g.clock.at -= unit;
     // What was due and has not happened happens now: the world does not wait.
     for (const event of dueEvents(world)) finishEvent(world, event, { auto: true });
     g.clock.unit += 1;
     g.rolled = true; // the turn loop looks at this to bring the calendar in
-    notes.push({ kind: "time", entry: null, text: `${world.premise.time.unit} ${g.clock.unit} beginnt.` });
   }
+  if (g.clock.unit !== first) notes.push({ kind: "time", entry: null, text: `${world.premise.time.unit} ${g.clock.unit} beginnt.` });
 }
 
 // ---- Written ahead -----------------------------------------------------------------------
@@ -376,7 +416,11 @@ export function valueOf(world, entry, trait) {
 
 const OPS = {
   time(world, op, notes) {
-    passTime(world, timeOf(op.segments), notes);
+    // A world that never said how long its unit lasts learns it from the narrator, once.
+    const lasts = Math.round(minutesOf(op.unitLasts));
+    if (lasts > 0 && !unitSpan(world).known) world.premise.time.minutes = lasts;
+    anchor(world, op);
+    passTime(world, spanOf(world, op), notes, op.now);
   },
 
   move(world, op, notes) {
@@ -735,6 +779,7 @@ const OPS = {
     const g = world.game;
     const text = linkText(world, op.summary, 900) || refuse('"summary" fehlt.');
     g.chronicle.push({ scene: g.scene.n, unit: g.clock.unit, turn: g.turn, text });
+    moved(world);
     g.scene = { n: g.scene.n + 1, unit: g.clock.unit, from: g.seq };
     notes.push({ kind: "scene", entry: null, text: "Die Szene endet." });
   },

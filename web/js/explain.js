@@ -123,22 +123,20 @@ export function ruleTip(book, id) {
 }
 
 /** The clock in the story window's header. */
-/** How far the running segment has gone, in words; nothing while it has barely begun. */
-const partWords = (part) => (part >= 0.7 ? ", fast vorbei" : part >= 0.4 ? ", etwa zur Hälfte vorbei" : part >= 0.15 ? ", ein Stück weit vorbei" : "");
-
 export function clockTip(book) {
   return () => {
     const c = book.game?.clock;
     if (!c) return null;
-    const time = book.premise?.time || {};
-    const horizon = Number(c.horizon ?? time.horizon) || 0;
+    const horizon = Number(c.horizon ?? book.premise?.time?.horizon) || 0;
+    const unit = unitOf(book);
     return [
       ...head(c.label, "Die Zeit dieser Welt"),
-      c.segments > 0 && lead("Jetzt", `Abschnitt ${c.segment + 1} von ${c.segments}${partWords(c.part)}`),
-      para(`«${unitOf(book)}» ist die Zeiteinheit dieser Welt.${c.segments > 0 ? ` Sie hat ${c.segments} Abschnitte${c.span ? `; ein Abschnitt dauert etwa ${c.span.replace(/[.\s]+$/, "")}` : ""}.` : ""}`),
-      para("Die Zeit vergeht mit dem, was geschieht, nicht mit jeder Eingabe: Ein Blick, ein Gedanke oder ein Wortwechsel kostet nichts, ein weiter Weg oder eine lange Arbeit viel. Kürzeres zählt anteilig."),
-      para("Ist eine Einheit um, beginnt die nächste, und was im Kalender für sie fällig war, geschieht: mit deiner Figur oder ohne sie."),
-      horizon > 0 && para(`Der Kalender dieser Welt ist für etwa ${horizon} Einheiten geschrieben.`),
+      c.now && lead("Jetzt", c.now),
+      c.since && lead("Seit Beginn der Geschichte", c.since),
+      para("Die Zeit vergeht mit dem, was geschieht, nicht mit jeder Eingabe. Der Erzähler nennt bei jeder Antwort, wie viel vergangen ist: bei einem Blick oder einer Frage nichts oder Minuten, bei einem Weg oder einer Arbeit Stunden, bei einer Reise Tage."),
+      para("Verweilst du lange, wartet die Welt nicht ewig: Etwas Fälliges tritt ein, jemand kommt auf dich zu, oder es wird einfach später."),
+      para(`Der Kalender dieser Welt zählt in der Einheit «${unit}»${c.lasts && c.lasts !== `1 ${unit}` ? ` (Dauer: ${c.lasts})` : ""}. ${c.label} ${c.shareWords === "hat eben begonnen" ? c.shareWords : `ist ${c.shareWords}`}. Ist eine Einheit um, geschieht, was im Kalender für sie fällig war: mit deiner Figur oder ohne sie.`),
+      horizon > 0 && para(`Der Kalender ist für etwa ${horizon} Einheiten geschrieben.`),
     ];
   };
 }
