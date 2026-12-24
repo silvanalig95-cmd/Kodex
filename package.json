@@ -1,0 +1,13 @@
+{
+  "name": "kodex",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Kodex: a story game narrated by AI, with a world that keeps its own record.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server/kodex-server.mjs"
+  }
+}
