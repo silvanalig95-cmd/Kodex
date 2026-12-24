@@ -247,6 +247,7 @@ export function upgradeWorld(world) {
   }
   world.traits ||= [];
   world.rules ||= [];
+  world.abilities ||= [];
   world.seed.play ||= "free";
   if (missing && world.status === "ready") world.status = "paused";
   return world;

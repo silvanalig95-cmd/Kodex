@@ -292,6 +292,9 @@ ${truthBlock(world)}
 ## Einträge (nur Namen)
 ${world.entries.filter((e) => !e.unwritten).map((e) => `${e.name} (${e.kind})`).join(", ")}
 
+## Können
+Entscheide, ob es in dieser Welt etwas gibt, das manche können und andere nicht und das man lernen, bekommen oder verlieren kann: Zauber, Gaben, Kniffe eines Handwerks, Eingriffe am Körper, Gerät, das man beherrschen muss. Das hängt ganz von der Welt ab. Eine Welt ohne solches Können ist genauso richtig; dann bleibt "abilities" leer. Gibt es welches, dann drei bis acht: aktives (man setzt es ein) und passives (es wirkt von selbst), manches nur im Kampf, manches nur ausserhalb. Jedes sagt genau, was es bewirkt, und was es kostet: einen Vorrat, eine begrenzte Zahl von Einsätzen oder einen Preis in der Welt. Was nichts kostet und jeder kann, ist kein Können, sondern ein Wert. "who" sagt, wer es hat oder wie man dazu kommt. "known": false, wenn die Spielfigur erst erfahren muss, dass es das gibt.
+
 ## Regeln für Verfahren
 - Jedes nennt, wann es gilt, den genauen Ablauf und jeden möglichen Ausgang mit seinen Folgen für Werte, Zeit oder Lage.
 - Jeder Ausgang verändert etwas. „Nichts geschieht" ist kein Ausgang.
@@ -304,8 +307,10 @@ ${world.entries.filter((e) => !e.unwritten).map((e) => `${e.name} (${e.kind})`).
 Ein einziges JSON-Objekt mit genau diesen Feldern:
 {
   "traits": [{"id": "kurz-und-klein", "name": "Name", "form": "stufe", "min": 0, "max": 5, "start": 2, "who": "wer diesen Wert hat", "text": "ein Satz: was er misst und was an seinen Grenzen geschieht"}],
-  "rules": [{"id": "kurz-und-klein", "name": "Name", "general": false, "known": true, "when": "ein Satz: wann es gilt", "uses": ["ids der Werte"], "how": "drei bis sechs Sätze: der genaue Ablauf mit Zahlen", "outcomes": ["jeder mögliche Ausgang als ein Satz"], "look": "ein Stichwort"}]
+  "rules": [{"id": "kurz-und-klein", "name": "Name", "general": false, "known": true, "when": "ein Satz: wann es gilt", "uses": ["ids der Werte"], "how": "drei bis sechs Sätze: der genaue Ablauf mit Zahlen", "outcomes": ["jeder mögliche Ausgang als ein Satz"], "look": "ein Stichwort"}],
+  "abilities": [{"id": "kurz-und-klein", "name": "Name", "mode": "active", "when": "wenige Wörter: wann es einsetzbar ist oder wirkt", "text": "ein bis zwei Sätze: was es genau bewirkt, mit Zahlen", "cost": {"trait": "id eines Vorrats", "amount": 1}, "price": "ein Preis, der keine Zahl ist", "uses": {"max": 2, "per": "wodurch die Einsätze zurückkommen"}, "rule": "id eines Verfahrens", "who": "wer es hat oder wie man dazu kommt", "known": true}]
 }
+- "abilities": "mode" ist active oder passive. "cost", "price", "uses" und "rule" stehen nur, wo sie gelten, sonst null.
 - "general": true tragen nur die Verfahren, die zur Spielweise selbst gehören und die jede Spielerin von Anfang an kennen muss, auch wenn ihre Figur in dieser Welt fremd ist. Bräuche und Einrichtungen der Welt sind nicht allgemein.
 - "look": ein einzelnes kleingeschriebenes Wort dafür, wie dieses Verfahren am Spieltisch aussieht (etwa wuerfel, karten, duell, waage, uhr, gebot, auszaehlung, ritual). Das Programm sucht danach eine passende Darstellung.
 - "start": der Startwert der Spielfigur, oder null, wenn die Spielfigur diesen Wert nicht hat (etwa ein Wert für Orte oder Wesen). Bei "merkmal" entfallen min, max und start.`;

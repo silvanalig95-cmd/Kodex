@@ -41,7 +41,10 @@ export class PlayError extends Error {
  * `claude` is the line to Claude, `save` writes the world, `table` rolls and draws.
  * Every function takes `emit`, which receives what the page should show as it happens.
  */
-export function createPlay({ claude, save, table = createTable(), players = PLAYERS, signal }) {
+export function createPlay({ claude, save, table = createTable(), players = PLAYERS, signal, note = async () => {} }) {
+  // The book of what was missing: whatever the narrator reached for and the frame did not have.
+  // It is kept for whoever extends the frame, and never holds a turn up.
+  const lacked = (world, items) => { for (const item of items) Promise.resolve(note({ ...item, world: world.id })).catch(() => {}); };
   players = { ...PLAYERS, ...players };
 
   // ---- Asking the narrator ---------------------------------------------------------------
@@ -241,6 +244,7 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       const result = applyOps(world, reply.effects);
       notes.push(...result.notes);
       g.refused = [...result.refused, ...reply.broken.map((b) => `Nicht lesbar: ${b}`)];
+      lacked(world, [...result.lacking, ...reply.broken.map((b) => ({ kind: "unread", name: "zeile", text: String(b).slice(0, 300) }))]);
       // Someone met and named in the same breath is simply new, under their name.
       const named = new Set(notes.filter((n) => n.entry && / heisst /.test(n.text)).map((n) => n.entry));
       const seen = new Set();
@@ -256,7 +260,10 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       if (g.over) break;
 
       const ask = reply.ask ? takeAsk(world, reply.ask) : null;
-      if (reply.ask && !ask) g.refused.push(`@ask war unvollständig und wurde nicht gestellt: ${JSON.stringify(reply.ask).slice(0, 200)}`);
+      if (reply.ask && !ask) {
+        g.refused.push(`@ask war unvollständig und wurde nicht gestellt: ${JSON.stringify(reply.ask).slice(0, 200)}`);
+        lacked(world, [{ kind: "ask", name: str(reply.ask.kind, 40) || "ohne-art", text: JSON.stringify(reply.ask).slice(0, 300) }]);
+      }
       if (ask?.auto) {
         const item = tell(world, settle(ask));
         emit({ t: "item", item });

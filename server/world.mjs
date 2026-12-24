@@ -212,6 +212,55 @@ export function addRule(world, raw, origin = "play") {
 }
 
 /** Takes in the way a world is played, as written by the world builder. */
+/**
+ * Something a figure can do and others cannot: a spell, a knack, an implant, a gift. The
+ * program knows its shape only: what it is called, what it does in words, whether it is used
+ * or simply works, what it costs and how often it can be used. What it is, the world says.
+ */
+export function shapeAbility(world, raw, taken = []) {
+  const name = str(raw?.name, 60);
+  if (!name) return null;
+  const find = (items, ref) => (ref ? (items || []).find((x) => x.id === slug(ref) || slug(x.name) === slug(ref)) : null);
+  const trait = find(world.traits, raw.cost?.trait);
+  const max = raw.uses?.max != null ? int(raw.uses.max, 1, 99, 1) : null;
+  return {
+    id: uniqueId(taken, slug(raw.id || name)),
+    name,
+    text: str(raw.text, 400),
+    mode: raw.mode === "passive" ? "passive" : "active", // active: it is used; passive: it works by itself
+    when: str(raw.when, 120),
+    cost: trait && trait.form !== "merkmal" ? { trait: trait.id, amount: int(raw.cost.amount, 1, 9999, 1) } : null,
+    price: str(raw.price, 160), // a cost that is no number: time, a risk, a material
+    uses: max ? { max, left: int(raw.uses.left, 0, max, max), per: str(raw.uses.per, 80) } : null,
+    rule: find(world.rules, raw.rule)?.id || null,
+  };
+}
+
+/** An ability in one line, for the narrator and the record. */
+export function abilityLine(world, a) {
+  const trait = a.cost && (world.traits || []).find((t) => t.id === a.cost.trait);
+  return [
+    `${a.name} (${a.mode === "passive" ? "passiv" : "aktiv"}${a.when ? `, ${a.when}` : ""}).`,
+    a.text,
+    trait ? `Kostet ${a.cost.amount} ${trait.name}.` : "",
+    a.price ? `Preis: ${a.price}.` : "",
+    a.uses ? `Einsätze: ${a.uses.left} von ${a.uses.max}${a.uses.per ? `, ${a.uses.per}` : ""}.` : "",
+    a.rule ? `Verfahren: ${a.rule}.` : "",
+  ].filter(Boolean).join(" ");
+}
+
+/** Adds an ability to what exists in this world. Returns it, or the one that already has that name. */
+export function addAbility(world, raw, origin = "play") {
+  world.abilities ||= [];
+  const existing = world.abilities.find((a) => a.id === slug(raw?.id || raw?.name || "") || slug(a.name) === slug(raw?.name || ""));
+  if (existing) return existing;
+  const shaped = shapeAbility(world, raw, world.abilities);
+  if (!shaped) return null;
+  const ability = { ...shaped, who: str(raw.who, 200), known: raw.known !== false, origin };
+  world.abilities.push(ability);
+  return ability;
+}
+
 export function normalizeRules(world, raw) {
   if (!raw || typeof raw !== "object") throw new ShapeError("Die Antwort ist kein JSON-Objekt.");
   world.traits = [];
@@ -222,7 +271,10 @@ export function normalizeRules(world, raw) {
   for (const r of list(raw.rules || raw.procedures).slice(0, 10)) addRule(world, r, "rules");
   if (!world.rules.length) throw new ShapeError('"rules" braucht mindestens ein Verfahren mit "name" und "how".');
   if (!world.rules.some((r) => r.known)) world.rules[0].known = true;
-  return { traits: world.traits.length, rules: world.rules.length };
+  // What can be learned or had in this world, if anything. A world without is as right.
+  world.abilities = [];
+  for (const a of list(raw.abilities).slice(0, 12)) addAbility(world, a, "rules");
+  return { traits: world.traits.length, rules: world.rules.length, abilities: world.abilities.length };
 }
 
 // ---- Entries, events, roles ------------------------------------------------------------
@@ -419,6 +471,7 @@ export function sealedCounts(world) {
     threads: world.threads.filter((t) => !t.known).length,
     secrets: world.truth?.secrets.length || 0,
     rules: (world.rules || []).filter((r) => !r.known).length,
+    abilities: (world.abilities || []).filter((a) => !a.known).length,
   };
 }
 
@@ -426,7 +479,7 @@ export function sealedCounts(world) {
 export function writtenCounts(world) {
   const kinds = {};
   for (const e of world.entries) if (!e.unwritten && !e.figure && e.kind) kinds[e.kind] = (kinds[e.kind] || 0) + 1;
-  return { kinds, entries: Object.values(kinds).reduce((a, n) => a + n, 0), events: world.events.length, threads: world.threads.length, rules: (world.rules || []).length, traits: (world.traits || []).length };
+  return { kinds, entries: Object.values(kinds).reduce((a, n) => a + n, 0), events: world.events.length, threads: world.threads.length, rules: (world.rules || []).length, traits: (world.traits || []).length, abilities: (world.abilities || []).length };
 }
 
 const stagesView = (world) => Object.fromEntries(Object.entries(world.stages).map(([id, s]) => [id, { state: s.state, ms: s.ms ?? null }]));
@@ -480,6 +533,12 @@ export function askView(ask) {
 export const shownName = (entry) => entry.seenAs || entry.name;
 
 /** The world as the player may see it: only what is known. */
+/** An ability as the page shows it. */
+function abilityView(world, a) {
+  const trait = a.cost && (world.traits || []).find((t) => t.id === a.cost.trait);
+  return { id: a.id, name: a.name, text: a.text, mode: a.mode, when: a.when, cost: trait ? { trait: trait.id, name: trait.name, amount: a.cost.amount } : null, price: a.price, uses: a.uses ? { ...a.uses } : null, rule: a.rule };
+}
+
 export function playerView(world, { common = false } = {}) {
   // Before a game there is no figure, and so nobody who knows anything yet: the Kodex is
   // empty. What everyone in this world knows can be asked for on its own (common).
@@ -521,6 +580,8 @@ export function playerView(world, { common = false } = {}) {
           })
           .filter(Boolean),
         props: (e.props || []).map((p) => ({ name: p.name, text: open(p.text) })),
+        // What it can do: all of it for the figure, of others only what the figure has learned of.
+        abilities: (e.abilities || []).filter((a) => e.figure || a.known).map((a) => ({ ...abilityView(world, a), since: a.since ?? null, source: a.source || "" })),
         states: (e.states || []).map((x) => ({ id: x.id, name: x.name, text: open(x.text), effect: x.effect || "", until: x.until || "", tone: x.tone || "mark", grade: x.grade || 1, since: x.since })),
         open: e.open || [],
         holder: e.holder && knownIds.has(e.holder) ? e.holder : null,
@@ -528,6 +589,8 @@ export function playerView(world, { common = false } = {}) {
       })),
     traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text, who, origin }) => ({ id, name, form, min, max, text, who: who || "", core: origin === "premise" })),
     rules: (world.rules || []).filter((r) => r.known && (!blank || r.general)).map((r) => ({ id: r.id, name: r.name, general: r.general, when: r.when, uses: r.uses || [], how: r.how, outcomes: r.outcomes, status: r.status, look: r.look || null })),
+    // What can be learned or had in this world, as far as the figure knows of it.
+    abilities: (world.abilities || []).filter((a) => a.known && !blank).map((a) => ({ ...abilityView(world, a), uses: a.uses ? { max: a.uses.max, per: a.uses.per } : null, who: a.who || "" })),
     events: world.events.filter((e) => e.known && !blank).map((e) => ({ id: e.id, when: e.when, title: e.title, text: open(e.text), status: e.status, done: e.done ? { unit: e.done.unit } : null })),
     threads: world.threads.filter((t) => t.known && !blank).map((t) => ({ id: t.id, title: t.title, question: t.question, stakes: t.stakes, closed: t.closed || null })),
     roles: world.roles.map((r) => ({ ...r, text: open(r.text), place: knownIds.has(r.place) ? r.place : null })),

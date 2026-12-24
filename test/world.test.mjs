@@ -182,7 +182,7 @@ test("a world is written, and the player sees only what is known", async () => {
   assert.deepEqual(world.events.map((e) => e.title), ["Die Flut kommt"]);
   assert.deepEqual(world.threads.map((t) => t.title), ["Die Flut"]);
   assert.equal(world.roles[0].place, "das-rote-haus");
-  assert.deepEqual(world.sealed, { entries: 2, facts: 2, events: 1, threads: 1, secrets: 3, rules: 1 });
+  assert.deepEqual(world.sealed, { entries: 2, facts: 2, events: 1, threads: 1, secrets: 3, rules: 1, abilities: 0 });
   assert.deepEqual(world.rules.map((r) => r.id), ["wagnis"], "only the known rule is shown");
   assert.ok(world.traits.some((t) => t.id === "mut" && t.form === "stufe"), "the world's own values are listed");
   assert.ok(world.traits.some((t) => t.form === "vorrat" && t.start != null) || world.traits.length > 1, "the figure's values from the premise stay");

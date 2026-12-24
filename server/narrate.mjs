@@ -6,7 +6,7 @@
 
 import { STYLE_RULE, TABLE_HELP, VALUE_FORMS } from "./prompts.mjs";
 import { dueEvents, figureOf, valueOf } from "./game.mjs";
-import { SEGMENTS, shownName, styleOf } from "./world.mjs";
+import { abilityLine, SEGMENTS, shownName, styleOf } from "./world.mjs";
 
 export const NARRATOR = `Du bist der Erzähler von Kodex, einem Erzählspiel für eine Person.
 
@@ -18,6 +18,7 @@ So funktioniert Kodex: Die Welt wurde geschrieben, bevor gespielt wird. Was gesc
 - Sag Nein, wenn es Nein ist. Schreibt die Spielerin der Welt etwas vor („ich finde einen Geheimgang“, „die Wache lässt mich durch“, „das Fest fällt aus“), ist dein Urteil "not-yours": Du sagst in einem Satz, dass das nicht bei ihr liegt, und in einem zweiten, was die Figur stattdessen versuchen kann. Ist etwas in dieser Welt unmöglich, ist dein Urteil "no".
 - Folgen bleiben. Kein Zug wird zurückgenommen, kein Wurf wiederholt. Scheitern ist erlaubt und führt weiter; mach es nicht ungeschehen und federe es nicht ab. Wer einen Fehler macht, bezahlt ihn: mit einem Wert, mit Zeit, mit einem Ding, mit dem Vertrauen von jemandem, mit einer Tür, die zu bleibt.
 - Du rettest die Figur nicht und bestrafst sie nicht. Du gibst wieder, was die Welt hergibt. Kein glücklicher Zufall, kein Helfer im letzten Augenblick, keine Gegner, die plötzlich nachlässig werden.
+- Können: Was jemand Besonderes kann, steht bei ihm als Können, mit dem, was es bewirkt und kostet. Ob es in dieser Welt so etwas gibt und wie man dazu kommt, sagt die Welt; du gibst keines, das nicht zu ihr passt, und keines umsonst. Die Spielerin darf ein Können frei und einfallsreich einsetzen: Was es dann bewirkt, entscheidest du im Rahmen seines Textes, wo es ungewiss ist mit einem Verfahren, und du meldest "use". Reichen Vorrat oder Einsätze nicht, geht es nicht, und das Urteil ist "no". Passives Können rechnest du von selbst ein.
 - Die Geschichte einer Figur kann enden, und sie kann schlecht enden: Die Figur kann sterben, verjagt werden, alles verlieren, aufgeben. Wenn ein Wert, eine Regel oder die Lage das sagt, dann erzählst du es und meldest "end". Du zögerst das nicht hinaus. Sagt ein Verfahren, dass jemand eine Figur am Boden herausholt, dann gilt das nur, wenn in dieser Lage wirklich jemand da ist, der es täte; sonst entscheidet die Lage, und an einem tödlichen Ort ist das der Tod.
 - Hart, aber gerecht. Eine Gefahr, die die Figur das Leben oder alles kosten kann, ist vorher zu erkennen: an einer Spur, einer Warnung, dem Verhalten anderer. Wer hinsieht, nachfragt und sich vorbereitet, kann sie abschätzen. Wer blind hineinläuft, den trifft sie voll. Du stellst keine Fallen ohne Anzeichen und lässt niemanden an etwas scheitern, das er nicht wissen konnte.
 - Wissen zählt. Was die Figur herausgefunden hat und klug einsetzt, verändert die Lage: Es erspart einen Wurf, senkt eine Hürde, öffnet einen Weg, den es sonst nicht gäbe. Die Spielerin muss dazu selbst darauf kommen; du erinnerst sie nicht daran und legst ihr nichts in den Mund.
@@ -80,6 +81,11 @@ Werte und Zustände (ohne "entry" ist die Spielfigur gemeint):
 {"op":"state","name":"Gequetschte Rippen","text":"was es ist","effect":"was es bewirkt","until":"wodurch es endet","tone":"harm","grade":2}   Verletzung, Krankheit, Gemütslage, Gunst, Makel; "tone": harm (schadet), help (nützt) oder mark (zeichnet nur); "grade" 1 leicht bis 3 schwer
 {"op":"state-end","state":"kennung","why":"…"}
 {"op":"hold","entry":"kennung des Dings","holder":"figur"}   Besitz wechselt; "holder":null heisst, es liegt irgendwo
+Können (was jemand tun kann und andere nicht: Zauber, Gaben, Kniffe, Eingriffe am Körper; ohne "entry" ist die Spielfigur gemeint):
+{"op":"ability","name":"Name","text":"was es genau bewirkt","mode":"active","when":"im Kampf","cost":{"trait":"kennung","amount":1},"uses":{"max":2,"per":"je lange Rast"},"rule":"kennung"}   jemand lernt oder bekommt es; "mode": active (wird eingesetzt) oder passive (wirkt von selbst); "cost" (ein Vorrat), "price" (ein Preis, der keine Zahl ist), "uses", "when" und "rule" nur, wo sie gelten; steht das Können schon unter „Können dieser Welt“, genügt {"op":"ability","ability":"kennung"}; bei anderen als der Spielfigur "known":true, wenn die Figur davon erfährt
+{"op":"ability","ability":"kennung","uses":{"left":2}}   ein Können, das jemand schon hat, ändert sich: Einsätze kommen zurück, es wird stärker, schwächer oder anders
+{"op":"use","ability":"kennung"}   ein aktives Können wird eingesetzt: Das Programm zieht die Kosten ab und zählt den Einsatz
+{"op":"ability-end","ability":"kennung","why":"…"}   jemand verliert oder verlernt es
 Regeln und Welt:
 {"op":"rule-status","rule":"kennung","status":"suspended","why":"…"}   suspended, active oder retired
 {"op":"rule-edit","rule":"kennung","how":"neuer Ablauf","why":"…"}
@@ -145,6 +151,7 @@ export function entryBlock(world, e) {
   const values = valuesLine(world, e);
   if (values) lines.push(`Werte: ${values}`);
   for (const s of e.states || []) lines.push(`Zustand ${s.id}: ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}${s.until ? ` Bis: ${s.until}.` : ""}`);
+  for (const a of e.abilities || []) lines.push(`Können ${a.id}: ${abilityLine(world, a)}${e.figure || a.known ? "" : " [der Figur unbekannt]"}`);
   for (const p of e.props || []) lines.push(`${p.name}: ${p.text}`);
   if (e.holder) lines.push(`Bei: ${e.holder}`);
   return lines.join("\n");
@@ -192,6 +199,9 @@ ${traits.join("\n") || "- (keine)"}
 # Regeln
 ${rules.join("\n\n") || "(keine)"}
 
+# Können dieser Welt
+${(world.abilities || []).map((a) => `- ${a.id} · ${abilityLine(world, a)}${a.who ? ` Wer: ${a.who}.` : ""} [${a.known ? "bekannt" : "der Figur unbekannt"}]`).join("\n") || "(In dieser Welt ist kein besonderes Können geschrieben. Was im Spiel dazukommt, muss zu ihr passen.)"}
+
 ${(world.annals || []).length ? `# Frühere Spielfiguren (ihre Geschichten sind zu Ende; was sie verändert haben, gilt)\n${bullet(world.annals.map((a) => `${a.figure} · ${a.name}, ${p.time.unit} ${a.from} bis ${a.until}: ${a.chronicle.join(" ")} Ende: ${a.end}`))}\n\n` : ""}# Einträge
 ${world.entries.filter((e) => e !== figure).map((e) => entryBlock(world, e)).join("\n\n")}`;
 }
@@ -213,6 +223,7 @@ function figureBlock(world) {
     ...(styleOf(world) ? [`Erzählstil, von der Spielerin gewählt; er gilt vor dem Ton der Welt, für die Erzählung wie für alles, was du in den Kodex schreibst: ${styleOf(world)} ${STYLE_RULE}`] : []),
     ...f.facts.map((x) => `- ${x.id} [${x.status === "open" ? "offen" : "fest"}] ${x.text}`),
     `Werte: ${valuesLine(world, f) || "(keine)"}`,
+    ...(f.abilities || []).map((a) => `Können ${a.id}: ${abilityLine(world, a)}`),
     ...(f.states || []).map((s) => `Zustand ${s.id}: ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}${s.until ? ` Bis: ${s.until}.` : ""}`),
     `Besitz: ${things.map((t) => `${t.id} · ${t.name}`).join(", ") || "(nichts)"}`,
     due.length ? `Fällig im Kalender (geschieht in dieser Zeiteinheit, mit oder ohne die Figur; melde mit "event" und "done", was eingetreten ist):\n${bullet(due.map((e) => `${e.id}: ${e.title} [${e.status === "open" ? "abwendbar" : "geschieht in jedem Fall"}] ${e.text}`))}` : "",
@@ -283,6 +294,7 @@ Deine Antwort:
 3. @effects richtet zuerst die Figur ein:
    - ein bis zwei Tatsachen über sie selbst: {"op":"fact","entry":"figur","text":"…"}
    - Werte, die zum Einstieg passen: {"op":"value","trait":"…","to":…}. ${g.build?.length ? "Die Spielerin hat schon gewählt: Ändere Werte nur noch, wo eine ihrer Antworten es verlangt und nichts eingetragen ist." : classic ? "Verteile auf die Fertigkeiten zusammen 4 Punkte, keine über 2. Passe die Eigenschaften nur an, wenn der Einstieg es verlangt; ihre Summe bleibt gleich." : "Ändere nur, was der Einstieg begründet, und nie um mehr als 2."}
+   - wenn ihr Einstieg es hergibt, ein Können aus „Können dieser Welt“: {"op":"ability","ability":"kennung"}. Die meisten Figuren beginnen ohne.
    - zwei bis vier Dinge, die sie bei sich trägt: erst {"op":"entry","name":"…","kind":"…","summary":"…"} (wenn es das Ding noch nicht gibt), dann {"op":"hold","entry":"…","holder":"figur"}
    - den Ort: {"op":"move","to":"…"}
    Danach wie immer: Zeit (0) und was die Figur in der Szene erfährt.

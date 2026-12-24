@@ -9,7 +9,7 @@
 
 import { mapRefs } from "../web/js/refs.js";
 import { FORMS } from "../web/js/vocab.js";
-import { addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, shownName, slug, str, tally, uniqueId } from "./world.mjs";
+import { abilityLine, addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, shapeAbility, shownName, slug, str, tally, uniqueId } from "./world.mjs";
 
 export const KNOWLEDGE = ["little", "some", "much"];
 /** How hard the world is on the figure. The player chooses at the start of a game. */
@@ -570,6 +570,56 @@ const OPS = {
     if (entry.known) notes.push({ kind: "state", entry: entry.id, text: `${state.name} ist vorbei` });
   },
 
+  /** A figure learns or gets something it can do, or what it can do changes. */
+  ability(world, op, notes) {
+    const entry = entryOf(world, op.entry, true);
+    entry.abilities ||= [];
+    const ref = slug(op.ability || op.id || op.name || "");
+    const same = (a) => a.id === ref || slug(a.name) === ref;
+    const have = entry.abilities.find(same);
+    const written = (world.abilities || []).find(same);
+    // What the world has written about an ability holds; the narrator fills in only what is missing.
+    // An ability the figure already has is changed by what the narrator names, and by nothing else.
+    const given = Object.fromEntries(["name", "text", "mode", "when", "cost", "price", "rule"].filter((k) => op[k] != null).map((k) => [k, op[k]]));
+    const uses = op.uses || have?.uses || written?.uses ? { ...(written?.uses || {}), ...(have?.uses || {}), ...(op.uses || {}) } : null;
+    const raw = have ? { ...have, ...given, uses } : written ? { ...given, ...written, uses: written.uses ? { ...written.uses, left: op.uses?.left } : uses } : { ...given, uses };
+    const shaped = shapeAbility(world, { ...raw, id: have?.id || written?.id || op.id }, entry.abilities.filter((a) => a !== have)) || refuse('"name" fehlt.');
+    const known = entry.figure || op.known === true || !!have?.known;
+    const ability = { ...shaped, known, since: have?.since ?? world.game.clock.unit, source: str(op.why, 160) || have?.source || "" };
+    if (have) entry.abilities[entry.abilities.indexOf(have)] = ability;
+    else entry.abilities.push(ability);
+    if (written && known) written.known = true; // whoever learns of it knows that it exists
+    record(world, `${entry.name} ${have ? "kann jetzt so" : "kann jetzt"}: ${abilityLine(world, ability)}${because(op)}`, { entry, known: known && entry.known });
+    if (known && entry.known) notes.push({ kind: "ability", entry: entry.id, ability: ability.id, text: `${entry.figure ? "" : shownName(entry) + ": "}${have ? "Können verändert" : "Neues Können"}: ${ability.name}` });
+  },
+
+  "ability-end"(world, op, notes) {
+    const entry = entryOf(world, op.entry, true);
+    const ref = slug(op.ability || op.name || "");
+    const ability = (entry.abilities || []).find((a) => a.id === ref || slug(a.name) === ref) || refuse(`${entry.name} hat kein Können „${op.ability || op.name}“.`);
+    entry.abilities = entry.abilities.filter((a) => a !== ability);
+    record(world, `${entry.name} kann nicht mehr: ${ability.name}${because(op)}.`, { entry, known: ability.known && entry.known });
+    if (ability.known && entry.known) notes.push({ kind: "ability", entry: entry.id, ability: ability.id, text: `${entry.figure ? "" : shownName(entry) + ": "}Können verloren: ${ability.name}` });
+  },
+
+  /** An ability is used. The program takes what it costs and counts the use, or says that it cannot be. */
+  use(world, op, notes) {
+    const entry = entryOf(world, op.entry, true);
+    const ref = slug(op.ability || op.name || "");
+    const ability = (entry.abilities || []).find((a) => a.id === ref || slug(a.name) === ref) || refuse(`${entry.name} hat kein Können „${op.ability || op.name}“.`);
+    if (ability.mode === "passive") refuse(`${ability.name} wirkt von selbst und wird nicht eingesetzt.`);
+    if (ability.uses && ability.uses.left < 1) refuse(`${ability.name} ist verbraucht${ability.uses.per ? ` (${ability.uses.per})` : ""}.`);
+    if (ability.cost) {
+      const trait = traitOf(world, ability.cost.trait);
+      const has = valueOf(world, entry, trait);
+      if (has - ability.cost.amount < boundsOf(entry, trait).min) refuse(`${ability.name} kostet ${ability.cost.amount} ${trait.name}, ${entry.name} hat ${has}.`);
+    }
+    if (ability.uses) ability.uses.left -= 1;
+    record(world, `${entry.name} setzt ein: ${ability.name}${ability.uses ? ` (noch ${ability.uses.left} von ${ability.uses.max})` : ""}.`, { entry, known: entry.known && (entry.figure || ability.known) });
+    if (entry.known && (entry.figure || ability.known)) notes.push({ kind: "ability", entry: entry.id, ability: ability.id, text: `${entry.figure ? "" : shownName(entry) + ": "}Eingesetzt: ${ability.name}${ability.uses ? `, noch ${ability.uses.left} von ${ability.uses.max}` : ""}` });
+    if (ability.cost) OPS.value(world, { entry: entry.id, trait: ability.cost.trait, by: -ability.cost.amount, why: ability.name }, notes);
+  },
+
   /** A thing changes hands. */
   hold(world, op, notes) {
     const thing = entryOf(world, op.entry);
@@ -681,17 +731,23 @@ export const OP_NAMES = Object.keys(OPS);
 export function applyOps(world, ops) {
   const notes = [];
   const refused = [];
+  const lacking = []; // what the narrator reached for and the frame did not have or would not take
   let applied = 0;
   for (const op of list(ops).slice(0, 40)) {
     const run = OPS[op?.op];
-    if (!run) { refused.push(`${JSON.stringify(op).slice(0, 120)}: unbekannte Folge.`); continue; }
+    if (!run) {
+      refused.push(`${JSON.stringify(op).slice(0, 120)}: unbekannte Folge.`);
+      lacking.push({ kind: "op", name: str(op?.op, 40) || "ohne-namen", text: JSON.stringify(op).slice(0, 300) });
+      continue;
+    }
     try {
       run(world, op, notes);
       applied++;
     } catch (err) {
       if (!(err instanceof Refused)) throw err;
       refused.push(`${op.op}: ${err.message}`);
+      lacking.push({ kind: "refused", name: op.op, text: `${err.message} ${JSON.stringify(op).slice(0, 200)}` });
     }
   }
-  return { notes, refused, applied };
+  return { notes, refused, applied, lacking };
 }

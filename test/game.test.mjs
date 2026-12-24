@@ -89,11 +89,12 @@ function setup({ dice = [], knowledge } = {}) {
     },
   };
   let saves = 0;
-  const play = createPlay({ claude, save: async () => { saves++; }, table: createTable((n) => (dice.length ? dice.shift() : 0) % n) });
+  const lacked = [];
+  const play = createPlay({ claude, save: async () => { saves++; }, table: createTable((n) => (dice.length ? dice.shift() : 0) % n), note: async (item) => { lacked.push(item); } });
   const events = [];
   const emit = (e) => events.push(e);
   const begin = async () => { script.push(OPENING); await play.begin(world, { role: "gast", name: "Mara", knowledge }, emit); };
-  return { world, script, prompts, play, events, emit, begin, saves: () => saves };
+  return { world, script, prompts, play, events, emit, begin, saves: () => saves, lacked };
 }
 
 const viewText = (world) => JSON.stringify(playerView(world));
@@ -462,4 +463,63 @@ test("the player's style reaches the premise writer and the narrator, and can ch
   await t.play.act(t.world, "Ich sehe mich um.", t.emit);
   assert.match(t.prompts.at(-1).prompt, /Erzählstil, von der Spielerin gewählt[\s\S]*altertümlich, mit langen Sätzen/);
   assert.ok(!t.prompts.at(-1).system.includes("altertümlich"), "the style travels with the step, so the kept world text stays as it is");
+});
+
+test("abilities are learned, cost what they say, run out, come back and can be lost", async () => {
+  const t = await setup();
+  await t.begin();
+  const step = async (effects) => { t.script.push(`@ruling {"kind":"plain"}\n@text\nGut.\n@effects\n${effects.map((e) => JSON.stringify(e)).join("\n")}`); await t.play.act(t.world, "Weiter.", t.emit); };
+  const mine = () => playerView(t.world).entries.find((e) => e.figure);
+
+  await step([
+    { op: "ability", name: "Langer Atem", mode: "active", when: "unter Wasser", text: "Du tauchst, ohne zu würfeln.", cost: { trait: "atem", amount: 3 }, uses: { max: 1, per: "je Rast" } },
+    { op: "ability", name: "Seebeine", mode: "passive", text: "Auf Planken rutschst du nie aus." },
+    { op: "ability", entry: "anna-vogt", name: "Pfeifen im Wind", text: "Sie ruft die Fähre.", mode: "active" },
+  ]);
+  assert.deepEqual(mine().abilities.map((a) => [a.id, a.mode, a.cost?.name ?? null, a.uses?.left ?? null]), [["langer-atem", "active", "Atem", 1], ["seebeine", "passive", null, null]]);
+  assert.equal((playerView(t.world).entries.find((e) => e.id === "anna-vogt")?.abilities || []).length, 0, "what another can do stays hidden until the figure learns of it");
+  assert.match(t.prompts.at(-1).system + t.prompts.at(-1).prompt, /Können dieser Welt/);
+
+  await step([{ op: "use", ability: "langer-atem" }]);
+  assert.equal(mine().values.find((v) => v.trait === "atem").value, 1, "the program takes the cost");
+  assert.equal(mine().abilities[0].uses.left, 0);
+  assert.ok(playerView(t.world).game.items.some((i) => i.t === "note" && /Eingesetzt: Langer Atem/.test(i.text)));
+
+  await step([{ op: "use", ability: "langer-atem" }, { op: "use", ability: "seebeine" }]);
+  assert.match(t.world.game.refused.join(" | "), /Langer Atem ist verbraucht[\s\S]*Seebeine wirkt von selbst/);
+  assert.equal(mine().values.find((v) => v.trait === "atem").value, 1, "a use that cannot be costs nothing");
+
+  await step([{ op: "ability", ability: "langer-atem", uses: { left: 1 } }, { op: "use", ability: "langer-atem" }]);
+  assert.match(t.world.game.refused.join(" | "), /kostet 3 Atem/, "enough uses, but not enough breath");
+  assert.equal(mine().abilities[0].uses.left, 1);
+  assert.equal(mine().abilities[0].text, "Du tauchst, ohne zu würfeln.", "changing one thing leaves the rest");
+
+  await step([{ op: "ability-end", ability: "seebeine", why: "zu lange an Land" }, { op: "ability", entry: "anna-vogt", ability: "pfeifen-im-wind", known: true }]);
+  assert.deepEqual(mine().abilities.map((a) => a.id), ["langer-atem"]);
+  assert.deepEqual(playerView(t.world).entries.find((e) => e.id === "anna-vogt").abilities.map((a) => a.name), ["Pfeifen im Wind"]);
+  assert.match(t.prompts.at(-1).prompt, /Können langer-atem: Langer Atem \(aktiv, unter Wasser\)\. Du tauchst[\s\S]*Kostet 3 Atem\. Einsätze: 1 von 1, je Rast\./);
+});
+
+test("what the world has written about an ability holds when someone learns it", async () => {
+  const t = await setup();
+  const { addAbility } = await import("../server/world.mjs");
+  addAbility(t.world, { name: "Flutlesen", mode: "passive", text: "Du weisst eine Stunde vorher, wann das Wasser kommt.", who: "wer am Kai aufgewachsen ist", known: false }, "rules");
+  await t.begin();
+  assert.deepEqual(playerView(t.world).abilities, [], "an ability nobody has told the figure of is sealed");
+  t.script.push(`@ruling {"kind":"plain"}\n@text\nGut.\n@effects\n${JSON.stringify({ op: "ability", ability: "flutlesen", text: "Du beherrschst das Meer.", mode: "active" })}`);
+  await t.play.act(t.world, "Weiter.", t.emit);
+  const got = playerView(t.world).entries.find((e) => e.figure).abilities[0];
+  assert.deepEqual([got.name, got.mode, got.text], ["Flutlesen", "passive", "Du weisst eine Stunde vorher, wann das Wasser kommt."]);
+  assert.equal(playerView(t.world).abilities.length, 1, "learning it reveals that it exists");
+});
+
+test("what the narrator reaches for and the frame lacks is written into a book", async () => {
+  const t = await setup();
+  await t.begin();
+  t.script.push(`@ruling {"kind":"plain"}\n@text\nGut.\n@effects\n${JSON.stringify({ op: "follow", entry: "anna-vogt", terms: "gegen Kost" })}\n${JSON.stringify({ op: "value", trait: "gibt-es-nicht", by: 1 })}\n${JSON.stringify({ op: "time", segments: 0 })}`);
+  await t.play.act(t.world, "Weiter.", t.emit);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(t.lacked.map((l) => [l.kind, l.name]), [["op", "follow"], ["refused", "value"]]);
+  assert.match(t.lacked[0].text, /gegen Kost/, "with what it tried, so the frame can be extended");
+  assert.equal(t.lacked[0].world, t.world.id);
 });

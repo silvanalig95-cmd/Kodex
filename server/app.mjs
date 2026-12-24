@@ -19,7 +19,7 @@
 //   POST   /api/worlds/:id/game/act     the figure does something
 //   POST   /api/worlds/:id/game/answer  answer the table: roll, step back, choose, bid
 //   POST   /api/worlds/:id/game/continue  take up a step that was interrupted
-//   GET    /api/wishes                  ways of showing a mechanic that the page lacked
+//   GET    /api/wishes                  the book of what was missing: in the page and in the frame
 //   POST   /api/wishes                  note one
 //
 // The four game endpoints answer line by line (one JSON object per line) while the turn
@@ -133,7 +133,7 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
   // the figure did stands, and the page finds it when it comes back.
 
   const shutdown = new AbortController();
-  const play = createPlay({ claude, save: store.save, players, table, signal: shutdown.signal });
+  const play = createPlay({ claude, save: store.save, players, table, signal: shutdown.signal, note: (item) => store.wish(item) });
   const playing = new Set();
 
   // ---- Writing ahead ---------------------------------------------------------------------

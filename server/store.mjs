@@ -71,7 +71,10 @@ export function createStore(dir) {
     await writeFile(deskOf(id), JSON.stringify(desk));
   }
 
-  // The wish list: ways of showing a mechanic that the page did not have when one came up.
+  // The book of what was missing: ways of showing a mechanic that the page did not have when one
+  // came up ("show", "look"), and what the narrator reached for that the frame did not have or
+  // would not take ("op": an unknown consequence, "ask": a question to the table it could not put,
+  // "refused": a known consequence it turned down, "unread": a line it could not read).
   const wishFile = path.join(dir, "wishes.json");
 
   async function wishes() {
@@ -83,14 +86,20 @@ export function createStore(dir) {
     }
   }
 
-  async function wish({ kind, name, world, rule }) {
-    const all = await wishes();
-    const now = new Date().toISOString();
-    const found = all.find((w) => w.kind === kind && w.name === name);
-    if (found) Object.assign(found, { count: found.count + 1, last: now });
-    else all.push({ kind, name, world, rule, count: 1, first: now, last: now });
-    await mkdir(dir, { recursive: true });
-    await writeFile(wishFile, JSON.stringify(all.slice(-200), null, 1));
+  let writing = Promise.resolve(); // one at a time: several may come from a single turn
+  function wish({ kind, name, world, rule, text }) {
+    const next = writing.then(async () => {
+      const all = await wishes();
+      const now = new Date().toISOString();
+      const sample = typeof text === "string" ? text.slice(0, 300) : undefined;
+      const found = all.find((w) => w.kind === kind && w.name === name);
+      if (found) Object.assign(found, { count: found.count + 1, last: now, ...(sample ? { text: sample, world } : {}) });
+      else all.push({ kind, name, world, rule, ...(sample ? { text: sample } : {}), count: 1, first: now, last: now });
+      await mkdir(dir, { recursive: true });
+      await writeFile(wishFile, JSON.stringify(all.slice(-300), null, 1));
+    });
+    writing = next.catch(() => {});
+    return next;
   }
 
   return { dir, load, save, list, trash, loadDesk, saveDesk, wishes, wish };
