@@ -493,6 +493,7 @@ test("abilities are learned, cost what they say, run out, come back and can be l
   assert.match(t.world.game.refused.join(" | "), /kostet 3 Atem/, "enough uses, but not enough breath");
   assert.equal(mine().abilities[0].uses.left, 1);
   assert.equal(mine().abilities[0].text, "Du tauchst, ohne zu würfeln.", "changing one thing leaves the rest");
+  assert.ok(playerView(t.world).game.items.some((i) => i.t === "note" && i.text === "Langer Atem: 1 von 1"), "uses that come back are said as that");
 
   await step([{ op: "ability-end", ability: "seebeine", why: "zu lange an Land" }, { op: "ability", entry: "anna-vogt", ability: "pfeifen-im-wind", known: true }]);
   assert.deepEqual(mine().abilities.map((a) => a.id), ["langer-atem"]);

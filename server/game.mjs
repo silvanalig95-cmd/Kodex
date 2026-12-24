@@ -590,7 +590,11 @@ const OPS = {
     else entry.abilities.push(ability);
     if (written && known) written.known = true; // whoever learns of it knows that it exists
     record(world, `${entry.name} ${have ? "kann jetzt so" : "kann jetzt"}: ${abilityLine(world, ability)}${because(op)}`, { entry, known: known && entry.known });
-    if (known && entry.known) notes.push({ kind: "ability", entry: entry.id, ability: ability.id, text: `${entry.figure ? "" : shownName(entry) + ": "}${have ? "Können verändert" : "Neues Können"}: ${ability.name}` });
+    // Uses that come back are said as that; anything else that changes is a changed ability.
+    const alike = (a, b) => JSON.stringify({ ...a, uses: a.uses && { ...a.uses, left: 0 }, known: 0, since: 0, source: 0 }) === JSON.stringify({ ...b, uses: b.uses && { ...b.uses, left: 0 }, known: 0, since: 0, source: 0 });
+    const refilled = have && ability.uses && alike(have, ability);
+    const what = refilled ? `${ability.name}: ${ability.uses.left} von ${ability.uses.max}` : `${have ? "Können verändert" : "Neues Können"}: ${ability.name}`;
+    if (known && entry.known && !(refilled && have.uses.left === ability.uses.left)) notes.push({ kind: "ability", entry: entry.id, ability: ability.id, text: `${entry.figure ? "" : shownName(entry) + ": "}${what}` });
   },
 
   "ability-end"(world, op, notes) {
