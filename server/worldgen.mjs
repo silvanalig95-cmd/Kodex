@@ -5,7 +5,7 @@
 import { plainText } from "../web/js/refs.js";
 import { STAGES } from "../web/js/vocab.js";
 import { calendarPrompt, groundPrompt, peoplePrompt, premisePrompt, repairPrompt, rulesPrompt, SYSTEM, truthPrompt } from "./prompts.mjs";
-import { addEntry, addEvent, addRole, coverOf, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleLinks, ShapeError } from "./world.mjs";
+import { addEntry, addEvent, addKind, addRole, coverOf, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleLinks, ShapeError } from "./world.mjs";
 
 /** Which model writes which stage. The first two decide what the world is; the rest fill it in. */
 export const WRITERS = {
@@ -218,6 +218,14 @@ RUN.rules = async (world, ctx) => {
 
 function entryTaker(world, ctx, stage) {
   return (obj) => {
+    // A kind of its own, for something this story has and the plain kinds do not hold.
+    if (obj?.type === "kind") {
+      const known = world.premise.kinds.length;
+      const kind = addKind(world, obj);
+      if (kind?.added && !kind.stage) kind.stage = stage;
+      if (world.premise.kinds.length > known) ctx.emit({ t: "premise", premise: coverOf(world.premise) });
+      return false;
+    }
     const entry = addEntry(world, obj, stage);
     if (entry) ctx.emit(entryNews(entry));
     return !!entry;
@@ -228,7 +236,10 @@ function entryTaker(world, ctx, stage) {
 export function resetStage(world, stage) {
   if (stage === "premise") world.premise = null;
   if (stage === "truth") { world.truth = null; world.threads = []; }
-  if (stage === "ground" || stage === "people") world.entries = world.entries.filter((e) => e.stage !== stage);
+  if (stage === "ground" || stage === "people") {
+    world.entries = world.entries.filter((e) => e.stage !== stage);
+    if (world.premise) world.premise.kinds = world.premise.kinds.filter((k) => k.stage !== stage || world.entries.some((e) => e.kind === k.id));
+  }
   if (stage === "calendar") { world.events = []; world.roles = []; }
   if (stage === "rules") { world.traits = []; world.rules = []; world.abilities = []; }
   world.stages[stage] = { state: "pending" };

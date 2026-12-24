@@ -77,24 +77,35 @@ export function newWorld({ text = "", ingredients = [], play = "free", settings 
 
 // ---- Premise ---------------------------------------------------------------------------
 
+/**
+ * The kinds every Kodex has, in plain words. A world adds a kind of its own only where its
+ * story has something that fits none of these; a kind nothing was written for is not shown.
+ */
+export const BASE_KINDS = [
+  { id: "orte", name: "Ort", plural: "Orte", form: "place", pigment: "malachit", text: "Wo man sein kann." },
+  { id: "personen", name: "Person", plural: "Personen", form: "person", pigment: "lapis", text: "Mit wem man sprechen kann." },
+  { id: "gruppen", name: "Gruppe", plural: "Gruppen", form: "group", pigment: "purpur", text: "Familien, Betriebe, Ämter, Bünde: wem man angehören oder begegnen kann." },
+  { id: "dinge", name: "Ding", plural: "Dinge", form: "thing", pigment: "ocker", text: "Was man besitzen, benutzen oder verlieren kann." },
+  { id: "wesen", name: "Wesen", plural: "Wesen", form: "being", pigment: "zinnober", text: "Was handelt, aber keine Person ist: Tiere, Erscheinungen, Maschinen." },
+  { id: "wissen", name: "Wissen", plural: "Wissen", form: "lore", pigment: "indigo", text: "Bräuche, Gesetze, Gerüchte, Geschichten und Techniken, die man kennen kann." },
+];
+
 export function normalizePremise(raw) {
   if (!raw || typeof raw !== "object") throw new ShapeError("Die Antwort ist kein JSON-Objekt.");
   const title = str(raw.title, 80);
   if (!title) throw new ShapeError('"title" fehlt.');
-  const kinds = [];
-  const freePigments = Object.keys(PIGMENTS);
+  const kinds = BASE_KINDS.map((k) => ({ ...k, icon: FORM_ICON[k.form], count: 0 }));
+  const freePigments = Object.keys(PIGMENTS).filter((p) => !kinds.some((k) => k.pigment === p));
+  // A premise is no longer asked for kinds of its own; one that names some keeps them beside the plain ones.
   for (const k of list(raw.kinds).slice(0, 8)) {
     const name = str(k?.name, 40);
     const id = slug(k?.id || name);
     if (!name || !id || kinds.some((x) => x.id === id)) continue;
     const form = FORMS[k.form] ? k.form : "lore";
-    let pigment = freePigments.includes(k.pigment) ? k.pigment : freePigments[0] || "umbra";
+    const pigment = freePigments.includes(k.pigment) ? k.pigment : freePigments[0] || "umbra";
     if (freePigments.includes(pigment)) freePigments.splice(freePigments.indexOf(pigment), 1);
-    kinds.push({ id, name, plural: str(k.plural, 40) || name, form, icon: hasIcon(k.icon) ? k.icon : FORM_ICON[form], pigment, text: str(k.text, 300), count: int(k.count, 1, 14, 5) });
+    kinds.push({ id, name, plural: str(k.plural, 40) || name, form, icon: hasIcon(k.icon) ? k.icon : FORM_ICON[form], pigment, text: str(k.text, 300), count: 0, added: true });
   }
-  if (kinds.length < 3) throw new ShapeError('"kinds" braucht mindestens drei Arten mit "id", "name" und "form".');
-  const total = kinds.reduce((n, k) => n + k.count, 0);
-  if (total > 44) for (const k of kinds) k.count = Math.max(1, Math.round((k.count * 44) / total));
 
   const stats = [];
   for (const s of list(raw.stats).slice(0, 6)) {
@@ -110,6 +121,8 @@ export function normalizePremise(raw) {
     title,
     theme: KODEX_THEMEN.some((t) => t.id === raw.theme) ? raw.theme : null, // the look the world suggests; the player may choose another
     tagline: str(raw.tagline, 240),
+    // What a newcomer sees before the first turn: place and mood, nobody and nothing by name.
+    glimpse: str(raw.glimpse, 400),
     pitch: str(raw.pitch, 1600),
     tone: str(raw.tone, 800),
     naming: str(raw.naming, 800),
@@ -130,7 +143,7 @@ export function normalizePremise(raw) {
 
 export function normalizeTruth(raw) {
   if (!raw || typeof raw !== "object") throw new ShapeError("Die Antwort ist kein JSON-Objekt.");
-  const backstory = str(raw.backstory, 4000);
+  const backstory = str(raw.backstory, 7000);
   if (!backstory) throw new ShapeError('"backstory" fehlt.');
   const secrets = [];
   for (const s of list(raw.secrets).slice(0, 12)) {
@@ -180,7 +193,7 @@ export function addTrait(world, raw, origin = "play") {
   const min = form === "merkmal" ? null : int(raw.min, -1000, 100000, 0);
   const max = form === "merkmal" ? null : Math.max(min + 1, int(raw.max, -1000, 100000, form === "stufe" ? 5 : 10));
   const start = form === "merkmal" || raw.start == null ? null : int(raw.start, min, max, min);
-  const trait = { id, name, form, min, max, start, who: str(raw.who, 200), text: str(raw.text, 600), origin };
+  const trait = { id, name, form, min, max, start, who: str(raw.who, 200), text: str(raw.text, 600), origin, ...(raw.core === true ? { core: true } : {}) };
   world.traits.push(trait);
   return trait;
 }
@@ -267,7 +280,7 @@ export function normalizeRules(world, raw) {
   world.rules = [];
   // The values the premise gave the figure stay, as supplies the figure starts with.
   for (const s of world.premise.stats) addTrait(world, { ...s, form: "vorrat", who: "die Spielfigur" }, "premise");
-  for (const t of list(raw.traits).slice(0, 24)) addTrait(world, t, "rules");
+  for (const t of list(raw.traits).slice(0, 40)) addTrait(world, t, "rules");
   for (const r of list(raw.rules || raw.procedures).slice(0, 10)) addRule(world, r, "rules");
   if (!world.rules.length) throw new ShapeError('"rules" braucht mindestens ein Verfahren mit "name" und "how".');
   if (!world.rules.some((r) => r.known)) world.rules[0].known = true;
@@ -371,7 +384,7 @@ export function addRole(world, raw) {
   const name = str(raw?.name, 100);
   if (!name) return null;
   // "knows" says how much someone in this role would know of the world; the start screen takes it as its suggestion.
-  const role = { id: uniqueId(world.roles, slug(raw.id || name) || `einstieg-${world.roles.length + 1}`), name, text: str(raw.text, 900), place: slug(raw.place) || null, knows: ["little", "some", "much"].includes(raw.knows) ? raw.knows : null };
+  const role = { id: uniqueId(world.roles, slug(raw.id || name) || `einstieg-${world.roles.length + 1}`), name, hint: str(raw.hint, 200), text: str(raw.text, 900), place: slug(raw.place) || null, knows: ["little", "some", "much"].includes(raw.knows) ? raw.knows : null };
   world.roles.push(role);
   return role;
 }
@@ -484,6 +497,18 @@ export function writtenCounts(world) {
 
 const stagesView = (world) => Object.fromEntries(Object.entries(world.stages).map(([id, s]) => [id, { state: s.state, ms: s.ms ?? null }]));
 
+/** The look back at an ending: what it came from, what announced it, what was dared, what was left lying. */
+function reviewView(review, open, unit) {
+  if (!review) return null;
+  return {
+    cause: open(review.cause || ""),
+    signs: (review.signs || []).map((x) => ({ text: open(x.text), when: `${unit} ${x.unit}` })),
+    risks: (review.risks || []).map((r) => ({ label: r.label, price: r.price, when: `${unit} ${r.unit}` })),
+    missed: (review.missed || []).map(open),
+    unsigned: review.unsigned === true,
+  };
+}
+
 /** The game in progress, as the page shows it. */
 function gameView(world, open) {
   const g = world.game;
@@ -503,7 +528,7 @@ function gameView(world, open) {
     visited: g.visited,
     owed: !!g.todo, // a step of the narrator is still outstanding (after an error or a restart)
     difficulty: g.difficulty,
-    over: g.over ? { kind: g.over.kind, text: open(g.over.text), tally: tally(world) } : null,
+    over: g.over ? { kind: g.over.kind, text: open(g.over.text), tally: tally(world), review: reviewView(g.over.review, open, unit) } : null,
   };
 }
 
@@ -558,7 +583,8 @@ export function playerView(world, { common = false } = {}) {
     style: styleOf(world),
     stages: stagesView(world),
     // The cover, not the blueprint: what drives this world and how it is told stays with the narrator.
-    premise: coverOf(world.premise),
+    // Only the kinds the figure has met: which kinds a world holds already says something about it.
+    premise: world.premise && { ...coverOf(world.premise), kinds: world.premise.kinds.filter((k) => world.entries.some((e) => e.kind === k.id && knownIds.has(e.id))) },
     entries: world.entries
       .filter((e) => knownIds.has(e.id))
       .map((e) => ({
@@ -576,7 +602,7 @@ export function playerView(world, { common = false } = {}) {
           .map((id) => {
             const t = (world.traits || []).find((x) => x.id === id);
             const b = e.bounds?.[id];
-            return t && e.values?.[id] != null ? { trait: id, name: t.name, form: t.form, value: e.values[id], min: b?.min ?? t.min, max: b?.max ?? t.max, core: t.origin === "premise" } : null;
+            return t && e.values?.[id] != null ? { trait: id, name: t.name, form: t.form, value: e.values[id], min: b?.min ?? t.min, max: b?.max ?? t.max, core: t.core === true || t.origin === "premise" } : null;
           })
           .filter(Boolean),
         props: (e.props || []).map((p) => ({ name: p.name, text: open(p.text) })),
@@ -587,7 +613,7 @@ export function playerView(world, { common = false } = {}) {
         holder: e.holder && knownIds.has(e.holder) ? e.holder : null,
         history: (e.history || []).filter((h) => h.known).map((h) => ({ unit: h.unit, text: open(h.text) })),
       })),
-    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text, who, origin }) => ({ id, name, form, min, max, text, who: who || "", core: origin === "premise" })),
+    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text, who, origin, core }) => ({ id, name, form, min, max, text, who: who || "", core: core === true || origin === "premise" })),
     rules: (world.rules || []).filter((r) => r.known && (!blank || r.general)).map((r) => ({ id: r.id, name: r.name, general: r.general, when: r.when, uses: r.uses || [], how: r.how, outcomes: r.outcomes, status: r.status, look: r.look || null })),
     // What can be learned or had in this world, as far as the figure knows of it.
     abilities: (world.abilities || []).filter((a) => a.known && !blank).map((a) => ({ ...abilityView(world, a), uses: a.uses ? { max: a.uses.max, per: a.uses.per } : null, who: a.who || "" })),
@@ -604,7 +630,9 @@ export function playerView(world, { common = false } = {}) {
 
 /** The whole world, for looking behind the curtain. */
 export function fullView(world) {
-  return { ...world, view: "full", sealed: sealedCounts(world) };
+  // A kind nothing was written for is not part of this world.
+  const premise = world.premise && { ...world.premise, kinds: world.premise.kinds.filter((k) => world.entries.some((e) => e.kind === k.id)) };
+  return { ...world, premise, view: "full", sealed: sealedCounts(world) };
 }
 
 /** One line for the library. */

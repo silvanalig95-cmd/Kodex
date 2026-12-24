@@ -28,9 +28,9 @@ function replayAnswers(w) {
   const written = w.entries.filter((e) => !e.unwritten);
   return {
     "die Prämisse": () => line(w.premise),
-    "die Wahrheit": () => line({ backstory: w.truth.backstory, secrets: w.truth.secrets, threads: w.threads.map((t) => ({ ...t, known: t.common ?? t.known })) }),
+    "die Geschichte": () => line({ backstory: w.truth.backstory, secrets: w.truth.secrets, threads: w.threads.map((t) => ({ ...t, known: t.common ?? t.known })) }),
     "Schauplätze und Dinge": () => written.filter((e) => e.stage === "ground").map(entry).join("\n"),
-    "Leute und Bünde": () => written.filter((e) => e.stage === "people").map(entry).join("\n"),
+    "Leute und Gruppen": () => written.filter((e) => e.stage === "people").map(entry).join("\n"),
     "Kalender und Einstiege": () => [...w.events.map((e) => line({ type: "event", ...e, known: e.common ?? e.known, done: undefined })), ...w.roles.map((r) => line({ type: "role", ...r }))].join("\n"),
     "die Spielweise": () => line({ traits: (w.traits || []).filter((t) => t.origin !== "premise" && t.origin !== "play"), rules: (w.rules || []).filter((r) => r.origin !== "play").map((r) => ({ ...r, known: r.common ?? r.known })) }),
   };
@@ -45,7 +45,9 @@ function situation(system, prompt) {
   const traits = [...(/^Werte: (.+)$/m.exec(prompt)?.[1] || "").matchAll(/([^;]+?) \(([a-z0-9-]+)\) (-?\d+)/g)].map((m) => ({ name: m[1].trim(), id: m[2], value: Number(m[3]) }));
   const due = [...(prompt.split("Fällig im Kalender")[1]?.split("\n\n")[0] || "").matchAll(/^- ([a-z0-9-]+): (.+?) \[/gm)].map((m) => ({ id: m[1], title: m[2] }));
   const now = prompt.split("\n# Jetzt\n").pop();
-  return { entries, rules, known, place: place ? { id: place[1], name: place[2] } : null, traits, due, now };
+  const turn = Number(/^Zug: (\d+)$/m.exec(prompt)?.[1] || 0);
+  const signs = [...prompt.matchAll(/^- (s\d+) \(Zug (\d+)/gm)].map((m) => ({ id: m[1], turn: Number(m[2]) }));
+  return { entries, rules, known, place: place ? { id: place[1], name: place[2] } : null, traits, due, now, turn, signs };
 }
 
 function step(system, prompt) {
@@ -80,8 +82,29 @@ function step(system, prompt) {
       options,
     });
   }
+  // One round of a fight in one answer: what the rolls gave, what it cost, and the next round's question.
+  const round = () => ({
+    kind: "choose", rule: general?.id, label: "Handgemenge", prompt: "Was tust du in dieser Runde?",
+    options: [
+      { id: "hieb", label: "Zuschlagen", note: "Trifft er zurück, geht es an dich.", final: "death", rolls: [
+        { id: "hieb", label: "Dein Hieb", dice: "1d20", add: trait ? [{ label: trait.name, trait: trait.id }] : [], target: 12 },
+        { label: "Dein Schaden", dice: "1d8", when: "hieb" },
+        { id: "gegen", label: "Sein Hieb", by: "world", dice: "1d20", add: [{ label: "Übung", value: 3 }], target: 13 },
+        { label: "Sein Schaden", by: "world", dice: "1d6", when: "gegen" }] },
+      { id: "weichen", label: "Zurückweichen", note: "Du gibst den Platz auf." },
+    ],
+  });
+  if (/^Ergebnis am Spieltisch/.test(s.now) && /Handgemenge/.test(s.now)) {
+    if (/gewählt: Zurückweichen/.test(s.now)) return out({ text: "Du gibst Raum, Schritt um Schritt, bis nichts mehr zwischen euch ist als Abstand. Er setzt nicht nach.", effects: [{ op: "time", segments: 1 }], options });
+    const hit = /Dein Hieb: [^;]*→ erreicht/.test(s.now);
+    const hurt = Number(/Sein Schaden \(Gegenseite\): [^;=]*= (\d+)/.exec(s.now)?.[1] || 0);
+    const left = trait ? trait.value - hurt : 1;
+    const text = `${hit ? "Dein Hieb sitzt; er taumelt gegen die Wand." : "Du schlägst ins Leere."} ${hurt ? "Sein Gegenschlag trifft dich, und dir bleibt die Luft weg." : "Sein Gegenschlag geht an dir vorbei."}`;
+    if (trait && hurt && left <= 0) return out({ ruling: { kind: "rule", rule: general?.id, end: "death" }, text: `${text} Du gehst zu Boden und stehst nicht mehr auf.`, effects: [{ op: "value", trait: trait.id, by: -hurt, why: "der Gegenschlag" }, { op: "time", segments: 0 }, { op: "end", kind: "death", text: "Hier endet diese Geschichte. Die Welt geht weiter, ohne dich.", cause: "Du hast dich auf ein Handgemenge eingelassen, das du nicht gewinnen konntest.", missed: ["Du hättest zurückweichen können, solange der Weg frei war."] }] });
+    return out({ ruling: { kind: "rule", rule: general?.id }, text, effects: [...(trait && hurt ? [{ op: "value", trait: trait.id, by: -hurt, why: "der Gegenschlag" }] : []), { op: "time", segments: 0 }], ask: round() });
+  }
   if (/^Ergebnis am Spieltisch/.test(s.now)) {
-    const missed = /verfehlt|darunter|unterlegen/.test(s.now);
+    const missed = /nicht erreicht|verfehlt|darunter|unterlegen/.test(s.now);
     return out({
       ruling: { kind: "rule", rule: general?.id },
       text: missed ? "Es geht daneben. Du spürst es, bevor du es siehst, und es kostet dich etwas." : "Es gelingt. Nicht elegant, aber es gelingt, und niemand hat etwas dagegen einzuwenden.",
@@ -115,7 +138,15 @@ function step(system, prompt) {
   if (has("segen")) return out({ text: "Jemand legt dir die Hand auf den Arm und sagt ein Wort, das du nicht kennst. Dir wird leichter.", effects: [{ op: "state", name: "Guter Zuspruch", text: "Du gehst aufrechter.", effect: "Vorteil beim nächsten Wagnis.", until: "das nächste Wagnis", tone: "help", grade: 1 }, { op: "time", segments: 1 }], options });
   if (has("wart", "schlaf")) return out({ text: "Du wartest. Es wird still, dann wieder laut, dann ist es vorbei.", effects: [{ op: "time", segments: 6 }] });
   if (has("szene")) return out({ text: "Hier gibt es nichts mehr zu tun. Du gehst.", effects: [{ op: "time", segments: 1 }, { op: "scene-end", summary: `Die Figur hat sich an ${here} umgesehen und ist weitergezogen.` }], options });
-  if (has("sterb")) return out({ text: "Es geht schneller, als du gedacht hast.", effects: [{ op: "end", kind: "death", text: "Hier endet diese Geschichte. Die Welt geht weiter, ohne dich." }] });
+  if (has("kampf", "angriff", "greife an", "prügel")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Er stellt sich dir in den Weg, die Fäuste schon oben. Hinter dir ist die Tür noch offen.", effects: [{ op: "time", segments: 0 }], ask: round() });
+  if (has("vorzeichen", "spur", "warnung")) return out({ text: "Am Rand des Wegs liegen drei tote Krähen, in einer Reihe, als hätte sie jemand hingelegt. Der Boden dahinter ist dunkler als der davor.", effects: [{ op: "sign", text: "Drei tote Krähen lagen in einer Reihe vor dem dunklen Boden.", threat: "death" }, { op: "time", segments: 0 }], options: ["Über den dunklen Boden gehen", "Einen anderen Weg suchen", "Warten"] });
+  if (has("abgrund", "spring", "dunklen boden")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Vor dir fällt der Boden ab. Drüben ist Halt, aber es ist weit, und unten hört man nichts aufschlagen.", effects: [{ op: "time", segments: 0 }], ask: { kind: "roll", rule: general?.id, label: "Der Sprung", stakes: "Du bist drüben.", price: "Du fällst.", final: "death", optional: true, rolls: [{ label: "Du", dice: "2d6", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }], target: 9 } });
+  if (has("sterb")) {
+    // Held back once: the unforeseen comes as harm first.
+    if (/zurückgehalten/.test(s.now)) return out({ text: "Etwas reisst dich von den Füssen. Als du wieder Luft bekommst, liegst du auf der Seite, und dein Arm gehorcht dir nicht.", effects: [{ op: "state", name: "Gebrochener Arm", text: "Der Arm hängt herab.", effect: "Nachteil bei allem, was zwei Hände braucht.", until: "eine kundige Hand und viele Tage", tone: "harm", grade: 3 }, { op: "sign", text: "Der Boden hier trägt nicht; er hat dich einmal fast verschluckt.", threat: "death" }, { op: "time", segments: 1 }], options });
+    const seen = s.signs.filter((x) => x.turn < s.turn).map((x) => x.id);
+    return out({ ruling: { kind: "plain", end: "death" }, text: "Es geht schneller, als du gedacht hast.", effects: [{ op: "end", kind: "death", text: "Hier endet diese Geschichte. Die Welt geht weiter, ohne dich.", cause: "Du bist weitergegangen, wo der Boden nicht trug.", signs: seen, missed: seen.length ? ["Du hast nicht geprüft, was die Krähen getötet hat."] : [] }] });
+  }
   if (has("aufgeb")) return out({ text: "Du packst zusammen.", effects: [{ op: "end", kind: "leave", text: "Du gehst fort und siehst dich nicht um." }] });
   return out({
     text: next

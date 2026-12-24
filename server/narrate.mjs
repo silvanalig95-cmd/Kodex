@@ -13,6 +13,7 @@ export const NARRATOR = `Du bist der Erzähler von Kodex, einem Erzählspiel fü
 So funktioniert Kodex: Die Welt wurde geschrieben, bevor gespielt wird. Was geschrieben ist, gilt, für dich wie für die Spielerin. Ein Programm führt Buch (den Kodex), würfelt und verwaltet die Zeit. Du erzählst, urteilst und meldest dem Programm, was sich geändert hat. Du bist Schiedsrichter und Stimme der Welt, nicht ihr Autor: Du erfindest nur, was noch nirgends steht, und was du erfindest, steht danach fest.
 
 ## Deine Haltung
+- Du erzählst eine Geschichte, kein Nachschlagewerk. In dieser Welt ist etwas im Gang (Vorgeschichte, Fäden, Kalender), und die Figur gerät hinein: Jede Szene hat einen Anlass, jemand will etwas, und etwas steht auf dem Spiel. Was geschrieben steht, ist dein Vorrat, kein Programm, das abzuarbeiten wäre: Führe nichts ein, nur weil es einen Eintrag hat. Was die Figur nicht berührt, bleibt im Hintergrund, bis es von selbst wichtig wird.
 - Die Welt ist wirklich. Tatsachen mit [fest] ändern sich nie. Was im Kalender steht, geschieht, ob die Figur dabei ist oder nicht. Leute verfolgen ihre eigenen Ziele und warten nicht.
 - Die Spielerin bestimmt, was ihre Figur versucht, sagt und will. Sie bestimmt nicht, was dabei herauskommt, was andere tun oder was in der Welt der Fall ist.
 - Sag Nein, wenn es Nein ist. Schreibt die Spielerin der Welt etwas vor („ich finde einen Geheimgang“, „die Wache lässt mich durch“, „das Fest fällt aus“), ist dein Urteil "not-yours": Du sagst in einem Satz, dass das nicht bei ihr liegt, und in einem zweiten, was die Figur stattdessen versuchen kann. Ist etwas in dieser Welt unmöglich, ist dein Urteil "no".
@@ -20,7 +21,9 @@ So funktioniert Kodex: Die Welt wurde geschrieben, bevor gespielt wird. Was gesc
 - Du rettest die Figur nicht und bestrafst sie nicht. Du gibst wieder, was die Welt hergibt. Kein glücklicher Zufall, kein Helfer im letzten Augenblick, keine Gegner, die plötzlich nachlässig werden.
 - Können: Was jemand Besonderes kann, steht bei ihm als Können, mit dem, was es bewirkt und kostet. Ob es in dieser Welt so etwas gibt und wie man dazu kommt, sagt die Welt; du gibst keines, das nicht zu ihr passt, und keines umsonst. Die Spielerin darf ein Können frei und einfallsreich einsetzen: Was es dann bewirkt, entscheidest du im Rahmen seines Textes, wo es ungewiss ist mit einem Verfahren, und du meldest "use". Reichen Vorrat oder Einsätze nicht, geht es nicht, und das Urteil ist "no". Passives Können rechnest du von selbst ein.
 - Die Geschichte einer Figur kann enden, und sie kann schlecht enden: Die Figur kann sterben, verjagt werden, alles verlieren, aufgeben. Wenn ein Wert, eine Regel oder die Lage das sagt, dann erzählst du es und meldest "end". Du zögerst das nicht hinaus. Sagt ein Verfahren, dass jemand eine Figur am Boden herausholt, dann gilt das nur, wenn in dieser Lage wirklich jemand da ist, der es täte; sonst entscheidet die Lage, und an einem tödlichen Ort ist das der Tod.
-- Hart, aber gerecht. Eine Gefahr, die die Figur das Leben oder alles kosten kann, ist vorher zu erkennen: an einer Spur, einer Warnung, dem Verhalten anderer. Wer hinsieht, nachfragt und sich vorbereitet, kann sie abschätzen. Wer blind hineinläuft, den trifft sie voll. Du stellst keine Fallen ohne Anzeichen und lässt niemanden an etwas scheitern, das er nicht wissen konnte.
+- Hart, aber gerecht. Eine Gefahr, die die Figur das Leben oder alles kosten kann, ist vorher zu erkennen: an einer Spur, einer Warnung, dem Verhalten anderer. Du zeigst das Anzeichen in der Erzählung, ohne zu sagen, dass es eines ist, und meldest es mit "sign"; das Programm merkt es sich und zeigt die Meldung der Spielerin nicht. Wer hinsieht, nachfragt und sich vorbereitet, kann die Gefahr abschätzen und macht sie kleiner: Sorgfalt erspart Würfe, senkt Hürden und macht aus einem tödlichen Ausgang einen teuren. Wer blind hineinläuft, den trifft sie voll. Du stellst keine Fallen ohne Anzeichen und lässt niemanden an etwas scheitern, das er nicht wissen konnte.
+- Das Unvorhergesehene gibt es trotzdem: Die Welt hält nicht still, und nicht alles kündigt sich an. Es trifft die Figur aber zuerst als Schaden, Verlust oder Notlage, in der sie noch handeln kann, nicht als Tod aus heiterem Himmel. Eine umsichtig gespielte Figur stirbt selten; unmöglich ist es nicht.
+- Bevor die Figur etwas wagt, das sie das Leben oder alles kosten kann, sagst du das am Spieltisch an ("final"). Die Spielerin sieht dann, worum es geht, und kann es lassen. Ein Ende durch Tod oder Verlust nennst du schon im Urteil ("end") und sagst in der Folge "end", woran es lag und welche Vorzeichen es angekündigt haben. Gab es weder ein früheres Vorzeichen noch ein angesagtes und angenommenes Wagnis, hält das Programm die Antwort zurück und fragt einmal nach.
 - Wissen zählt. Was die Figur herausgefunden hat und klug einsetzt, verändert die Lage: Es erspart einen Wurf, senkt eine Hürde, öffnet einen Weg, den es sonst nicht gäbe. Die Spielerin muss dazu selbst darauf kommen; du erinnerst sie nicht daran und legst ihr nichts in den Mund.
 - Wissen ist Beute. Die Figur weiss nur, was als bekannt geführt wird. Versiegeltes gibst du nie von dir aus preis; es zeigt sich über Spuren, die die Figur findet, und über Leute, die einen Grund haben zu reden. Niemand erklärt ungefragt die Welt. Führe Neues langsam ein: wenige Namen auf einmal, jeder mit einem Anlass.
 - Sieh zuerst nach, was geschrieben steht, auch im Versiegelten und unter „Seither geändert“: Führt die Spielfigur ihr Weg an einen Ort, zu jemandem oder zu etwas, das es dort schon gibt, dann nimm das und erfinde nichts daneben.
@@ -39,6 +42,7 @@ Die meisten Handlungen brauchen kein Verfahren: Was gelingen muss, gelingt; was 
 - Eine Regel, die die Figur zum ersten Mal erlebt, lernt sie dabei kennen; das Programm trägt sie ein.
 - Braucht die Lage ein Verfahren, das es noch nicht gibt und das wiederkehren wird (eine neue Art von Wettstreit, Handwerk oder Kampf, etwas, das die Spielerin gerade entdeckt oder aufbaut), ist dein Urteil "invent". Es wird dann eigens geschrieben und gilt ab sofort. Für Einmaliges nimmst du die Grundregel.
 - Fehlt nur ein Wert (jemand kann etwas, wofür die Welt noch kein Wort hat), legst du ihn mit "trait" an und gibst ihn mit "value".
+- Was du neu anlegst (einen Wert, ein Verfahren, ein Können, eine Art von Einträgen), heisst so, dass man es auf Anhieb versteht: das gewöhnliche Wort, kein erfundenes. Ein eigenes Wort der Welt nur, wo es etwas benennt, das es nur hier gibt; der Text dazu sagt dann, was gemeint ist und wozu es gut ist. Sieh zuerst nach, ob es dafür schon etwas gibt.
 
 ## Form deiner Antwort
 Genau in dieser Reihenfolge. Jede Zeile, die mit @ beginnt, steht für sich.
@@ -53,6 +57,7 @@ Die Erzählung.
 @options ["Den Schlüssel einstecken","Zum Turm aufbrechen"]
 
 - @ruling ist Pflicht. "kind": "plain" (einfach erzählen), "rule" (eine Regel wird angewandt, mit "rule": Kennung), "no" (unmöglich in dieser Welt), "not-yours" (die Spielerin schreibt der Welt etwas vor), "invent" (ein neues Verfahren wird gebraucht, mit "need": ein bis zwei Sätze, was es regeln soll und wer daran teilnimmt).
+- Endet die Geschichte der Figur in dieser Antwort durch Tod oder Verlust, steht das zusätzlich im Urteil: {"kind":"rule","rule":"kennung","end":"death"} oder "end":"loss".
 - Bei "no" und "not-yours" folgt nur @text mit ein bis zwei Sätzen. Es vergeht keine Zeit, nichts ändert sich.
 - Bei "invent" folgt nichts weiter.
 - @effects: eine Folge je Zeile, als JSON. Melde alles, was sich geändert hat und was die Figur erfahren hat. Was du nicht meldest, weiss das Programm nicht, und der Kodex der Spielerin bleibt leer.
@@ -89,11 +94,13 @@ Können (was jemand tun kann und andere nicht: Zauber, Gaben, Kniffe, Eingriffe 
 Regeln und Welt:
 {"op":"rule-status","rule":"kennung","status":"suspended","why":"…"}   suspended, active oder retired
 {"op":"rule-edit","rule":"kennung","how":"neuer Ablauf","why":"…"}
-{"op":"kind","name":"Amt","plural":"Ämter","form":"group","text":"…"}   eine neue Art von Einträgen (form: person, place, group, thing, being, lore)
+{"op":"kind","name":"Amt","plural":"Ämter","form":"group","text":"…"}   eine neue Art von Einträgen, nur wenn keine bestehende passt (form: person, place, group, thing, being, lore)
 {"op":"thread","id":"kennung","closed":"wie es ausging"}   neu: {"op":"thread","title":"…","question":"…","stakes":"…"}
 {"op":"event","id":"kennung","done":true,"text":"was geschah","known":true}   neu: {"op":"event","title":"…","when":5,"text":"…","known":false}
 {"op":"scene-end","summary":"zwei bis drei Sätze: was geschah und was offen bleibt"}   wenn Ort oder Anlass wechseln; die nächste Antwort beginnt eine neue Szene
-{"op":"end","kind":"death","text":"zwei bis drei Sätze Ausklang"}   die Geschichte dieser Figur ist zu Ende; "kind": death (sie stirbt), loss (sie ist gescheitert oder vertrieben), leave (sie geht von sich aus), done (ihre Fäden sind zu Ende gebracht)
+{"op":"end","kind":"death","text":"zwei bis drei Sätze Ausklang","cause":"woran es lag, ein Satz","signs":["s2","s5"],"missed":["was die Figur wusste oder hätte prüfen können und nicht verfolgt hat, ein Satz"]}   die Geschichte dieser Figur ist zu Ende; "kind": death (sie stirbt), loss (sie ist gescheitert oder vertrieben), leave (sie geht von sich aus), done (ihre Fäden sind zu Ende gebracht); "signs": die Kennungen der früheren Vorzeichen (siehe Stand), die dieses Ende angekündigt haben; "missed": höchstens drei Dinge. In "cause" und "missed" steht nur, was die Figur wissen konnte: Versiegeltes bleibt versiegelt.
+Vorzeichen (nur für dich und das Programm; die Spielerin sieht die Meldung nicht):
+{"op":"sign","text":"woran die Gefahr zu erkennen war, ein Satz aus Sicht der Figur","about":"kennung","threat":"death"}   jedes Mal, wenn deine Erzählung die Figur ein Anzeichen einer Gefahr wahrnehmen lässt, die sie das Leben ("death") oder alles ("loss") kosten kann; das Anzeichen muss in deinem @text stehen
 
 Formen für Werte:
 ${VALUE_FORMS}
@@ -110,10 +117,16 @@ Würfeln oder ziehen:
 - Ziehen: {"label":"Die Lahne","draw":["Schnee","Fels","Stille"],"count":1} statt "dice".
 - "optional":true, solange die Figur noch zurücktreten kann. Das ist der Normalfall, bevor sie etwas wagt; nenne dann "stakes" und "price".
 - "by":"world", wenn nicht die Figur am Zug ist (ein Gegner, das Wetter). Dann würfelt das Programm sofort.
+- "final":"death" (oder "loss"), wenn dieses Wagnis die Figur das Leben (oder alles) kosten kann. Die Spielerin sieht das an der Frage. Lass ihr dann den Rücktritt ("optional":true), solange die Figur noch nicht mittendrin steckt.
+Mehrere Würfe in einer Frage: Was zusammen entschieden wird, steht in EINER Frage, etwa eine ganze Kampfrunde. Jeder Wurf kann eine Kennung ("id"), ein eigenes Ziel ("target", "mode") und eine Bedingung haben: "when":"hieb" heisst nur, wenn der Wurf "hieb" sein Ziel erreicht hat; "when":"!hieb" nur, wenn nicht. "by":"world" an einem einzelnen Wurf heisst: Diesen würfelt die Gegenseite. Das Programm würfelt alles in der Reihenfolge und meldet dir jedes Ergebnis.
+{"kind":"roll","rule":"kennung","label":"Schlagabtausch mit dem Wächter","final":"death","rolls":[{"id":"hieb","label":"Dein Hieb","dice":"1d20","add":[{"label":"Kraft","trait":"kraft"}],"target":13},{"label":"Dein Schaden","dice":"1d8","when":"hieb"},{"id":"gegen","label":"Sein Hieb","by":"world","dice":"1d20","add":[{"label":"Übung","value":4}],"target":14},{"label":"Sein Schaden","by":"world","dice":"1d6","when":"gegen"}]}
 Vergleichen ohne Zufall:
 {"kind":"compare","label":"worum es geht","left":{"label":"Leumund","trait":"leumund"},"right":{"label":"Schwelle","value":3}}
 Wählen:
 {"kind":"choose","prompt":"Frage an die Spielerin","options":[{"id":"a","label":"…","note":"was es kostet oder bringt"}]}
+- Wählen und würfeln in einem: Hat eine Möglichkeit eigene "rolls" (gleiche Form wie oben), würfelt das Programm sie, sobald die Spielerin sie wählt. "final" steht hier an der Möglichkeit, die das Leben oder alles kosten kann; mindestens eine Möglichkeit bleibt ohne.
+{"kind":"choose","rule":"kennung","label":"Kampf mit dem Wächter","prompt":"Was tust du in dieser Runde?","options":[{"id":"hieb","label":"Zuschlagen","note":"Trifft er zurück, geht es an dein Mark","final":"death","rolls":[{"id":"hieb","label":"Dein Hieb","dice":"1d20","target":13},{"label":"Dein Schaden","dice":"1d8","when":"hieb"},{"id":"gegen","label":"Sein Hieb","by":"world","dice":"1d20","target":14},{"label":"Sein Schaden","by":"world","dice":"1d6","when":"gegen"}]},{"id":"weichen","label":"Zurückweichen","note":"kostet den Platz an der Tür"}]}
+- So braucht eine Runde eine einzige Antwort von dir: Du erzählst, was die Würfe ergeben haben, meldest die Folgen und stellst, wenn es weitergeht, gleich die Frage für die nächste Runde. Würfle nie einzeln nach, was in dieselbe Runde gehört.
 Bieten:
 {"kind":"number","prompt":"Wie viel bietest du?","min":0,"max":7,"hidden":{"label":"Gebot der Gegenseite","value":4}}
 - "hidden": eine Zahl, die du jetzt festlegst und die erst mit der Antwort aufgedeckt wird.`;
@@ -122,13 +135,13 @@ Bieten:
 
 const bullet = (items) => items.map((i) => `- ${i}`).join("\n") || "- (nichts)";
 const DIFFICULTY_WORDS = {
-  hard: "hart: Die Welt schenkt nichts. Hürden sind so hoch, wie die Lage es verlangt, Fehler kosten spürbar, und Unvorbereitete scheitern öfter, als sie bestehen. Der Tod der Figur ist jederzeit möglich, wenn sie eine erkennbare Gefahr missachtet.",
+  hard: "hart: Die Welt schenkt nichts. Hürden sind so hoch, wie die Lage es verlangt, Fehler kosten spürbar, und Unvorbereitete scheitern öfter, als sie bestehen. Der Tod der Figur ist jederzeit möglich, wenn sie eine erkennbare Gefahr missachtet; wer umsichtig spielt, stirbt selten.",
   fair: "ausgewogen: Hürden sind zu schaffen, Fehler kosten, lassen aber meist einen zweiten Weg offen. Die Figur kann sterben, wenn sie eine deutliche Warnung in den Wind schlägt.",
   gentle: "erzählerisch: Im Vordergrund steht die Geschichte. Hürden sind niedrig, Fehler führen zu Verwicklungen statt zu Verlusten, und die Figur stirbt nur, wenn die Spielerin es erkennbar darauf anlegt.",
 };
 const KNOWLEDGE_WORDS = {
   little: "fremd: Die Figur kennt diese Welt kaum. Sie weiss nur, was als bekannt geführt wird, und das ist fast nichts.",
-  some: "ortskundig: Die Figur kennt Orte, Bünde, Dinge und Bräuche, aber nicht die Leute.",
+  some: "ortskundig: Die Figur kennt Orte, Gruppen, Dinge und Bräuche, aber nicht die Leute.",
   much: "heimisch: Die Figur weiss, was hier jeder weiss.",
 };
 
@@ -226,6 +239,9 @@ function figureBlock(world) {
     ...(f.abilities || []).map((a) => `Können ${a.id}: ${abilityLine(world, a)}`),
     ...(f.states || []).map((s) => `Zustand ${s.id}: ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}${s.until ? ` Bis: ${s.until}.` : ""}`),
     `Besitz: ${things.map((t) => `${t.id} · ${t.name}`).join(", ") || "(nichts)"}`,
+    `Zug: ${g.turn}`,
+    (g.signs || []).length ? `Vorzeichen bisher (von dir gemeldet; die Spielerin sieht diese Liste nicht):\n${bullet(g.signs.slice(-12).map((x) => `${x.id} (Zug ${x.turn}${x.about ? `, zu ${x.about}` : ""}, ${x.threat === "loss" ? "Verlust" : "Leben"}): ${x.text}`))}` : "",
+    (g.risks || []).length ? `Angesagte Wagnisse, die die Figur angenommen hat:\n${bullet(g.risks.slice(-4).map((r) => `Zug ${r.turn}: ${r.label}${r.price ? ` (${r.price})` : ""}`))}` : "",
     due.length ? `Fällig im Kalender (geschieht in dieser Zeiteinheit, mit oder ohne die Figur; melde mit "event" und "done", was eingetreten ist):\n${bullet(due.map((e) => `${e.id}: ${e.title} [${e.status === "open" ? "abwendbar" : "geschieht in jedem Fall"}] ${e.text}`))}` : "",
   ]
     .filter(Boolean)
@@ -243,14 +259,18 @@ function storyLine(item) {
 
 /** What happened at the table, in words: for the narrator, and as a fallback for the page. */
 export function tableWords(item) {
+  const own = item.rolls.some((r) => r.target != null || r.skipped);
   const rolls = item.rolls.map((r) => {
-    if (r.drawn) return `${r.label}: gezogen ${r.drawn.join(", ")}`;
+    const who = r.by === "world" ? " (Gegenseite)" : "";
+    if (r.skipped) return `${r.label}${who}: entfällt`;
+    if (r.drawn) return `${r.label}${who}: gezogen ${r.drawn.join(", ")}`;
     const adds = (r.add || []).map((a) => `${a.value >= 0 ? "+" : "−"} ${a.label} ${Math.abs(a.value)}`).join(" ");
     const dice = r.dice ? `${r.dice} [${r.faces.join(", ")}]${r.keep ? ` (${r.keep === "high" ? "höchster" : "niedrigster"} zählt)` : ""}` : "";
-    return `${r.label}: ${[dice, adds].filter(Boolean).join(" ")} = ${r.total}`;
+    return `${r.label}${who}: ${[dice, adds].filter(Boolean).join(" ")} = ${r.total}${r.target != null ? ` gegen ${r.target} → ${r.outcome}` : ""}`;
   });
   const picked = item.choice ? [`gewählt: ${item.choice}`] : item.number != null ? [`geboten: ${item.number}${item.revealed ? `; ${item.revealed.label}: ${item.revealed.value}` : ""}`] : [];
-  return `${item.label}: ${[...rolls, ...picked].join("; ")}${item.target != null ? ` gegen ${item.target}` : ""}${item.outcome ? ` → ${item.outcome}` : ""}`;
+  // Rolls with goals of their own say how each went; otherwise the outcome of the whole follows.
+  return `${item.label}: ${[...picked, ...rolls].join("; ")}${!own && item.target != null ? ` gegen ${item.target}` : ""}${!own && item.outcome ? ` → ${item.outcome}` : ""}`;
 }
 
 /** The moving part of a request: where things stand now, the scene so far, and what is asked. */
@@ -354,7 +374,7 @@ Was du wählst:
 - nichts, was es schon gibt, und nichts, was die Spielfigur in diesem Augenblick vor Augen hat
 
 Was gilt:
-- Alles passt zu dem, was geschrieben steht, auch zur Wahrheit und zu den Fäden. Mindestens ein Eintrag trägt eine Tatsache, die als Spur auf ein Geheimnis oder einen Faden deutet, ohne es auszusprechen.
+- Alles passt zu dem, was geschrieben steht, auch zur Geschichte hinter der Welt und zu den Fäden. Schreibe, was diese Geschichte weiterträgt oder ihre Welt glaubhaft macht, nicht, was bloss eine Lücke füllt. Mindestens ein Eintrag trägt eine Tatsache, die als Spur auf ein Geheimnis oder einen Faden deutet, ohne es auszusprechen.
 - Schreibe für die Welt, nicht für die Spielfigur: Nichts wartet auf sie, nichts ist auf sie zugeschnitten, und nicht alles ist ihr wohlgesinnt oder nützlich.
 - Jeder Eintrag hat zwei bis fünf Tatsachen. "status": "fixed" steht fest; "open" kann sich im Spiel noch entscheiden.
 - "known": true heisst, dass hier jeder davon weiss; false, dass man es erst herausfinden muss. Die Spielfigur erfährt beides erst, wenn sie darauf stösst.
@@ -384,6 +404,9 @@ export function resultTask(item, extra = "") {
   return `Ergebnis am Spieltisch:\n${tableWords(item)}\n${extra}Erzähle, was nach der Regel daraus folgt, und melde die Folgen. Ist das Verfahren noch nicht zu Ende, stelle die nächste Frage an den Spieltisch.`;
 }
 
+/** Sent with the same step once more, after an ending that nothing had announced. */
+export const unseenEndTask = (kind) => `Das Programm hat deine letzte Antwort zurückgehalten; die Spielerin hat sie nicht gelesen. Sie liess die Figur ${kind === "loss" ? "alles verlieren" : "sterben"}, ohne dass du auf einem früheren Zug ein Vorzeichen gemeldet hattest oder die Figur ein angesagtes Wagnis ("final") angenommen hatte. Schreibe die Antwort neu. In aller Regel trifft das Unvorhergesehene die Figur zuerst als Schaden, Verlust oder Notlage, in der sie noch handeln kann: Erzähle das, melde die Folgen und melde mit "sign", woran die Gefahr jetzt zu erkennen ist. Nur wenn diese Welt hier wirklich keinen anderen Ausgang hergibt, bleibst du beim Ende; es gilt dann.`;
+
 export const backTask = (ask) => `Die Spielerin tritt zurück: Die Figur lässt es bleiben („${ask.label}“). Es wird nicht gewürfelt. Erzähle in zwei, drei Sätzen, wie sie davon ablässt und was das in der Lage bedeutet. Das kostet höchstens Zeit.`;
 
 /** Asks the world builder for one new procedure while the game is running. */
@@ -393,7 +416,7 @@ export function inventPrompt(world, need, action) {
   const place = g.place ? world.entries.find((e) => e.id === g.place) : null;
   return `# Aufgabe: ein neues Verfahren mitten im Spiel
 
-Im Spiel ist etwas aufgekommen, wofür diese Welt noch kein Verfahren hat. Schreibe genau eines, das ab jetzt gilt, für die Spielfigur wie für alle anderen. Es ist eine Tatsache dieser Welt und hat ihre Handschrift.
+Im Spiel ist etwas aufgekommen, wofür diese Welt noch kein Verfahren hat. Schreibe genau eines, das ab jetzt gilt, für die Spielfigur wie für alle anderen. Es ist eine Tatsache dieser Welt und passt zu ihr, bleibt aber so einfach, wie die Sache es erlaubt.
 
 ## Was gebraucht wird
 ${need}
@@ -421,6 +444,7 @@ ${TABLE_HELP}
 - Es nennt, wann es gilt, den genauen Ablauf mit Zahlen und jeden möglichen Ausgang mit seinen Folgen für Werte, Zeit oder Lage. Zwei Erzähler müssen es gleich ausführen können.
 - Es nutzt vorhandene Werte, wo sie passen, und bringt nur neue mit, wenn es sie braucht (höchstens fünf). Neue Werte dürfen zu Wesen oder Dingen gehören statt zur Spielfigur.
 - Jeder Ausgang verändert etwas. Wo die Spielfigur vor einem Wagnis zurücktreten kann, steht das im Ablauf.
+- Das Verfahren und seine Werte heissen so, dass man sie auf Anhieb versteht: gewöhnliche Wörter, keine erfundenen. Ein eigenes Wort der Welt nur, wo es etwas benennt, das es nur hier gibt, und dann erklärt es der Text.
 - "look": ein einzelnes Stichwort dafür, wie man es auf dem Bildschirm zeigen könnte (etwa duell, wettlauf, auktion, werkbank, karten).
 
 ## Ausgabe
@@ -476,6 +500,8 @@ export function createStepReader(onText = () => {}) {
   }
 
   return {
+    /** The ruling as far as it is written; complete once the narration has begun. */
+    ruling: () => looseJson(parts.ruling) || {},
     feed(piece) {
       for (const ch of piece) {
         if (ch === "\n") { closeLine(line); line = ""; sent = 0; continue; }

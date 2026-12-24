@@ -534,3 +534,128 @@ test("a condition given again replaces the one that is there", async () => {
   const states = playerView(t.world).entries.find((e) => e.figure).states;
   assert.deepEqual(states.map((s) => [s.id, s.effect]), [["gesammelt", "Vorteil bei den nächsten zwei Wagnissen"]]);
 });
+
+const step = (parts) => [`@ruling ${JSON.stringify(parts.ruling || { kind: "plain" })}`, "@text", parts.text, "@effects", ...(parts.effects || []).map((e) => JSON.stringify(e)), ...(parts.ask ? [`@ask ${JSON.stringify(parts.ask)}`] : []), ...(parts.options ? [`@options ${JSON.stringify(parts.options)}`] : [])].join("\n");
+
+test("an ending that nothing announced goes back once and is not shown; after a sign it stands", async () => {
+  const t = await setup();
+  await t.begin();
+  const death = { op: "end", kind: "death", text: "Mara kommt nicht wieder herauf." };
+  t.script.push(step({ ruling: { kind: "plain", end: "death" }, text: "Der Steg bricht, und das Wasser ist sofort über dir.", effects: [death] }));
+  t.script.push(step({ text: "Der Steg bricht. Du hängst am Pfahl, die Hand aufgerissen, und unter dir zieht es.", effects: [{ op: "state", name: "Aufgerissene Hand", text: "Sie blutet.", tone: "harm", grade: 2 }, { op: "sign", text: "Der Steg ist morsch und das Wasser darunter zieht.", about: "hafen", threat: "death" }, { op: "time", segments: 1 }] }));
+  await t.play.act(t.world, "Ich gehe auf den Steg hinaus.", t.emit);
+  assert.equal(t.world.game.over, null, "the figure lives");
+  assert.ok(t.events.some((e) => e.t === "redo"));
+  assert.doesNotMatch(t.events.filter((e) => e.t === "delta").map((e) => e.text).join(""), /Steg bricht, und/, "the ending that was sent back never reached the page");
+  assert.ok(!t.world.game.story.some((i) => /Wasser ist sofort/.test(i.text || "")));
+  assert.match(t.prompts.at(-1).prompt, /zurückgehalten[\s\S]*Schaden, Verlust oder Notlage/);
+  assert.equal(t.world.game.signs.length, 1);
+  assert.ok(!viewText(t.world).includes("morsch und das Wasser"), "a sign is not shown as one while the game runs");
+  assert.ok(!t.world.game.story.some((i) => i.t === "note" && /morsch/.test(i.text)));
+
+  // The same turn's sign does not cover an ending; one from an earlier turn does, once it is named.
+  t.script.push(step({ ruling: { kind: "plain", end: "death" }, text: "Du gehst trotzdem weiter hinaus. Der Rest des Stegs gibt nach.", effects: [{ ...death, cause: "Der Steg trug nicht mehr.", signs: ["s1", "s9"], missed: ["Du wusstest, dass [[anna-vogt|die Hafenmeisterin]] den Steg kennt, und hast sie nicht gefragt.", "[[brief|Der Brief]] hätte es gesagt."] }] }));
+  await t.play.act(t.world, "Ich gehe weiter hinaus.", t.emit);
+  assert.match(t.prompts.at(-1).prompt, /Vorzeichen bisher[\s\S]*s1 \(Zug 1, zu hafen, Leben\): Der Steg ist morsch/);
+  const over = playerView(t.world).game.over;
+  assert.equal(over.kind, "death");
+  assert.equal(over.review.cause, "Der Steg trug nicht mehr.");
+  assert.deepEqual(over.review.signs, [{ text: "Der Steg ist morsch und das Wasser darunter zieht.", when: "Tag 1" }]);
+  assert.equal(over.review.unsigned, false);
+  assert.match(over.review.missed[0], /\[\[anna-vogt\|die Hafenmeisterin\]\]/);
+  assert.equal(over.review.missed[1], "Der Brief hätte es gesagt.", "what the figure never met is not linked");
+  assert.ok(!t.lacked.some((l) => l.kind === "end"));
+});
+
+test("a death the narrator stays with stands, and the look back says nothing announced it", async () => {
+  const t = await setup();
+  await t.begin();
+  const reply = step({ text: "Der Blitz schlägt in den Mast.", effects: [{ op: "end", kind: "death", text: "Es ist sofort vorbei.", cause: "Ein Blitz." }] });
+  t.script.push(reply, reply);
+  await t.play.act(t.world, "Ich warte am Kai.", t.emit);
+  const over = playerView(t.world).game.over;
+  assert.equal(over.kind, "death");
+  assert.equal(over.review.unsigned, true);
+  assert.deepEqual(over.review.signs, []);
+  assert.ok(t.events.some((e) => e.t === "redo"));
+  assert.deepEqual(t.lacked.filter((l) => l.kind === "end").map((l) => l.name), ["ohne-vorzeichen"]);
+  // An ending the figure chooses needs no warning.
+  const u = await setup();
+  await u.begin();
+  u.script.push(step({ text: "Du nimmst den Seesack.", effects: [{ op: "end", kind: "leave", text: "Du gehst." }] }));
+  await u.play.act(u.world, "Ich reise ab.", u.emit);
+  assert.equal(playerView(u.world).game.over.review.unsigned, false);
+  assert.ok(!u.events.some((e) => e.t === "redo"));
+});
+
+test("a mortal risk is said at the table, and who takes it has been warned", async () => {
+  const jump = { kind: "roll", rule: "wagnis", label: "Der Sprung", stakes: "Du bist drüben.", price: "Du fällst.", final: "death", optional: true, rolls: [{ label: "Du", dice: "2d6" }], target: 9 };
+  const t = await setup({ dice: [0, 0] });
+  await t.begin();
+  t.script.push(step({ ruling: { kind: "rule", rule: "wagnis" }, text: "Der Spalt ist breit.", effects: [{ op: "time", segments: 0 }], ask: jump }));
+  await t.play.act(t.world, "Ich springe über den Spalt.", t.emit);
+  const ask = playerView(t.world).game.ask;
+  assert.equal(ask.final, "death");
+  t.script.push(step({ ruling: { kind: "rule", rule: "wagnis", end: "death" }, text: "Du erreichst die Kante nicht.", effects: [{ op: "end", kind: "death", text: "Der Spalt behält dich.", cause: "Der Sprung war zu weit." }] }));
+  await t.play.answer(t.world, { id: ask.id, go: true }, t.emit);
+  const over = playerView(t.world).game.over;
+  assert.equal(over.kind, "death");
+  assert.equal(over.review.unsigned, false);
+  assert.deepEqual(over.review.risks, [{ label: "Der Sprung", price: "Du fällst.", when: "Tag 1" }]);
+  assert.ok(!t.events.some((e) => e.t === "redo"));
+  assert.match(t.events.filter((e) => e.t === "delta").map((e) => e.text).join(""), /Kante/, "a covered ending is told as it comes");
+
+  // Stepping back takes no risk.
+  const u = await setup();
+  await u.begin();
+  u.script.push(step({ ruling: { kind: "rule", rule: "wagnis" }, text: "Der Spalt ist breit.", effects: [{ op: "time", segments: 0 }], ask: jump }));
+  await u.play.act(u.world, "Ich springe über den Spalt.", u.emit);
+  u.script.push(step({ text: "Du trittst zurück.", effects: [{ op: "time", segments: 0 }] }));
+  await u.play.answer(u.world, { id: playerView(u.world).game.ask.id, back: true }, u.emit);
+  assert.deepEqual(u.world.game.risks, []);
+});
+
+test("a whole round is rolled in one question, and a choice can roll at once", async () => {
+  const rolls = [
+    { id: "hieb", label: "Dein Hieb", dice: "1d20", add: [{ label: "Mut", trait: "mut" }], target: 13 },
+    { label: "Dein Schaden", dice: "1d8", when: "hieb" },
+    { id: "gegen", label: "Sein Hieb", by: "world", dice: "1d20", add: [{ label: "Übung", value: 4 }], target: 14 },
+    { label: "Sein Schaden", by: "world", dice: "1d6", when: "gegen" },
+    { label: "Sein Stolpern", by: "world", dice: "1d4", when: "!gegen" },
+    { label: "Ohne Ziel", dice: "1d4", when: "gibtsnicht" },
+  ];
+  const round = { kind: "choose", rule: "wagnis", label: "Handgemenge", prompt: "Was tust du?", options: [{ id: "hieb", label: "Zuschlagen", note: "Es geht an dich.", final: "death", rolls }, { id: "weichen", label: "Zurückweichen" }] };
+  // Hieb 12 + 3 = 15 (reached), damage 5, his blow 3 + 4 = 7 (missed), no damage, stumble 2, the last 1.
+  const t = await setup({ dice: [11, 4, 2, 1, 0] });
+  await t.begin();
+  t.script.push(step({ ruling: { kind: "rule", rule: "wagnis" }, text: "Er hebt die Fäuste.", effects: [{ op: "time", segments: 0 }], ask: round }));
+  await t.play.act(t.world, "Ich greife ihn an.", t.emit);
+  const ask = playerView(t.world).game.ask;
+  assert.equal(ask.options[0].final, "death");
+  assert.deepEqual(ask.options[0].rolls.map((r) => [r.id, r.by, r.target ?? null, r.when ? `${r.when.met ? "" : "!"}${r.when.on}` : null]), [["hieb", "figure", 13, null], ["w2", "figure", null, "hieb"], ["gegen", "world", 14, null], ["w4", "world", null, "gegen"], ["w5", "world", null, "!gegen"], ["w6", "figure", null, null]]);
+  assert.equal(ask.options[1].rolls, undefined);
+
+  // One answer of the narrator tells the round and puts the next one.
+  t.script.push(step({ ruling: { kind: "rule", rule: "wagnis" }, text: "Dein Hieb sitzt. Seiner geht vorbei.", effects: [{ op: "time", segments: 0 }], ask: round }));
+  const before = t.prompts.length;
+  await t.play.answer(t.world, { id: ask.id, option: "hieb" }, t.emit);
+  assert.equal(t.prompts.length - before, 1, "one request for the whole round");
+  const item = t.world.game.story.findLast((i) => i.t === "table");
+  assert.equal(item.choice, "Zuschlagen");
+  assert.equal(item.show, "dice");
+  assert.deepEqual(item.rolls.map((r) => (r.skipped ? "–" : r.total)), [15, 5, 7, "–", 2, 1]);
+  assert.deepEqual(item.rolls.map((r) => r.outcome || null), ["erreicht", null, "nicht erreicht", null, null, null]);
+  assert.equal(item.outcome, "", "rolls with goals of their own have no outcome of the whole");
+  assert.match(t.prompts.at(-1).prompt, /Handgemenge: gewählt: Zuschlagen; Dein Hieb: 1d20 \[12\] \+ Mut 3 = 15 gegen 13 → erreicht; Dein Schaden: 1d8 \[5\] = 5; Sein Hieb \(Gegenseite\): 1d20 \[3\] \+ Übung 4 = 7 gegen 14 → nicht erreicht; Sein Schaden \(Gegenseite\): entfällt; Sein Stolpern \(Gegenseite\): 1d4 \[2\] = 2/);
+  assert.match(t.prompts.at(-1).prompt, /verweist auf keinen früheren Wurf mit Ziel/);
+  assert.equal(t.world.game.risks.length, 1, "choosing the mortal way is a risk taken");
+  assert.equal(playerView(t.world).game.ask.kind, "choose", "the next round is already on the table");
+
+  // The other way rolls nothing and risks nothing.
+  t.script.push(step({ text: "Du gibst Raum.", effects: [{ op: "time", segments: 1 }] }));
+  await t.play.answer(t.world, { id: playerView(t.world).game.ask.id, option: "weichen" }, t.emit);
+  const last = t.world.game.story.findLast((i) => i.t === "table");
+  assert.deepEqual(last.rolls, []);
+  assert.equal(last.show, "choice");
+  assert.equal(t.world.game.risks.length, 1);
+});

@@ -7,8 +7,8 @@
 // stands: there is no rolling again and no telling again.
 
 import { mapRefs } from "../web/js/refs.js";
-import { applyOps, dueEvents, figureOf, KNOWLEDGE, startGame, takeAhead, takeSheet, takeText, tell, valueOf } from "./game.mjs";
-import { actTask, aheadTask, backTask, calendarTask, changesSince, createStepReader, entryBlock, inventPrompt, NARRATOR, openingTask, renderWorld, resultTask, sheetPrompt, stepPrompt } from "./narrate.mjs";
+import { applyOps, dueEvents, endCover, figureOf, KNOWLEDGE, startGame, takeAhead, takeRisk, takeSheet, takeText, tell, valueOf } from "./game.mjs";
+import { actTask, aheadTask, backTask, calendarTask, changesSince, createStepReader, entryBlock, inventPrompt, NARRATOR, openingTask, renderWorld, resultTask, sheetPrompt, stepPrompt, unseenEndTask } from "./narrate.mjs";
 import { SYSTEM as BUILDER } from "./prompts.mjs";
 import { createTable, parseDice } from "./table.mjs";
 import { askView, findEntry, int, list, slug, str } from "./world.mjs";
@@ -24,6 +24,7 @@ export const PLAYERS = {
 };
 
 const MAX_STEPS = 8; // narrator steps per request of the player
+const FINAL = ["death", "loss"]; // the endings a figure does not choose
 // Characters of changes after which the world is written out anew. Every step sends the
 // changes afresh, while writing the world out anew costs once about as much as ten steps
 // carrying them. Estimated from one real game, the two balance at ten to fifteen thousand
@@ -56,7 +57,15 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
     // when that list has grown long is the world written out afresh.
     if (!g.base || changesSince(world).join("\n").length > FRESH_AFTER) g.base = { text: renderWorld(world), logFrom: g.log.length };
     let fed = 0;
-    const reader = createStepReader((piece) => emit({ t: "delta", text: piece }));
+    // An ending that nothing announced is not shown while it is written: it goes back once.
+    let held = null;
+    const reader = createStepReader((piece) => {
+      if (held === null) {
+        const end = reader.ruling().end;
+        held = !todo.warned && FINAL.includes(end) && !endCover(world, { kind: end }).possible;
+      }
+      if (!held) emit({ t: "delta", text: piece });
+    });
     const who = players[todo.kind === "opening" ? "opening" : "step"];
     const meta = await claude.ask(
       { system: `${NARRATOR}\n\n${g.base.text}`, prompt: stepPrompt(world, todo.text, { refused: g.refused || [] }), model: who.model, effort: who.effort, signal },
@@ -106,6 +115,43 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
     return { label: str(raw.label, 40) || "Zuschlag", value: int(value, -1000, 1000, 0) };
   }
 
+  /**
+   * The rolls of a question, or of one of its choices. Each may have a goal of its own and
+   * may depend on an earlier one, so that a whole round is rolled at once.
+   */
+  function takeRolls(world, raw, warnings, shared = {}) {
+    const rolls = [];
+    for (const r of list(raw).slice(0, 8)) {
+      const label = str(r?.label, 60) || "Wurf";
+      let id = slug(r?.id) || `w${rolls.length + 1}`;
+      if (rolls.some((x) => x.id === id)) id = `${id}-${rolls.length + 1}`;
+      const by = r?.by === "world" ? "world" : "figure";
+      // "when": only if an earlier roll met its goal ("hieb") or missed it ("!hieb").
+      let when = null;
+      if (r?.when != null && r.when !== "") {
+        const not = String(r.when).trim().startsWith("!");
+        const on = slug(String(r.when).replace(/^\s*!/, ""));
+        if (rolls.some((x) => x.id === on && x.target != null)) when = { on, met: !not };
+        else warnings.push(`Die Bedingung „${r.when}“ am Wurf „${label}“ verweist auf keinen früheren Wurf mit Ziel; er wird in jedem Fall geworfen.`);
+      }
+      if (Array.isArray(r?.draw)) {
+        const from = r.draw.map((x) => str(String(x), 120)).filter(Boolean).slice(0, 40);
+        if (from.length >= 2) rolls.push({ id, label, by, when, draw: from, count: int(r.count, 1, from.length, 1) });
+        continue;
+      }
+      const dice = parseDice(r?.dice);
+      if (!dice) continue;
+      const add = list(r?.add).slice(0, 6).map((a) => amount(world, a, warnings)).filter(Boolean);
+      // A goal named for the whole question belongs to its first roll.
+      const own = goal(r?.target) ?? (rolls.some((x) => x.dice) ? null : goal(shared.target));
+      rolls.push({ id, label, by, when, dice: dice.text, keep: ["high", "low"].includes(r.keep) ? r.keep : null, add, target: own, mode: (r?.mode || (goal(r?.target) == null ? shared.mode : null)) === "under" ? "under" : "meet" });
+    }
+    return rolls;
+  }
+  const goal = (raw) => (raw != null && raw !== "" && Number.isFinite(Number(raw)) ? Math.round(Number(raw)) : null);
+  /** What the story can end in if this goes wrong: said at the table before the figure dares it. */
+  const finalOf = (raw) => (FINAL.includes(raw) ? raw : null);
+
   /** Brings a question of the narrator into the shape the table and the page work with. */
   function takeAsk(world, raw) {
     const g = world.game;
@@ -113,20 +159,9 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
     const warnings = [];
     const base = { id: `q${(g.asks = (g.asks || 0) + 1)}`, kind: raw.kind, rule: rule?.id || null, look: rule?.look || null, warnings };
     if (raw.kind === "roll") {
-      const rolls = [];
-      for (const r of list(raw.rolls).slice(0, 6)) {
-        const label = str(r?.label, 60) || "Wurf";
-        const add = list(r?.add).slice(0, 6).map((a) => amount(world, a, warnings)).filter(Boolean);
-        if (Array.isArray(r?.draw)) {
-          const from = r.draw.map((x) => str(String(x), 120)).filter(Boolean).slice(0, 40);
-          if (from.length >= 2) rolls.push({ label, draw: from, count: int(r.count, 1, from.length, 1) });
-        } else {
-          const dice = parseDice(r?.dice);
-          if (dice) rolls.push({ label, dice: dice.text, keep: ["high", "low"].includes(r.keep) ? r.keep : null, add });
-        }
-      }
+      const rolls = takeRolls(world, raw.rolls, warnings, { target: raw.target, mode: raw.mode });
       if (!rolls.length) return null;
-      const target = Number.isFinite(Number(raw.target)) && raw.target != null && raw.target !== "" ? Math.round(Number(raw.target)) : null;
+      const first = rolls.find((r) => r.dice);
       return {
         ...base,
         show: rolls.every((r) => r.draw) ? "draw" : "dice",
@@ -136,9 +171,11 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
         optional: raw.optional === true && raw.by !== "world",
         auto: raw.by === "world",
         by: raw.by === "world" ? "world" : "figure",
+        final: raw.by === "world" ? null : finalOf(raw.final),
         rolls,
-        target,
-        mode: raw.mode === "under" ? "under" : "meet",
+        // The goal of the first roll, as the page has always shown it.
+        target: first?.target ?? null,
+        mode: first?.mode || "meet",
       };
     }
     if (raw.kind === "compare") {
@@ -148,9 +185,15 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       return { ...base, show: "compare", auto: true, label: str(raw.label, 120) || rule?.name || "Vergleich", left, right };
     }
     if (raw.kind === "choose") {
-      const options = list(raw.options).slice(0, 6).map((o, i) => ({ id: slug(o?.id) || `o${i + 1}`, label: str(o?.label, 120), note: str(o?.note, 200) })).filter((o) => o.label);
+      const options = list(raw.options)
+        .slice(0, 6)
+        .map((o, i) => {
+          const rolls = takeRolls(world, o?.rolls, warnings, { target: o?.target, mode: o?.mode });
+          return { id: slug(o?.id) || `o${i + 1}`, label: str(o?.label, 120), note: str(o?.note, 200), final: finalOf(o?.final), ...(rolls.length ? { rolls } : {}) };
+        })
+        .filter((o) => o.label);
       if (options.length < 2) return null;
-      return { ...base, show: "choice", prompt: str(raw.prompt, 240) || rule?.name || "Wähle", label: str(raw.prompt, 240) || "Wahl", options };
+      return { ...base, show: "choice", prompt: str(raw.prompt, 240) || rule?.name || "Wähle", label: str(raw.label, 120) || str(raw.prompt, 240) || "Wahl", options };
     }
     if (raw.kind === "number") {
       const min = int(raw.min, -1000, 100000, 0);
@@ -162,32 +205,51 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
     return null;
   }
 
+  /** Rolls and draws what a question or a choice names, in order; what hangs on an earlier roll waits for it. */
+  function rollAll(specs) {
+    const out = [];
+    const met = {};
+    for (const spec of specs) {
+      const head = { id: spec.id, label: spec.label, by: spec.by || "figure" };
+      if (spec.when && met[spec.when.on] !== spec.when.met) { out.push({ ...head, skipped: true }); continue; }
+      if (spec.draw) { out.push({ ...head, drawn: table.draw(spec.draw, spec.count), from: spec.draw.length }); continue; }
+      const rolled = table.roll(spec.dice, spec.keep);
+      const done = { ...head, dice: rolled.dice, sides: rolled.sides, faces: rolled.faces, keep: rolled.keep, add: spec.add.map(({ label, value }) => ({ label, value })), total: rolled.sum + spec.add.reduce((n, a) => n + a.value, 0) };
+      if (spec.target != null) {
+        done.target = spec.target;
+        done.met = spec.mode === "under" ? done.total <= spec.target : done.total >= spec.target;
+        done.outcome = done.met ? "erreicht" : "nicht erreicht";
+        met[spec.id] = done.met;
+      }
+      out.push(done);
+    }
+    return out;
+  }
+
   /** Does what a question asks for and returns it as a line of the story. */
   function settle(ask, reply = {}) {
     const item = { t: "table", show: ask.show, rule: ask.rule, look: ask.look, label: ask.label, by: ask.by || "figure", rolls: [], target: null, outcome: "" };
-    if (ask.kind === "roll") {
-      for (const spec of ask.rolls) {
-        if (spec.draw) { item.rolls.push({ label: spec.label, drawn: table.draw(spec.draw, spec.count), from: spec.draw.length }); continue; }
-        const rolled = table.roll(spec.dice, spec.keep);
-        item.rolls.push({ label: spec.label, dice: rolled.dice, sides: rolled.sides, faces: rolled.faces, keep: rolled.keep, add: spec.add.map(({ label, value }) => ({ label, value })), total: rolled.sum + spec.add.reduce((n, a) => n + a.value, 0) });
-      }
-      const totals = item.rolls.filter((r) => r.total != null);
-      if (ask.target != null && totals.length) {
-        item.target = ask.target;
-        item.outcome = (ask.mode === "under" ? totals[0].total <= ask.target : totals[0].total >= ask.target) ? "erreicht" : "nicht erreicht";
-      } else if (totals.length === 2) {
-        item.outcome = totals[0].total === totals[1].total ? "Gleichstand" : `${totals[0].total > totals[1].total ? totals[0].label : totals[1].label} liegt vorn`;
-      }
-    } else if (ask.kind === "compare") {
+    let specs = ask.kind === "roll" ? ask.rolls : null;
+    if (ask.kind === "compare") {
       item.rolls.push({ label: ask.left.label, add: [], total: ask.left.value }, { label: ask.right.label, add: [], total: ask.right.value });
       item.outcome = ask.left.value >= ask.right.value ? "erreicht" : "nicht erreicht";
     } else if (ask.kind === "choose") {
       const option = ask.options.find((o) => o.id === reply.option);
       item.choice = option.label;
       item.option = option.id;
+      // A choice that carries rolls is rolled the moment it is made.
+      if (option.rolls?.length) { specs = option.rolls; item.show = option.rolls.every((r) => r.draw) ? "draw" : "dice"; }
     } else if (ask.kind === "number") {
       item.number = reply.number;
       item.revealed = ask.hidden;
+    }
+    if (specs) {
+      item.rolls = rollAll(specs);
+      const totals = item.rolls.filter((r) => r.total != null);
+      const aimed = item.rolls.filter((r) => r.target != null);
+      // One roll against one goal, or two rolls against each other, have an outcome of the whole.
+      if (aimed.length === 1 && aimed[0] === totals[0]) { item.target = aimed[0].target; item.outcome = aimed[0].outcome; }
+      else if (!aimed.length && totals.length === 2) item.outcome = totals[0].total === totals[1].total ? "Gleichstand" : `${totals[0].total > totals[1].total ? totals[0].label : totals[1].label} liegt vorn`;
     }
     return item;
   }
@@ -230,6 +292,18 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
         g.todo = null;
         g.refused = [];
         break;
+      }
+
+      // An ending by death or loss that nothing announced goes back once: the unforeseen hits
+      // first as harm. If the narrator stays with it, it stands, and the look back says so.
+      const ending = reply.effects.find((op) => op?.op === "end") || (FINAL.includes(reply.ruling.end) ? { kind: reply.ruling.end } : null);
+      if (ending && !endCover(world, ending).covered) {
+        if (!todo.warned) {
+          emit({ t: "redo" });
+          g.todo = { ...todo, warned: true, text: `${todo.text}\n\n${unseenEndTask(ending.kind)}` };
+          continue;
+        }
+        lacked(world, [{ kind: "end", name: "ohne-vorzeichen", text: str(reply.text, 300) }]);
       }
 
       const notes = [];
@@ -397,6 +471,10 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
           if (!Number.isFinite(n) || n < ask.min || n > ask.max) throw new PlayError("bad-answer", `Eine Zahl von ${ask.min} bis ${ask.max}.`);
           given.number = n;
         }
+        // What the table called mortal and the player dared all the same is theirs from here on.
+        const option = ask.kind === "choose" ? ask.options.find((o) => o.id === given.option) : null;
+        if (ask.kind === "roll" && ask.final && ask.optional) takeRisk(world, { label: ask.label, price: ask.price, final: ask.final });
+        if (option?.final && ask.options.some((o) => !o.final)) takeRisk(world, { label: `${ask.label}: ${option.label}`, price: option.note, final: option.final });
         const item = tell(world, settle(ask, given));
         emit({ t: "item", item });
         todo = { kind: "result", action: ask.action, text: resultTask(item, hint) };

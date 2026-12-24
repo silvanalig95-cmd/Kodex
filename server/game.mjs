@@ -90,7 +90,7 @@ export function startGame(world, { role, text, name, knowledge, difficulty, answ
   const before = world.game?.over ? world.game : null;
   if (before) {
     const was = world.entries.find((e) => e.id === before.figure);
-    (world.annals ||= []).push({ figure: before.figure, name: was?.name || "", from: before.started, until: before.over.unit, turns: before.turn, kind: before.over.kind, end: before.over.text, tally: tally(world), chronicle: before.chronicle.map((c) => c.text) });
+    (world.annals ||= []).push({ figure: before.figure, name: was?.name || "", from: before.started, until: before.over.unit, turns: before.turn, kind: before.over.kind, end: before.over.text, cause: before.over.review?.cause || "", tally: tally(world), chronicle: before.chronicle.map((c) => c.text) });
   }
   const chosen = world.roles.find((r) => r.id === role) || null;
 
@@ -166,6 +166,8 @@ export function startGame(world, { role, text, name, knowledge, difficulty, answ
     visited: place ? [place] : [],
     log: [], // every change, with its cause
     over: null,
+    signs: [], // what the figure could have read a mortal danger from; never shown while the game runs
+    risks: [], // what it dared although the table said its life or everything was at stake
     usage: { steps: 0, ms: 0, listPriceUsd: 0 },
   };
   if (place) findEntry(world, place).known = true;
@@ -721,11 +723,39 @@ const OPS = {
     notes.push({ kind: "scene", entry: null, text: "Die Szene endet." });
   },
 
+  // A sign of a danger that can cost the figure its life or everything. It is in the telling;
+  // here it is only kept, so that an ending can be held against it. The player is not told
+  // that it was one: which of the things they notice matter is theirs to find out.
+  sign(world, op) {
+    const g = world.game;
+    const text = linkText(world, op.text, 240);
+    if (!text) throw new Refused("ein Vorzeichen braucht einen Satz dazu, woran die Gefahr zu erkennen war.");
+    const signs = (g.signs ||= []);
+    if (signs.some((x) => x.text === text)) return;
+    const about = op.about ? findEntry(world, op.about) : null;
+    signs.push({ id: `s${(g.signCount = (g.signCount || 0) + 1)}`, text, about: about?.id || null, threat: op.threat === "loss" ? "loss" : "death", turn: g.turn, unit: g.clock.unit, scene: g.scene.n });
+    if (signs.length > 60) signs.shift();
+  },
   end(world, op) {
     const g = world.game;
     const kind = ["death", "loss", "leave", "done"].includes(op.kind) ? op.kind : "done";
-    g.over = { kind, text: linkText(world, op.text, 1200), turn: g.turn, unit: g.clock.unit };
-    record(world, `Die Geschichte von ${figureOf(world).name} endet hier.`);
+    const cover = endCover(world, { ...op, kind });
+    const lines = (items, max) => list(items).map((t) => linkText(world, typeof t === "string" ? t : "", 240)).filter(Boolean).slice(0, max);
+    g.over = {
+      kind,
+      text: linkText(world, op.text, 1200),
+      turn: g.turn,
+      unit: g.clock.unit,
+      // What the ending is made of, for the look back: only what the figure could know.
+      review: {
+        cause: linkText(world, op.cause, 300),
+        signs: cover.signs.map(({ text, unit, turn }) => ({ text, unit, turn })),
+        risks: cover.risks.map(({ label, price, unit, turn }) => ({ label, price, unit, turn })),
+        missed: lines(op.missed, 4),
+        unsigned: cover.needed && !cover.covered,
+      },
+    };
+    record(world, `Die Geschichte von ${figureOf(world).name} endet hier.${g.over.review.cause ? ` ${g.over.review.cause}` : ""}`);
   },
 };
 
@@ -735,6 +765,29 @@ export const OP_NAMES = Object.keys(OPS);
  * Applies what the narrator reports. Returns the notes for the player and what was
  * refused, in words the narrator can act on.
  */
+/**
+ * Whether an ending that the figure did not choose was to be seen coming: by a sign it met
+ * on an earlier turn and the narrator now names, or by a risk the table called mortal and
+ * the player took all the same. The program cannot judge the story; it can only ask that
+ * the warning was given before the blow.
+ */
+export function endCover(world, op) {
+  const g = world.game;
+  const needed = op?.kind === "death" || op?.kind === "loss";
+  const earlier = (g.signs || []).filter((x) => x.turn < g.turn);
+  const named = new Set(list(op?.signs).map((id) => String(id)));
+  const signs = earlier.filter((x) => named.has(x.id));
+  const risks = (g.risks || []).filter((r) => r.scene === g.scene.n || g.turn - r.turn <= 2);
+  return { needed, covered: !needed || signs.length > 0 || risks.length > 0, signs, risks, possible: earlier.length > 0 || risks.length > 0 };
+}
+
+/** Keeps that the figure dared something the table had called mortal. */
+export function takeRisk(world, { label, price, final }) {
+  const g = world.game;
+  (g.risks ||= []).push({ label: str(label, 120), price: str(price, 240), final, turn: g.turn, unit: g.clock.unit, scene: g.scene.n });
+  if (g.risks.length > 40) g.risks.shift();
+}
+
 export function applyOps(world, ops) {
   const notes = [];
   const refused = [];

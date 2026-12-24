@@ -29,12 +29,6 @@ const PREMISE = {
   scale: { space: "ein Hafen", time: "drei Tage" },
   time: { unit: "Tag", unitPlural: "Tage", horizon: 3, start: "Montagmorgen" },
   pressure: { name: "Die Flut", text: "Sie steigt." },
-  kinds: [
-    { id: "orte", name: "Ort", plural: "Orte", form: "place", icon: "lighthouse", pigment: "lapis", text: "Wo man sein kann.", count: 2 },
-    { id: "leute", name: "Mensch", plural: "Leute", form: "person", icon: "no-such-icon", pigment: "lapis", text: "Wer hier lebt.", count: 1 },
-    { id: "dinge", name: "Ding", plural: "Dinge", form: "thing", icon: "skeleton-key", pigment: "ocker", text: "Was herumliegt.", count: 1 },
-  ],
-  stats: [{ id: "ruf", name: "Ruf", text: "Was man von dir hält.", min: 0, max: 10, start: 4 }],
 };
 
 const TRUTH = {
@@ -59,9 +53,12 @@ const GROUND = [
   ] },
   { type: "entry", id: "keller", kind: "orte", name: `${SECRET} Keller`, summary: `${SECRET} Ein Keller.`, known: false, facts: [{ text: `${SECRET} Feucht.`, status: "fixed", known: true }] },
   { type: "entry", id: "der-brief", kind: "dinge", name: `${SECRET} Brief`, summary: `${SECRET} Ein Brief.`, known: false, facts: [] },
+  // A kind of its own, declared in the line before its first entry.
+  { type: "kind", id: "briefe", name: "Brief", plural: "Briefe", form: "thing", text: "Was geschrieben und verschickt wurde." },
+  { type: "entry", id: "die-mahnung", kind: "briefe", name: "Die Mahnung", summary: "Ein Brief vom Amt.", known: true, facts: [{ text: "Sie hängt am Brett.", status: "fixed", known: true }] },
 ];
 const PEOPLE = [
-  { type: "entry", id: "anna-vogt", kind: "leute", name: "Anna Vogt", summary: "Die Hafenmeisterin.", known: true, facts: [
+  { type: "entry", id: "anna-vogt", kind: "personen", name: "Anna Vogt", summary: "Die Hafenmeisterin.", known: true, facts: [
     { text: "Sie wohnt im [[haus-des-lotsen-geheim|roten Haus]].", status: "open", known: true },
     { text: `${SECRET} Sie hat Schulden.`, status: "fixed", known: false },
   ] },
@@ -74,6 +71,7 @@ const CALENDAR = [
 const RULES = {
   traits: [
     { id: "mut", name: "Mut", form: "stufe", min: 0, max: 5, start: 2, who: "alle", text: "Wie viel jemand wagt." },
+    { id: "ruf", name: "Ruf", form: "vorrat", min: 0, max: 10, start: 4, core: true, who: "die Spielfigur", text: "Was man von dir hält." },
     { id: "art", name: "Art", form: "merkmal", who: "Wesen", text: "Wovon ein Wesen ist." },
   ],
   rules: [
@@ -97,9 +95,9 @@ function fakeClaude() {
     }
     let text;
     if (stage === "die Prämisse") text = state.failPremiseOnce ? ((state.failPremiseOnce = false), "Gern! Hier ist {kaputt") : "```json\n" + JSON.stringify(PREMISE, null, 2) + "\n```";
-    else if (stage === "die Wahrheit") text = JSON.stringify(TRUTH);
+    else if (stage === "die Geschichte") text = JSON.stringify(TRUTH);
     else if (stage === "Schauplätze und Dinge") text = lines(GROUND);
-    else if (stage === "Leute und Bünde") text = lines(PEOPLE) + "\n{nicht json}\n";
+    else if (stage === "Leute und Gruppen") text = lines(PEOPLE) + "\n{nicht json}\n";
     else if (stage === "Kalender und Einstiege") text = lines(CALENDAR);
     else if (stage === "die Spielweise") text = JSON.stringify(RULES);
     else throw new Error("unexpected prompt: " + prompt.slice(0, 80));
@@ -167,7 +165,7 @@ test("a world is written, and the player sees only what is known", async () => {
   const world = await get(`/api/worlds/${id}?view=common`);
   assert.equal(world.status, "ready");
   assert.ok(!JSON.stringify(world).toUpperCase().includes(SECRET), "the player's view holds nothing sealed, not even in an id");
-  assert.deepEqual(world.entries.map((e) => e.id).sort(), ["anna-vogt", "das-rote-haus", "der-alte-brunnen"]);
+  assert.deepEqual(world.entries.map((e) => e.id).sort(), ["anna-vogt", "das-rote-haus", "der-alte-brunnen", "die-mahnung"]);
 
   const house = world.entries.find((e) => e.id === "das-rote-haus");
   assert.equal(house.summary, "Ein Haus am Kai, bewohnt von [[anna-vogt|Anna Vogt]].");
@@ -185,13 +183,16 @@ test("a world is written, and the player sees only what is known", async () => {
   assert.deepEqual(world.sealed, { entries: 2, facts: 2, events: 1, threads: 1, secrets: 3, rules: 1, abilities: 0 });
   assert.deepEqual(world.rules.map((r) => r.id), ["wagnis"], "only the known rule is shown");
   assert.ok(world.traits.some((t) => t.id === "mut" && t.form === "stufe"), "the world's own values are listed");
-  assert.ok(world.traits.some((t) => t.form === "vorrat" && t.start != null) || world.traits.length > 1, "the figure's values from the premise stay");
-  assert.equal(world.premise.kinds[1].icon, "person", "an unknown icon falls back to the form's icon");
-  assert.notEqual(world.premise.kinds[1].pigment, "lapis", "two kinds never share a colour");
+  assert.ok(world.traits.find((t) => t.id === "ruf").core && !world.traits.find((t) => t.id === "mut").core, "the rules say which values the figure keeps in view");
+  assert.deepEqual(world.premise.kinds.map((k) => k.plural), ["Orte", "Personen", "Briefe"], "every Kodex has plain kinds, a story may add one, and the player sees only the kinds they have met");
+  const letters = world.premise.kinds.find((k) => k.id === "briefe");
+  assert.equal(letters.icon, "locked-chest", "a kind of its own takes the icon of its form");
+  assert.equal(new Set(world.premise.kinds.map((k) => k.pigment)).size, world.premise.kinds.length, "two kinds never share a colour");
 
   const full = await get(`/api/worlds/${id}?view=full`);
   assert.equal(full.truth.secrets.length, 3);
-  assert.equal(full.entries.length, 5);
+  assert.equal(full.entries.length, 6);
+  assert.deepEqual(full.premise.kinds.map((k) => k.plural), ["Orte", "Personen", "Dinge", "Briefe"], "a kind nothing was written for is not kept on show");
 
   const library = await get("/api/worlds");
   assert.equal(library.worlds[0].title, "Probewelt");
@@ -217,7 +218,7 @@ test("a stopped world keeps what is finished and continues from there", async ()
   claude.asked.length = 0;
   assert.equal((await post(`/api/worlds/${id}/resume`)).status, 200);
   assert.equal((await news(id)).at(-1).t, "done");
-  assert.deepEqual(claude.asked, ["Schauplätze und Dinge", "Leute und Bünde", "Kalender und Einstiege", "die Spielweise"], "finished stages are not written again");
+  assert.deepEqual(claude.asked, ["Schauplätze und Dinge", "Leute und Gruppen", "Kalender und Einstiege", "die Spielweise"], "finished stages are not written again");
   world = await get(`/api/worlds/${id}`);
   assert.equal(world.status, "ready");
 

@@ -38,9 +38,11 @@ aus acht Stapeln, und der Weltenbauer erfährt, welche Welten es schon gibt, dam
 wird. Wählbar ist ausserdem die Regelbasis:
 
 - **Eigen:** Die Welt bestimmt ihre Werte und Verfahren selbst.
-- **Vertraut:** ein Gerüst, wie man es von Rollenspielen am Tisch kennt (sechs Eigenschaften,
-  Fertigkeiten, Proben mit einem zwanzigseitigen Würfel, Kampf in Runden, Rast, Aufstieg), in den
-  Worten der Welt und um ihre eigenen Verfahren ergänzt.
+- **Vertraut:** ein Gerüst, wie man es von Rollenspielen am Tisch kennt (Trefferpunkte, die sechs
+  geläufigen Eigenschaften, Fertigkeiten wie Wahrnehmung, Heimlichkeit oder Naturkunde, Proben mit
+  einem zwanzigseitigen Würfel, Kampf in Runden, Rast, Aufstieg), mit seinen gewöhnlichen Namen.
+  Es ist eine Vorlage, kein Zwang: Die Welt übernimmt, was zu ihr passt, lässt weg, was in ihr
+  keinen Sinn hat, und ergänzt, was ihr fehlt.
 
 Und der **Erzählstil** (freiwillig): ein paar Worte dazu, wie die Welt erzählt sein soll, etwa
 „nüchtern und knapp", „altertümlich, wie eine Chronik" oder „im Stil von …" mit einem Autor. Bei
@@ -48,20 +50,33 @@ einem Autor wird die Art zu erzählen getroffen, übernommen wird nichts. Der St
 dem die Welt geschrieben wird, und lässt sich später ändern; er gilt dann ab dem nächsten Zug, und
 was schon geschrieben ist, bleibt, wie es ist.
 
-Geschrieben wird in sechs Schritten:
+Geschrieben wird zuerst eine Geschichte und erst dann ein Nachschlagewerk. Der Weltenbauer füllt
+keine Rubriken: Er bekommt Bausteine (Einträge, Tatsachen, Ereignisse, Werte, Verfahren) und
+nimmt davon, was diese Geschichte braucht. Zahlen in seinen Aufträgen sind Anhaltspunkte für den
+Umfang, keine Vorgaben. Die sechs Schritte:
 
-1. **Prämisse:** Was für eine Welt das ist, wie gross, in welcher Zeit, was Abwarten kostet. Hier
-   legt die Welt auch ihr Vokabular fest (welche Arten von Einträgen ihr Kodex führt) und schlägt
-   ein Erscheinungsbild vor.
-2. **Wahrheit:** Was wirklich vor sich geht. Geheimnisse mit ihren Spuren und offene Fäden mit
-   möglichen Ausgängen. Bleibt versiegelt.
-3. **Schauplätze und Dinge**, 4. **Leute und Bünde:** die Einträge, jeder mit Tatsachen, die
-   entweder bekannt oder versiegelt sind und entweder feststehen oder sich im Spiel ändern können.
-5. **Kalender und Einstiege:** was in der ersten Zeit geschieht, ob du dabei bist oder nicht, und
-   drei Vorschläge, wer du sein könntest: ein Fremder, jemand Ortskundiges, jemand von hier.
-6. **Spielweise:** die Werte dieser Welt, die Verfahren, nach denen sich entscheidet, was
-   ungewiss oder umkämpft ist, und, wenn es in dieser Welt so etwas gibt, das Können, das man in
-   ihr lernen oder bekommen kann.
+1. **Prämisse:** wo und wann die Geschichte spielt, worum es geht, wie sie klingt und was Abwarten
+   kostet. Dazu ein erster Blick für den Umschlag, der niemanden und nichts beim Namen nennt, und
+   ein Vorschlag für das Erscheinungsbild.
+2. **Geschichte:** was geschehen ist und was im Gang ist, wer was will und was dem im Weg steht,
+   worauf es zuläuft, wenn niemand eingreift. Dazu, was darin verborgen ist, mit den Spuren, die
+   dazu führen, und die offenen Fragen mit ihren möglichen Ausgängen. Bleibt versiegelt.
+3. **Schauplätze und Dinge**, 4. **Leute und Gruppen:** was in der Geschichte vorkommt, wird als
+   Eintrag ausgeschrieben, dazu so viel Umgebung, dass die Welt bewohnt wirkt. Jede Tatsache ist
+   bekannt oder versiegelt und steht fest oder kann sich im Spiel ändern.
+5. **Kalender und Einstiege:** was in der ersten Zeit von selbst geschieht, ob du dabei bist oder
+   nicht, und drei Vorschläge, wer du sein könntest: ein Fremder, jemand Ortskundiges, jemand von
+   hier.
+6. **Spielweise:** die Werte und Verfahren, die diese Geschichte braucht, und, wenn es in dieser
+   Welt so etwas gibt, das Können, das man in ihr lernen oder bekommen kann.
+
+Der Kodex jeder Welt führt dieselben schlichten Rubriken: **Orte, Personen, Gruppen, Dinge,
+Wesen, Wissen**. Eine Rubrik, für die nichts geschrieben wurde, gibt es in dieser Welt nicht, und
+du siehst nur die, aus denen deine Figur schon etwas kennt. Eine eigene Rubrik legt eine Welt nur
+an, wenn ihre Geschichte etwas Zentrales hat, das in keine der sechs passt (etwa Zauber oder
+Schiffe), und dann unter einem gewöhnlichen Wort. Auch Werte und Verfahren heissen so, dass man
+sie auf Anhieb versteht; ein eigenes Wort der Welt gibt es nur dort, wo es etwas benennt, das es
+nur hier gibt.
 
 Während geschrieben wird, zeigt die Seite nur, dass und woran geschrieben wird; Zahlen zum Stand
 gibt es auf Wunsch. Inhalte erreichen die Seite beim Schreiben nicht. In den Proben brauchten die ersten
@@ -114,9 +129,21 @@ Was sonst gilt:
   reichen, geht es nicht. Was andere können, erfährst du erst im Spiel.
 - **Alles erklärt sich.** Werte, Zustände, Können, Verfahren und die Zeichen des Programms zeigen
   beim Überfahren, beim Antippen und mit der Tastatur, was sie bedeuten und was sie bewirken.
+- **Hart, aber gerecht.** Ein Tod kommt nicht aus dem Nichts. Der Erzähler sagt Lebensgefahr an,
+  bevor du dich entscheidest: Eine Frage oder eine Wahl, die deine Figur das Leben oder ihre
+  Geschichte kosten kann, ist so gekennzeichnet, und es gibt einen Weg zurück. Dazu legt er im
+  Stillen Vorzeichen: Hinweise, die in der Erzählung stehen, ohne als solche markiert zu sein.
+  Ein Ende durch Tod oder Scheitern, dem weder ein Vorzeichen aus einem früheren Zug noch ein
+  angesagtes Wagnis vorausging, weist das Programm einmal zurück; bleibt der Erzähler dabei, gilt
+  es, und der Rückblick sagt offen, dass nichts es angekündigt hat. Wer umsichtig spielt, stirbt
+  selten; unmöglich ist es nicht.
+- **Ganze Runden.** Eine Frage kann mehrere Würfe tragen, jeden mit eigenem Ziel, auch Würfe der
+  Gegenseite und solche, die nur fallen, wenn ein früherer gelingt. Eine Wahl kann ihre Würfe
+  gleich mitbringen. So braucht eine Kampfrunde eine einzige Antwort von dir.
 - **Enden.** Eine Geschichte endet, wenn die Welt es hergibt: Tod, Scheitern, Abschied, oder weil
   ihre Fäden zu Ende gebracht sind. Danach zeigt eine Bilanz, wie lange die Figur durchgehalten und
-  wie viel sie herausgefunden hat. Die Welt bleibt, wie sie nun ist, und eine neue Figur kann in
+  wie viel sie herausgefunden hat, und ein Rückblick: woran es lag, was es angekündigt hat, was du
+  gewagt hast und was liegen blieb. Die Welt bleibt, wie sie nun ist, und eine neue Figur kann in
   ihr beginnen. Sie weiss nichts von dem, was die frühere erfahren hat.
 - **Darstellung am Spieltisch.** Würfel, Ziehungen, Wahlen, Gebote und Vergleiche haben eine eigene
   Darstellung. Verfahren tragen ein Stichwort für ihr Aussehen; fehlt dafür eine Darstellung, zeigt
