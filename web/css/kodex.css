@@ -24,7 +24,6 @@ a{color:inherit}
 #leiste button:hover,#leiste a:hover{background:color-mix(in srgb,var(--leistet) 14%,transparent)}
 #leiste :focus-visible{outline-color:var(--leistet)}
 #leiste button[aria-pressed=true]{background:color-mix(in srgb,var(--leistet) 18%,transparent)}#leiste button[aria-pressed=true]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:4px;background:var(--leistea)}
-#leiste .neu{position:absolute;right:12px;top:5px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--knopf);color:var(--knopft);font-size:12px;font-weight:700;line-height:18px}
 #leiste .luft{margin-top:auto}
 @media(min-width:760px){#leiste .nurhandy{display:none}}
 
@@ -219,7 +218,7 @@ p.waiting,p.live{margin:0}p.waiting::after{content:'';display:inline-block;width
 .tip ul{margin:4px 0 0;padding-left:18px}
 .tip li{margin:3px 0}
 @media(pointer:coarse){.stueck .hint{position:relative;z-index:1}.stueck{position:relative}.stueck button.name::after{content:"";position:absolute;inset:0}.stueck a.l{position:relative;z-index:1}.knopf.small{min-height:44px}.stand .name{position:relative}.stand .name::after{content:"";position:absolute;inset:-11px -6px}}
-@media(max-width:759px){.stand{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}.stand>*{flex:none}#leiste .neu{right:16px}#kodex{flex-direction:column-reverse}#leiste{flex:0 0 auto;flex-direction:row;overflow-x:auto;padding:0 4px calc(env(safe-area-inset-bottom,0px))}#leiste button,#leiste a{flex:1 0 66px}#leiste .luft{margin:0}#leiste button[aria-pressed=true]::before{left:10px;right:10px;top:0;bottom:auto;width:auto;height:4px}#flaeche{margin:0}.kopf{cursor:default}.wahl{flex-wrap:nowrap;overflow-x:auto}.wahl .knopf{flex:0 0 200px}.ask .wahl{flex-wrap:wrap}.ask .wahl .knopf{flex:1 1 200px}#meldung{bottom:80px}#banner{margin:0;font-size:14px}.zeile .when{flex-basis:76px}}
+@media(max-width:759px){.stand{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}.stand>*{flex:none}#kodex{flex-direction:column-reverse}#leiste{flex:0 0 auto;flex-direction:row;overflow-x:auto;padding:0 4px calc(env(safe-area-inset-bottom,0px))}#leiste button,#leiste a{flex:1 0 66px}#leiste .luft{margin:0}#leiste button[aria-pressed=true]::before{left:10px;right:10px;top:0;bottom:auto;width:auto;height:4px}#flaeche{margin:0}.kopf{cursor:default}.wahl{flex-wrap:nowrap;overflow-x:auto}.wahl .knopf{flex:0 0 200px}.ask .wahl{flex-wrap:wrap}.ask .wahl .knopf{flex:1 1 200px}#meldung{bottom:80px}#banner{margin:0;font-size:14px}.zeile .when{flex-basis:76px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* While a world is written: a book that fills with strokes, a page per step. Colours from the theme only. */
@@ -299,3 +298,54 @@ p.blurb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}p.blurb .lei
 .review-unsigned{font-weight:600}
 .pick-more{display:flex;flex-direction:column;gap:5px;min-width:0}.pick-more .option-more p{margin:4px 0 2px}
 .genesis-choice{margin:0 0 8px;font:var(--tw) 17px/1.2 var(--titel)}
+
+/* A figure's sheet: values under the headings their world gave them. Colours and type come from the theme. */
+.bogen{display:flex;flex-direction:column;gap:20px;margin:16px 0 4px}
+.bogen-teil>h3{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid var(--linie);font:600 13px/1.4 var(--ui);letter-spacing:.09em;text-transform:uppercase;color:var(--leise)}
+.bogen-teil>h3 .notiz{letter-spacing:0;text-transform:none;font-weight:400;font-size:14px}
+.bogen .werte{display:flex;flex-wrap:wrap;gap:10px}
+.bogen .wert,.bogen .kachel{background:var(--blatt2);border:1px solid var(--linie);min-width:0}
+.bogen .wert{flex:1 1 136px;padding:10px 12px}
+.bogen .wert.breit{flex:1 1 100%}
+@container (min-width:620px){.bogen .wert.breit{flex:2 1 280px}}
+.bogen .wert.kern{border-left:5px solid var(--knopf)}
+.bogen .wert.sealed,.bogen .kachel.sealed,.bogen .skala.sealed,.bogen .posten.sealed{border-left:3px dashed var(--knopf)}
+.bogen .posten.sealed,.bogen .skala.sealed{padding-left:10px}
+.bogen .kopfzeile{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.bogen .kopfzeile b{font:var(--tw) 26px/1 var(--titel);white-space:nowrap}
+.bogen .kopfzeile b small{font:500 15px var(--ui);color:var(--leise)}
+.bogen .wert .balken{margin-top:8px}.bogen .wert .balken i{height:10px}
+.bogen .wert.kern .balken{color:var(--knopf)}
+.bogen .sinn{margin:6px 0 0;font-size:13.5px;line-height:1.35;color:var(--leise);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.bogen .kacheln{display:grid;grid-template-columns:repeat(var(--schmal,3),minmax(0,1fr));gap:8px}
+@container (min-width:620px){.bogen .kacheln{grid-template-columns:repeat(var(--breit,6),minmax(0,1fr))}}
+.bogen .kachel{padding:9px 4px 8px;text-align:center}
+.bogen .kachel b{display:block;font:var(--tw) 30px/1 var(--titel)}
+.bogen .kachel b.neg{color:var(--knopf)}
+.bogen .kachel .nm{display:inline-block;margin-top:5px;font-size:13.5px;overflow-wrap:anywhere;hyphens:auto}
+.bogen .skalen{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 26px}
+.bogen .skala{min-width:0}
+.bogen .skala .kopfzeile b{font:700 17px/1.2 var(--ui)}
+.bogen .stufen{display:flex;gap:2px;margin-top:5px}
+.bogen .stufen i{flex:1;height:12px;background:var(--text);opacity:.14}
+.bogen .stufen i.null{opacity:.4}
+.bogen .stufen i.hier{opacity:1;background:var(--ort)}
+.bogen .postenliste{display:grid;grid-template-columns:minmax(0,1fr);gap:0 26px}
+@container (min-width:620px){.bogen .postenliste{grid-template-columns:repeat(2,minmax(0,1fr))}.bogen .karten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;align-items:start}}
+.bogen .posten{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--linie);min-width:0}
+.bogen .posten .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.bogen .posten .zu{flex:none;font-size:12px;color:var(--leise);border:1px solid var(--linie);padding:0 5px;white-space:nowrap}
+.bogen .punkte{display:flex;gap:3px;flex:none}
+.bogen .punkte i{width:11px;height:11px;border:1.5px solid var(--text);border-radius:50%}
+.bogen .punkte i.an{background:var(--text)}
+.bogen .posten b{flex:none;width:1.6em;text-align:right;font-variant-numeric:tabular-nums}
+.bogen .rest{margin:8px 0 0;font-size:14.5px;color:var(--leise)}
+.bogen .wie-link{padding:0;background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.bogen dl{margin:0}
+.bogen .state:first-of-type{margin-top:0}
+@container (min-width:620px){.bogen .karten>.state:nth-of-type(2){margin-top:0}}
+.entry-head{flex-wrap:wrap}.entry-head>div:not(.fortschritt){flex:1 1 200px;min-width:0}
+.fortschritt{flex:1 1 190px;max-width:260px;margin-left:auto;align-self:flex-end}
+.fortschritt p{margin:0 0 5px;display:flex;gap:16px;justify-content:space-between;align-items:baseline}
+.fortschritt .stark,.fortschritt b{font:var(--tw) 18px/1.2 var(--titel)}
+.fortschritt .balken+.balken{margin-top:4px}

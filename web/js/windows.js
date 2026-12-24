@@ -11,6 +11,7 @@ import { api, saveStyle } from "./api.js";
 import { LANDSCAPES } from "./mapview.js";
 import { STYLE_NOTE, styleField } from "./style.js";
 import { hint, term } from "./peek.js";
+import { sheetOf } from "./sheet.js";
 import { PREVIEW_NAME, PREVIEW_NOTE, previewField } from "./preview.js";
 import { applySettings, saveSettings, settings, SIZES, themeNow } from "./settings.js";
 import { KODEX_THEMEN } from "./themen.js";
@@ -52,6 +53,9 @@ const commas = (parts) => parts.filter(Boolean).flatMap((part, i) => (i ? [", ",
 const pips = (on, of, cls = "") => h("span", { class: `balken ${cls}`, "aria-hidden": "true" }, Array.from({ length: Math.min(of, 24) }, (_, i) => h("i", { class: i < Math.round((on * Math.min(of, 24)) / of) ? "an" : "" })));
 
 /** A value as text, with a small scale when it has an upper bound. */
+/** The one mark for what is new since a register was last looked at: a quiet word, never a count. */
+const freshMark = () => h("b", { class: "fresh" }, "neu");
+
 function valueShown(v) {
   if (typeof v.value !== "number" || v.form === "merkmal") return [String(v.value)];
   const low = v.min ?? 0;
@@ -60,7 +64,7 @@ function valueShown(v) {
 }
 
 /**
- * `ctx`: `book()`, `isNew(id)`, `open(id, opt)`, `showPlace(id)`, `theme` `{ suggested(), chosen(), choose(id) }`,
+ * `ctx`: `book()`, `isNew(id)`, `news()`, `open(id, opt)`, `showPlace(id)`, `theme` `{ suggested(), chosen(), choose(id) }`,
  * `plan(key)`, `landscape()`, `setLandscape(art)`, `curtain(open)`, `trash()`, `refresh(...types)`.
  */
 export function createWindows(ctx) {
@@ -84,7 +88,7 @@ export function createWindows(ctx) {
       glyph(iconOf(book, e), cls),
       h("div", {},
         h("button", { type: "button", class: `name ${cls}`, "data-e": e.id }, h("strong", {}, e.name)),
-        h("span", { class: "leise" }, words, ctx.isNew(e.id) && [", ", h("b", { class: "fresh" }, "neu")]),
+        h("span", { class: "leise" }, words, ctx.isNew(e.id) && [", ", freshMark()]),
         level > 0 && e.summary && h("p", {}, rich(book, e.summary)),
         level === 2 && h("ul", { class: "unter" }, partsOf(e).map(([name, n]) => h("li", {}, h("span", {}, name), h("span", { class: "leise" }, String(n)))))));
   }
@@ -163,18 +167,23 @@ export function createWindows(ctx) {
     const facts = e.facts.filter((f) => f.known || book.full);
     // The window's header names the kind already; under the name stands how things are with it.
     const rank = [e.figure && term("Deine Figur", wordTip("figure")), !e.known && term("versiegelt", wordTip("sealed")), ...e.states.map((x) => term(x.name, stateTip(book, x, e)))].filter(Boolean).flatMap((part, i) => (i ? [" · ", part] : [part]));
+    // Values the world gave headings stand as a sheet; without headings they stay a plain list.
+    const sheet = e.unwritten ? null : sheetOf(book, e);
     const valueRows = [
-      ...[...e.values.filter((v) => v.core), ...e.values.filter((v) => !v.core)].map((v) => h("div", { class: `zeile ${v.sealed ? "sealed" : ""}` }, h("dt", {}, term(v.name, traitTip(book, v.trait, { value: v, entry: e }))), h("dd", {}, valueShown(v), v.sealed && sealedMark()))),
+      ...(sheet ? [] : [...e.values.filter((v) => v.core), ...e.values.filter((v) => !v.core)]).map((v) => h("div", { class: `zeile ${v.sealed ? "sealed" : ""}` }, h("dt", {}, term(v.name, traitTip(book, v.trait, { value: v, entry: e }))), h("dd", {}, valueShown(v), v.sealed && sealedMark()))),
       ...e.props.map((p) => h("div", { class: "zeile" }, h("dt", {}, p.name), h("dd", {}, rich(book, p.text)))),
       holder && h("div", { class: "zeile" }, h("dt", {}, holder.id === book.figure?.id ? "Im Gepäck" : "Bei"), h("dd", {}, link(book, holder))),
       carried.length > 0 && h("div", { class: "zeile" }, h("dt", {}, "Trägt"), h("dd", {}, carried.flatMap((x, i) => (i ? [", ", link(book, x)] : [link(book, x)])))),
     ].filter(Boolean);
     const body = e.unwritten
       ? [h("p", { class: "zeile block" }, "Von diesem Eintrag ist die Rede, aber er ist noch nicht ausgeschrieben. Das geschieht, sobald das Spiel in seine Nähe kommt.")]
-      : [h("div", { class: "spalten" },
+      : [sheet && h("div", { class: "bogen" }, sheet.sections,
+          e.states.length > 0 && h("section", { class: "bogen-teil" }, h("h3", {}, h("span", {}, "Zustände")), e.states.map((x) => stateCard(book, x, e))),
+          e.abilities.length > 0 && h("section", { class: "bogen-teil" }, h("h3", {}, h("span", {}, "Können")), h("div", { class: "karten" }, abilityList(book, e.abilities, e)))),
+        h("div", { class: "spalten" },
           valueRows.length > 0 && h("dl", {}, valueRows),
-          e.states.length > 0 && h("div", {}, h("h3", {}, "Zustand"), e.states.map((x) => stateCard(book, x, e))),
-          e.abilities.length > 0 && h("div", {}, h("h3", {}, "Können"), abilityList(book, e.abilities, e)),
+          !sheet && e.states.length > 0 && h("div", {}, h("h3", {}, "Zustand"), e.states.map((x) => stateCard(book, x, e))),
+          !sheet && e.abilities.length > 0 && h("div", {}, h("h3", {}, "Können"), abilityList(book, e.abilities, e)),
           h("div", {}, h("h3", {}, book.full ? "Was wahr ist" : "Bekannt"),
             facts.length ? facts.map((f) => h("p", { class: `zeile block ${f.known ? "" : "sealed"}` }, rich(book, f.text), " ", sourceOf(book, f),
               f.status === "open" && mark(STATUS.open.label, "open"),
@@ -183,7 +192,7 @@ export function createWindows(ctx) {
           e.history.length > 0 && h("div", {}, h("h3", {}, "Verlauf"), e.history.map((x) => h("p", { class: `zeile ${x.known ? "" : "sealed"}` }, h("span", { class: "leise when" }, when(book, x.unit)), h("span", {}, rich(book, x.text)))))),
         counted(book) && totalCount(e) > 0 && h("div", { class: "known-bar" }, pips(knownCount(e), totalCount(e), cls), h("span", { class: "leise" }, `${knownCount(e)} von ${totalCount(e)} bekannt`))];
     return { nodes: [h("div", { class: "inhalt" }, h("div", { class: `pad eintrag ${e.known ? "" : "sealed"}` },
-      h("div", { class: "entry-head" }, glyph(iconOf(book, e), `big ${cls}`), h("div", {}, h("h1", { class: cls }, e.name), rank.length > 0 && h("p", { class: "rank" }, rank))),
+      h("div", { class: "entry-head" }, glyph(iconOf(book, e), `big ${cls}`), h("div", {}, h("h1", { class: cls }, e.name), rank.length > 0 && h("p", { class: "rank" }, rank)), sheet?.head),
       e.summary && h("p", { class: "tx" }, rich(book, e.summary)),
       formOf(book, e) === "place" && h("p", { class: "entry-act" }, h("button", { type: "button", class: "knopf", onclick: () => ctx.showPlace(e.id) }, "Auf der Karte zeigen")),
       body))] };
@@ -198,7 +207,7 @@ export function createWindows(ctx) {
     const side = (e) => [...e.values.slice(0, 2).map((v) => `${v.name} ${typeof v.value === "number" && v.max != null && v.form !== "stufe" ? `${v.value}/${v.max}` : v.value}`), ...e.states.map((x) => x.name)];
     return { nodes: [h("div", { class: "inhalt" }, h("div", { class: "liste" }, things.map((e) => h("div", { class: "stueck" },
       glyph(iconOf(book, e), formClass(book, e)),
-      h("div", {}, h("button", { type: "button", class: `name ${formClass(book, e)}`, "data-e": e.id }, h("strong", {}, e.name)), e.summary && h("p", {}, rich(book, e.summary))),
+      h("div", {}, h("button", { type: "button", class: `name ${formClass(book, e)}`, "data-e": e.id }, h("strong", {}, e.name)), ctx.isNew(e.id) && [" ", freshMark()], e.summary && h("p", {}, rich(book, e.summary))),
       h("span", { class: "leise side" }, side(e).flatMap((t, i) => (i ? [h("br"), t] : [t])))))))] };
   }
 
@@ -206,10 +215,11 @@ export function createWindows(ctx) {
     const book = ctx.book();
     const threads = book.threads.filter((t) => t.known || book.full);
     const questions = book.entries.filter((e) => e.open.length && (e.known || book.full));
+    const news = ctx.news();
     const out = [];
     for (const t of threads) {
       out.push(h("div", { class: `thread ${t.known ? "" : "sealed"} ${t.closed ? "closed" : ""}` },
-        h("h3", {}, line(t.closed ? LINES.check : LINES.ring, t.closed ? "w" : "leise"), h("span", {}, t.title), !t.known && sealedMark(), t.closed && h("span", { class: "mark" }, "abgeschlossen")),
+        h("h3", {}, line(t.closed ? LINES.check : LINES.ring, t.closed ? "w" : "leise"), h("span", {}, t.title), news.threads.includes(t.id) && freshMark(), !t.known && sealedMark(), t.closed && h("span", { class: "mark" }, "abgeschlossen")),
         t.question && h("p", { class: "question" }, t.question),
         t.stakes && h("p", { class: "tx" }, rich(book, t.stakes)),
         typeof t.closed === "object" && t.closed?.text && h("p", { class: "tx" }, rich(book, t.closed.text)),
@@ -266,19 +276,21 @@ export function createWindows(ctx) {
     const book = ctx.book();
     const events = book.events.filter((ev) => ev.known || book.full);
     const coming = events.filter((ev) => !ev.done).sort((a, b) => a.when - b.when);
+    const news = ctx.news();
+    const lines = book.game?.chronicle || [];
     const past = [
-      ...(book.game?.chronicle || []).map((c, i) => ({ unit: c.unit, order: i, text: c.text })),
-      ...events.filter((ev) => ev.done).map((ev) => ({ unit: ev.done.unit ?? ev.when, order: -1, title: ev.title, text: ev.text })),
+      ...lines.map((c, i) => ({ unit: c.unit, order: i, text: c.text, fresh: i >= lines.length - news.lines })),
+      ...events.filter((ev) => ev.done).map((ev) => ({ unit: ev.done.unit ?? ev.when, order: -1, title: ev.title, text: ev.text, fresh: news.events.includes(ev.id) })),
     ].sort((a, b) => (b.unit ?? 0) - (a.unit ?? 0) || b.order - a.order);
     const out = [];
     if (coming.length) {
       out.push(h("h3", {}, "Was kommt"));
       for (const ev of coming) out.push(h("p", { class: `zeile ${ev.known ? "" : "sealed"}` }, h("span", { class: "leise when" }, when(book, ev.when)),
-        h("span", {}, h("strong", {}, ev.title), ev.status === "scheduled" && mark(STATUS.scheduled.label, "scheduled"), !ev.known && sealedMark(), h("br"), rich(book, ev.text))));
+        h("span", {}, h("strong", {}, ev.title), news.events.includes(ev.id) && [" ", freshMark()], ev.status === "scheduled" && mark(STATUS.scheduled.label, "scheduled"), !ev.known && sealedMark(), h("br"), rich(book, ev.text))));
     }
     if (past.length) {
       out.push(h("h3", {}, "Was geschah"));
-      for (const x of past) out.push(h("p", { class: "zeile" }, h("span", { class: "leise when" }, when(book, x.unit)), h("span", {}, x.title && [h("strong", {}, x.title), h("br")], rich(book, x.text))));
+      for (const x of past) out.push(h("p", { class: "zeile" }, h("span", { class: "leise when" }, when(book, x.unit)), h("span", {}, x.title && [h("strong", {}, x.title), h("br")], rich(book, x.text), x.fresh && [" ", freshMark()])));
     }
     if (!out.length) out.push(empty("Noch ist nichts geschehen. Hier steht, was du erlebst und was angekündigt ist."));
     if (book.annals.length) out.push(h("h3", {}, "Frühere Figuren"), ...book.annals.map((a) => annalEl(book, a)));

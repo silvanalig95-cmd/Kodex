@@ -131,6 +131,8 @@ export function normalizePremise(raw) {
       unit: str(raw.time?.unit, 30) || "Tag",
       unitPlural: str(raw.time?.unitPlural, 30) || str(raw.time?.unit, 30) || "Tage",
       horizon: int(raw.time?.horizon, 3, 60, 12),
+      // How long a sixth of a unit lasts, in ordinary words: the measure for how much time an action takes.
+      segment: str(raw.time?.segment, 80),
       start: str(raw.time?.start, 240),
     },
     pressure: { name: str(raw.pressure?.name, 60), text: str(raw.pressure?.text, 500) },
@@ -182,6 +184,15 @@ export function uniqueId(items, id) {
 export const TRAIT_FORMS = ["stufe", "vorrat", "leiste", "merkmal"];
 
 /** Adds a value to the world's vocabulary. Returns it, or the one that already has that id. */
+/** A skill may name the value it builds on by id or by name; one that names nothing this world has loses the pointer. */
+export function settleBases(world) {
+  for (const t of world.traits || []) {
+    if (!t.base) continue;
+    const found = world.traits.find((x) => x !== t && (x.id === t.base || slug(x.name) === t.base));
+    if (found) t.base = found.id; else delete t.base;
+  }
+}
+
 export function addTrait(world, raw, origin = "play") {
   const name = str(raw?.name, 60);
   const id = slug(raw?.id || name);
@@ -193,7 +204,10 @@ export function addTrait(world, raw, origin = "play") {
   const min = form === "merkmal" ? null : int(raw.min, -1000, 100000, 0);
   const max = form === "merkmal" ? null : Math.max(min + 1, int(raw.max, -1000, 100000, form === "stufe" ? 5 : 10));
   const start = form === "merkmal" || raw.start == null ? null : int(raw.start, min, max, min);
-  const trait = { id, name, form, min, max, start, who: str(raw.who, 200), text: str(raw.text, 600), origin, ...(raw.core === true ? { core: true } : {}) };
+  // Where the value stands on a figure's sheet: a short heading, and for a skill the value it is rolled with.
+  const group = str(raw.group, 40);
+  const base = raw.base ? slug(raw.base) : "";
+  const trait = { id, name, form, min, max, start, who: str(raw.who, 200), text: str(raw.text, 600), origin, ...(raw.core === true ? { core: true } : {}), ...(group ? { group } : {}), ...(base && base !== id ? { base } : {}) };
   world.traits.push(trait);
   return trait;
 }
@@ -281,6 +295,7 @@ export function normalizeRules(world, raw) {
   // The values the premise gave the figure stay, as supplies the figure starts with.
   for (const s of world.premise.stats) addTrait(world, { ...s, form: "vorrat", who: "die Spielfigur" }, "premise");
   for (const t of list(raw.traits).slice(0, 40)) addTrait(world, t, "rules");
+  settleBases(world);
   for (const r of list(raw.rules || raw.procedures).slice(0, 10)) addRule(world, r, "rules");
   if (!world.rules.length) throw new ShapeError('"rules" braucht mindestens ein Verfahren mit "name" und "how".');
   if (!world.rules.some((r) => r.known)) world.rules[0].known = true;
@@ -520,7 +535,7 @@ function gameView(world, open) {
     figure: g.figure,
     knowledge: g.knowledge,
     place: g.place,
-    clock: { unit: g.clock.unit, segment: g.clock.segment, segments: SEGMENTS, label: `${unit} ${g.clock.unit}`, horizon: world.premise.time.horizon },
+    clock: { unit: g.clock.unit, segment: g.clock.segment, part: g.clock.part || 0, segments: SEGMENTS, span: world.premise.time.segment || "", label: `${unit} ${g.clock.unit}`, horizon: world.premise.time.horizon },
     turn: g.turn,
     scene: g.scene.n,
     items: g.story.slice(-80).map((item) => (item.text ? { ...item, text: open(item.text) } : item)),
@@ -615,7 +630,7 @@ export function playerView(world, { common = false } = {}) {
         holder: e.holder && knownIds.has(e.holder) ? e.holder : null,
         history: (e.history || []).filter((h) => h.known).map((h) => ({ unit: h.unit, text: open(h.text) })),
       })),
-    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text, who, origin, core }) => ({ id, name, form, min, max, text, who: who || "", core: core === true || origin === "premise" })),
+    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text, who, origin, core, group, base }) => ({ id, name, form, min, max, text, who: who || "", core: core === true || origin === "premise", group: group || "", base: base || "" })),
     rules: (world.rules || []).filter((r) => r.known && (!blank || r.general)).map((r) => ({ id: r.id, name: r.name, general: r.general, when: r.when, uses: r.uses || [], how: r.how, outcomes: r.outcomes, status: r.status, look: r.look || null })),
     // What can be learned or had in this world, as far as the figure knows of it.
     abilities: (world.abilities || []).filter((a) => a.known && !blank).map((a) => ({ ...abilityView(world, a), uses: a.uses ? { max: a.uses.max, per: a.uses.per } : null, who: a.who || "" })),

@@ -80,7 +80,7 @@ Ein einziges JSON-Objekt mit genau diesen Feldern:
   "tone": "zwei bis drei Sätze Anweisung an den späteren Erzähler: Stimme, Rhythmus, Wortwahl und was er meidet",
   "naming": "wie Namen in dieser Welt klingen und gebildet werden, mit sechs Beispielen",
   "scale": {"space": "ein Halbsatz", "time": "ein Halbsatz"},
-  "time": {"unit": "Einzahl", "unitPlural": "Mehrzahl", "horizon": 12, "start": "wann die Geschichte einsetzt, in den Worten der Welt"},
+  "time": {"unit": "Einzahl", "unitPlural": "Mehrzahl", "horizon": 12, "segment": "wie lange ein Sechstel dieser Einheit ungefähr dauert, in gewöhnlichen Worten (etwa «vier Stunden», «ein Tag», «zwei Monate»)", "start": "wann die Geschichte einsetzt, in den Worten der Welt"},
   "pressure": {"name": "zwei bis vier Wörter", "text": "zwei Sätze"}
 }`;
 }
@@ -233,6 +233,9 @@ export const VALUE_FORMS = `- stufe: wie gut jemand etwas kann oder wie viel etw
 - leiste: etwas, das sich in Abschnitten füllt und bei einer Marke etwas auslöst (Erfahrung, Verdacht, Fortschritt)
 - merkmal: ein Stichwort ohne Zahl (Art, Herkunft, Eigenart), das Verfahren abfragen können`;
 
+/** How the narrator measures time: by what happened in the world, never by the fact that the player acted. */
+export const TIME_HELP = `eine Zeiteinheit der Welt hat sechs Abschnitte, und die Lage sagt, wie lange ein Abschnitt hier dauert. Miss daran, wie lange das Erzählte in der Welt gedauert hat, nie daran, dass gehandelt wurde. Ein Gedanke, ein Blick, eine Frage und ihre Antwort, ein Griff: 0. Was merklich dauert, aber keinen Abschnitt füllt (ein Gespräch, ein Raum, den man durchsucht, ein Weg durchs Dorf): der Bruchteil, der es ist (0.05, 0.1, 0.25, 0.5); das Programm zählt die Bruchteile zusammen. Ganze Abschnitte (1, 2, 3 und mehr) nur, wenn wirklich so viel Zeit vergeht: ein weiter Weg, eine lange Arbeit, Warten, Schlaf, oder was ein Verfahren als Preis nennt. So bleibt der Figur Raum, sich umzusehen, zu überlegen und zu reagieren. Ist ein Abschnitt sehr lang (Wochen, Monate, Jahre), kostet eine ganze Szene oft 0; dort geht die Zeit in Sprüngen weiter, wenn eine Szene endet oder die Figur etwas Langes unternimmt. Die Zeit steht aber nie lange still, und du treibst sie mit: Wer verweilt, immer weiter fragt oder sucht, verbraucht sie in kleinen Stücken. Sagt die Lage, dass seit mehreren Schritten keine Zeit vergangen ist, dann lass jetzt vergehen, was sich angesammelt hat (bei sehr langen Abschnitten: führe die Szene zu einem Ende, damit der nächste Sprung kommen kann), und zeig in der Erzählung, dass die Welt inzwischen weitergeht (das Licht wandert, jemand bricht auf, eine Glocke schlägt, eine Frist rückt näher). Ohne diese Zeile vergeht keine Zeit.`;
+
 export const TABLE_HELP = `- würfeln: beliebige Würfel (Anzahl und Seiten), dazu Werte und Zuschläge, gegen eine feste Zahl oder gegen einen Gegenwurf; auch zwei Würfel, von denen der höhere oder der niedrigere zählt
 - vergleichen: kein Zufall; ein Wert gegen eine Schwelle oder gegen den Wert eines anderen
 - einsetzen: einen Vorrat zahlen, um etwas sicher zu bekommen oder ein Verfahren zu verbessern
@@ -248,6 +251,16 @@ export const PLAIN_PLAY = `Die Geschichte darf eigen und erzählerisch sein. Die
 - Kein Bild, keine Umschreibung, kein Wortspiel, kein veraltetes oder mundartliches Wort und kein Ausruf als Name. Also nicht „Stimme" für Charisma, nicht „Mark" für Lebenspunkte, nicht „Zupacken" für Stärke, nicht „Hände hoch" für eine Abstimmung.
 - Ein eigener Name nur für etwas, das es so nur in dieser Welt gibt und wofür es keine eingeführte Bezeichnung gibt. Auch er sagt, was gemessen oder geregelt wird: „Ansehen bei der Zunft", „Reise über den Pass". Eine Währung darf heissen, wie sie in der Welt heisst (Taler, Schillinge); ihr Text beginnt dann mit „Geld".
 - Texte: erklärend, knapp und nüchtern. Der erste Satz sagt in gewöhnlichen Worten, was es ist und wofür man es braucht. Danach nur, was man zum Spielen wissen muss: was die Zahlen bedeuten, was es kostet, was an den Grenzen geschieht. Keine Stimmung, keine Bilder, keine Beispiele im Erzählton, keine Anspielung auf die Geschichte, die jemand ohne Vorwissen nicht versteht.`;
+
+/** Where a value stands on a figure's sheet. The page draws each value by its form; the world only says where it belongs. */
+export const SHEET_HELP = `Das Programm zeigt die Werte einer Figur als Bogen, gegliedert nach Überschriften. Gib jedem Wert in "group" die Überschrift, unter der man ihn sucht:
+- „Kernwerte": was die Spielfigur ständig im Blick hat (Lebenspunkte, Rüstungsklasse oder Verteidigung, Geld, Ausdauer, Mana, Proviant).
+- „Eigenschaften": die Grundwerte, die jede Figur hat (Stärke, Geschicklichkeit, Charisma und so weiter).
+- „Fertigkeiten": was jemand gelernt hat und üben kann.
+- „Ansehen": wie jemand bei anderen steht (Ruf, Vertrauen, Stand bei einer Gruppe).
+- „Fortschritt": Stufe und Erfahrung.
+Eine andere Überschrift nur für Werte, die in keine davon passen (etwa „Schiff" für die Werte eines Schiffs oder „Verhandlung" für eine Leiste, die nur dort zählt); sie ist ein gewöhnliches Wort, und unter jeder stehen möglichst mehrere Werte.
+"base": bei einer Fertigkeit die id der Eigenschaft, mit der sie meistens zusammen gewürfelt oder gerechnet wird; sonst null.`;
 
 const CLASSIC_RULES = `## Regelbasis: vertraut
 Diese Welt wird auf einem vertrauten Gerüst gespielt, wie man es von Rollenspielen am Tisch kennt. Es ist bewährt und deckt das meiste ab, also ist es dein Ausgangspunkt und keine Vorschrift: Übernimm, was zu diesem Abenteuer passt, mit seinen gewöhnlichen Namen; lass weg, was hier keinen Sinn hat; pass an oder ergänze, wo diese Welt es verlangt. Es dürfen mehr oder weniger Werte sein als unten genannt. Nur eines gilt immer: Erfinde nichts neu, was es unter einem geläufigen Namen schon gibt.
@@ -290,8 +303,11 @@ ${world.seed.play === "classic" ? CLASSIC_RULES : FREE_RULES}
 ## Namen und Texte der Spielweise
 ${PLAIN_PLAY}
 
+## Der Bogen einer Figur
+${SHEET_HELP}
+
 ## Die Uhr führt das Programm
-Die Zeit dieser Welt zählt in ${p.time?.unitPlural || "Zeiteinheiten"}. Jede Einheit hat sechs Abschnitte; der Erzähler sagt bei jeder Handlung, wie viele sie kostet, und wenn eine Einheit um ist, geschieht, was im Kalender fällig war. Führe darum keinen eigenen Wert ein, der Tage, Stunden oder vergangene Zeit zählt. Wo ein Verfahren Zeit kostet oder an eine Frist gebunden ist, nenne Abschnitte oder ganze Einheiten (eine kurze Rast etwa 1 Abschnitt, eine lange 3).
+Die Zeit dieser Welt zählt in ${p.time?.unitPlural || "Zeiteinheiten"}. Jede Einheit hat sechs Abschnitte${p.time?.segment ? ` (ein Abschnitt dauert etwa: ${p.time.segment})` : ""}. Der Erzähler misst bei jedem Schritt, wie viel Zeit in der Welt wirklich vergangen ist: bei einem Blick oder einem Wortwechsel keine, bei Kürzerem einen Bruchteil eines Abschnitts, den das Programm aufsummiert; und er lässt sie weitergehen, wenn die Figur verweilt. Wenn eine Einheit um ist, geschieht, was im Kalender fällig war. Führe darum keinen eigenen Wert ein, der Tage, Stunden oder vergangene Zeit zählt. Wo ein Verfahren Zeit kostet oder an eine Frist gebunden ist, nenne Abschnitte oder ganze Einheiten (eine kurze Rast etwa 1 Abschnitt, eine lange 3).
 
 ## Die Welt
 ${json({ title: p.title, pitch: p.pitch, tone: p.tone, scale: p.scale, time: p.time, pressure: p.pressure, kinds: p.kinds.map((k) => ({ id: k.id, plural: k.plural, form: k.form, text: k.text })) })}
@@ -315,7 +331,7 @@ Entscheide, ob es in dieser Welt etwas gibt, das manche können und andere nicht
 ## Ausgabe
 Ein einziges JSON-Objekt mit genau diesen Feldern:
 {
-  "traits": [{"id": "kurz-und-klein", "name": "Name", "form": "stufe", "min": 0, "max": 5, "start": 2, "core": false, "who": "wer diesen Wert hat", "text": "ein bis zwei nüchterne Sätze: was er ist, wofür man ihn braucht und was an seinen Grenzen geschieht"}],
+  "traits": [{"id": "kurz-und-klein", "name": "Name", "form": "stufe", "min": 0, "max": 5, "start": 2, "core": false, "group": "Fertigkeiten", "base": "id der zugehörigen Eigenschaft oder null", "who": "wer diesen Wert hat", "text": "ein bis zwei nüchterne Sätze: was er ist, wofür man ihn braucht und was an seinen Grenzen geschieht"}],
   "rules": [{"id": "kurz-und-klein", "name": "Name", "general": false, "known": true, "when": "ein Satz: wann es gilt", "uses": ["ids der Werte"], "how": "drei bis sechs Sätze: der genaue Ablauf mit Zahlen", "outcomes": ["jeder mögliche Ausgang als ein Satz"], "look": "ein Stichwort"}],
   "abilities": [{"id": "kurz-und-klein", "name": "Name", "mode": "active", "when": "wenige Wörter: wann es einsetzbar ist oder wirkt", "text": "ein bis zwei Sätze: was es genau bewirkt, mit Zahlen", "cost": {"trait": "id eines Vorrats", "amount": 1}, "price": "ein Preis, der keine Zahl ist", "uses": {"max": 2, "per": "wodurch die Einsätze zurückkommen"}, "rule": "id eines Verfahrens", "who": "wer es hat oder wie man dazu kommt", "known": true}]
 }

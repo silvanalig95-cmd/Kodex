@@ -209,7 +209,7 @@ export function readGame(world) {
   if (!g || typeof g !== "object") return null;
   const c = g.clock && typeof g.clock === "object" ? g.clock : null;
   const unitName = world.premise?.time?.unit || "";
-  const clock = c ? { unit: Number(c.unit) || 1, segment: Number(c.segment) || 0, segments: Number(c.segments) || 0, label: text(c.label) || `${unitName} ${Number(c.unit) || 1}`.trim() } : null;
+  const clock = c ? { unit: Number(c.unit) || 1, segment: Number(c.segment) || 0, part: Math.min(0.99, Math.max(0, Number(c.part) || 0)), segments: Number(c.segments) || 0, span: text(c.span), label: text(c.label) || `${unitName} ${Number(c.unit) || 1}`.trim() } : null;
   return {
     figure: text(g.figure) || null,
     place: text(g.place) || null,

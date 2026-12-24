@@ -302,6 +302,45 @@ test("values, states, rules and kinds can appear, change and fall away during pl
   assert.ok(notes.includes("Neuer Wert: Handgriff") && notes.includes("Neue Regel: Netzflicken") && notes.includes("Neu im Kodex: Hafenamt"));
 });
 
+test("time follows what happens, not that something was done", async () => {
+  const t = await setup();
+  await t.begin();
+  const step = (effects) => `@ruling {"kind":"plain"}\n@text\nEs geschieht.\n@effects\n${effects}`;
+  const clock = () => ({ ...t.world.game.clock });
+  assert.deepEqual(clock(), { unit: 1, segment: 0 });
+
+  // A glance, and a step that names no time at all: nothing passes.
+  t.script.push(step(`{"op":"time","segments":0}`), step(`{"op":"fact","entry":"figur","text":"Du hast dich umgesehen."}`));
+  await t.play.act(t.world, "Ich sehe mich um.", t.emit);
+  await t.play.act(t.world, "Ich denke nach.", t.emit);
+  assert.deepEqual(clock(), { unit: 1, segment: 0 }, "an input alone moves no clock");
+  assert.ok(!/keine Zeit vergangen/.test(t.prompts.at(-1).prompt), "two quiet steps are room to look around");
+  t.script.push(step(`{"op":"time","segments":0}`), step(`{"op":"time","segments":0}`));
+  await t.play.act(t.world, "Ich frage weiter.", t.emit);
+  await t.play.act(t.world, "Ich frage noch einmal.", t.emit);
+  assert.match(t.prompts.at(-1).prompt, /Seit \d Schritten ist keine Zeit vergangen/, "after a few, the narrator is told to move time along");
+
+  // Shorter things are kept as fractions and add up to a segment.
+  t.script.push(step(`{"op":"time","segments":0.25}`), step(`{"op":"time","segments":0.5}`), step(`{"op":"time","segments":0.25}`));
+  await t.play.act(t.world, "Ich rede lange mit Anna.", t.emit);
+  assert.deepEqual(clock(), { unit: 1, segment: 0, part: 0.25 });
+  assert.equal(playerView(t.world).game.clock.part, 0.25);
+  await t.play.act(t.world, "Ich durchsuche den Turm.", t.emit);
+  assert.deepEqual(clock(), { unit: 1, segment: 0, part: 0.75 });
+  await t.play.act(t.world, "Ich gehe zum Hafen zurück.", t.emit);
+  assert.deepEqual(clock(), { unit: 1, segment: 1 }, "three short things made one segment");
+
+  // A long stretch carries the fraction along, and nonsense passes no time.
+  t.script.push(step(`{"op":"time","segments":0.4}`), step(`{"op":"time","segments":2}`), step(`{"op":"time","segments":"viel"}\n{"op":"time","segments":-3}`));
+  await t.play.act(t.world, "Ich warte kurz.", t.emit);
+  await t.play.act(t.world, "Ich wandere um die Bucht.", t.emit);
+  assert.deepEqual(clock(), { unit: 1, segment: 3, part: 0.4 });
+  await t.play.act(t.world, "Ich warte.", t.emit);
+  assert.deepEqual(clock(), { unit: 1, segment: 3, part: 0.4 });
+  assert.match(t.prompts.at(-1).prompt, /Abschnitt 4 von 6, davon 40 % vergangen/, "the narrator is told how far the segment has gone");
+  assert.match(t.prompts.at(-1).system, /nie daran, dass gehandelt wurde/, "and how to measure");
+});
+
 test("the calendar does not wait", async () => {
   const t = await setup();
   await t.begin();

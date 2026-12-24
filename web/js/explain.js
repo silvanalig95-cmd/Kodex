@@ -123,6 +123,9 @@ export function ruleTip(book, id) {
 }
 
 /** The clock in the story window's header. */
+/** How far the running segment has gone, in words; nothing while it has barely begun. */
+const partWords = (part) => (part >= 0.7 ? ", fast vorbei" : part >= 0.4 ? ", etwa zur Hälfte vorbei" : part >= 0.15 ? ", ein Stück weit vorbei" : "");
+
 export function clockTip(book) {
   return () => {
     const c = book.game?.clock;
@@ -131,8 +134,9 @@ export function clockTip(book) {
     const horizon = Number(c.horizon ?? time.horizon) || 0;
     return [
       ...head(c.label, "Die Zeit dieser Welt"),
-      c.segments > 0 && lead("Jetzt", `Abschnitt ${c.segment + 1} von ${c.segments}`),
-      para(`«${unitOf(book)}» ist die Zeiteinheit dieser Welt.${c.segments > 0 ? ` Sie hat ${c.segments} Abschnitte; was deine Figur tut, verbraucht davon.` : ""}`),
+      c.segments > 0 && lead("Jetzt", `Abschnitt ${c.segment + 1} von ${c.segments}${partWords(c.part)}`),
+      para(`«${unitOf(book)}» ist die Zeiteinheit dieser Welt.${c.segments > 0 ? ` Sie hat ${c.segments} Abschnitte${c.span ? `; ein Abschnitt dauert etwa ${c.span.replace(/[.\s]+$/, "")}` : ""}.` : ""}`),
+      para("Die Zeit vergeht mit dem, was geschieht, nicht mit jeder Eingabe: Ein Blick, ein Gedanke oder ein Wortwechsel kostet nichts, ein weiter Weg oder eine lange Arbeit viel. Kürzeres zählt anteilig."),
       para("Ist eine Einheit um, beginnt die nächste, und was im Kalender für sie fällig war, geschieht: mit deiner Figur oder ohne sie."),
       horizon > 0 && para(`Der Kalender dieser Welt ist für etwa ${horizon} Einheiten geschrieben.`),
     ];

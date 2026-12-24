@@ -123,8 +123,13 @@ Ein Zug:
 
 Was sonst gilt:
 
-- **Die Welt wartet nicht.** Jede Zeiteinheit der Welt hat sechs Abschnitte. Ist sie um, geschieht,
-  was im Kalender fällig war, mit dir oder ohne dich.
+- **Die Zeit folgt dem Geschehen, nicht deinen Eingaben.** Jede Zeiteinheit der Welt hat sechs
+  Abschnitte, und die Welt sagt, wie lange einer dauert. Der Erzähler misst bei jedem Schritt, wie
+  viel Zeit in der Welt wirklich vergangen ist: Ein Blick, ein Gedanke oder ein Wortwechsel kostet
+  nichts, Kürzeres einen Bruchteil eines Abschnitts (das Programm zählt die Bruchteile zusammen),
+  ein weiter Weg oder eine lange Arbeit mehrere Abschnitte. Ohne Angabe vergeht keine Zeit.
+- **Die Welt wartet nicht.** Ist eine Zeiteinheit um, geschieht, was im Kalender fällig war, mit
+  dir oder ohne dich.
 - **Die Welt ist dir voraus.** Zwischen den Zügen schreibt der Erzähler im Hintergrund fest, was
   hinter dem liegt, was deine Figur kennt: Nachbarorte, Leute, Dinge, gelegentlich ein Ereignis im
   Kalender. Es gilt von da an und bleibt versiegelt, bis du darauf stösst. Das geschieht nach der
@@ -138,6 +143,15 @@ Was sonst gilt:
   keines. Können wird gelernt, verändert sich und geht verloren. Einsetzen darfst du es frei und
   einfallsreich; das Programm zieht die Kosten ab und zählt die Einsätze, und wenn sie nicht
   reichen, geht es nicht. Was andere können, erfährst du erst im Spiel.
+- **Der Bogen einer Figur.** Im Eintrag einer Figur stehen ihre Werte gegliedert: Stufe und
+  Erfahrung beim Namen, darunter Kernwerte (Lebenspunkte als Balken), Eigenschaften als Kacheln,
+  Fertigkeiten mit ihrer Eigenschaft und Punkten (Ungeübtes eingeklappt), Ansehen als Skala,
+  Zustände und Können als Karten. Die Überschriften gibt die Spielweise der Welt vor
+  (`group` an jedem Wert, `base` an einer Fertigkeit); die Seite wählt die Darstellung nach Form
+  und Spanne. Welten, die vor dieser Gliederung geschrieben wurden, zeigen die Werte als Liste.
+- **Neues ohne Zähler.** Das Menü zeigt keine Zahlen. Was seit dem letzten Blick dazukam, trägt in
+  Kodex, Personen, Orten, Gepäck, Aufgaben und Chronik das Wort «neu»; hast du ein Register
+  angesehen, verschwinden seine Marken mit dem nächsten Zug.
 - **Alles erklärt sich.** Werte, Zustände, Können, Verfahren und die Zeichen des Programms zeigen
   beim Überfahren, beim Antippen und mit der Tastatur, was sie bedeuten und was sie bewirken.
 - **Hart, aber gerecht.** Ein Tod kommt nicht aus dem Nichts. Der Erzähler sagt Lebensgefahr an,

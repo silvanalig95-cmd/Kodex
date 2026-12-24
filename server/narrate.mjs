@@ -4,7 +4,7 @@
 // tells the story, and reports what changed. It never rolls and never keeps the books.
 // The texts are German because the game is; they say why as well as what.
 
-import { PLAIN_PLAY, STYLE_RULE, TABLE_HELP, VALUE_FORMS } from "./prompts.mjs";
+import { PLAIN_PLAY, STYLE_RULE, TABLE_HELP, TIME_HELP, VALUE_FORMS } from "./prompts.mjs";
 import { dueEvents, figureOf, valueOf } from "./game.mjs";
 import { abilityLine, SEGMENTS, shownName, styleOf } from "./world.mjs";
 
@@ -55,7 +55,7 @@ Genau in dieser Reihenfolge. Jede Zeile, die mit @ beginnt, steht für sich.
 @text
 Die Erzählung.
 @effects
-{"op":"time","segments":1}
+{"op":"time","segments":0}
 {"op":"reveal","entry":"kennung","facts":["f2"],"how":"heard","from":"kennung"}
 @ask {"kind":"roll","label":"…","rolls":[{"label":"Du","dice":"1d20"}],"target":12}
 @options ["Den Schlüssel einstecken","Zum Turm aufbrechen"]
@@ -70,7 +70,7 @@ Die Erzählung.
 
 ## Folgen (für @effects)
 Zeit, in jeder Antwort mit @effects genau einmal:
-{"op":"time","segments":1}   Eine Zeiteinheit der Welt hat ${SEGMENTS} Abschnitte. Ein Wortwechsel oder ein Blick: 0. Eine Unternehmung: 1 bis 2. Ein weiter Weg, eine lange Arbeit: 3 bis ${SEGMENTS}.
+{"op":"time","segments":0}   wie viel Zeit in der Welt vergangen ist, gemessen in Abschnitten; ${TIME_HELP}
 Ort:
 {"op":"move","to":"kennung"}
 Wissen (stand schon geschrieben, die Figur erfährt es jetzt):
@@ -85,7 +85,7 @@ Neues (stand noch nirgends und widerspricht nichts Geschriebenem):
 {"op":"question","entry":"kennung","text":"eine offene Frage der Figur"}   mit "answered":true ist sie erledigt
 Werte und Zustände (ohne "entry" ist die Spielfigur gemeint):
 {"op":"value","trait":"kennung","by":-2,"why":"kurzer Grund"}   oder "to":5; bei Merkmalen "to":"Wort"; "known":true, wenn die Figur den Wert eines anderen kennt
-{"op":"trait","name":"Schwimmen","form":"stufe","min":0,"max":5,"text":"ein nüchterner Satz: was er ist und wofür man ihn braucht"}   ein Wert, den es noch nicht gab
+{"op":"trait","name":"Schwimmen","form":"stufe","min":0,"max":5,"group":"Fertigkeiten","base":"id der zugehörigen Eigenschaft oder null","text":"ein nüchterner Satz: was er ist und wofür man ihn braucht"}   ein Wert, den es noch nicht gab; "group" ist die Überschrift auf dem Bogen, wenn möglich eine, die Werte dieser Welt schon tragen
 {"op":"bounds","trait":"kennung","max":6,"why":"…"}   die Grenzen eines Wertes ändern sich, mit "entry" nur für einen Eintrag
 {"op":"state","name":"Gequetschte Rippen","text":"was es ist, in einem nüchternen Satz","effect":"was es im Spiel bewirkt, mit Zahl wo möglich","until":"wodurch es endet","tone":"harm","grade":2}   Verletzung, Krankheit, Gemütslage, Gunst, Makel; "tone": harm (schadet), help (nützt) oder mark (zeichnet nur); "grade" 1 leicht bis 3 schwer
 {"op":"state-end","state":"kennung","why":"…"}
@@ -159,6 +159,9 @@ function valuesLine(world, entry) {
   return parts.filter(Boolean).join("; ");
 }
 
+/** How long the clock has stood still, for the narrator: after a few steps it is time to let some pass. */
+const stillWords = (g) => { const still = g.turn - (g.timeAt ?? g.turn); return still >= 3 ? ` Seit ${still} Schritten ist keine Zeit vergangen.` : ""; };
+
 export function entryBlock(world, e) {
   const kind = world.premise.kinds.find((k) => k.id === e.kind);
   const tag = e.known ? `bekannt${e.seenAs ? ` als „${e.seenAs}“, Name unbekannt` : ""}` : e.common ? "Allgemeinwissen, der Figur unbekannt" : "versiegelt";
@@ -182,7 +185,7 @@ export function renderWorld(world) {
     (r) =>
       `### ${r.id} · ${r.name}${r.general ? " [Grundregel]" : ""} [${r.known ? "bekannt" : "der Figur unbekannt"}]${r.status === "active" ? "" : r.status === "suspended" ? " [AUSSER KRAFT]" : " [GILT NICHT MEHR]"}\nWann: ${r.when}\nAblauf: ${r.how}\nAusgänge:\n${bullet(r.outcomes)}`,
   );
-  const traits = world.traits.map((t) => `- ${t.id} · ${t.name} (${t.form}${t.form === "merkmal" ? "" : `, ${t.min} bis ${t.max}`}): ${t.text}${t.who ? ` Wer: ${t.who}.` : ""}`);
+  const traits = world.traits.map((t) => `- ${t.id} · ${t.name} (${t.form}${t.form === "merkmal" ? "" : `, ${t.min} bis ${t.max}`}${t.group ? `; steht unter „${t.group}"` : ""}): ${t.text}${t.who ? ` Wer: ${t.who}.` : ""}`);
   const events = world.events.map(
     (e) => `- ${e.id} · ${p.time.unit} ${e.when}: ${e.title} [${e.status === "open" ? "abwendbar" : "geschieht in jedem Fall"}] [${e.known ? "bekannt" : "der Figur unbekannt"}]${e.done ? ` [GESCHEHEN in ${p.time.unit} ${e.done.unit}]` : ""} ${e.text}${e.outcome ? ` Ausgang: ${e.outcome}` : ""}`,
   );
@@ -232,7 +235,7 @@ function figureBlock(world) {
   const things = world.entries.filter((e) => e.holder === f.id);
   const due = dueEvents(world);
   return [
-    `Zeit: ${world.premise.time.unit} ${g.clock.unit} von etwa ${world.premise.time.horizon}, Abschnitt ${g.clock.segment + 1} von ${SEGMENTS}.`,
+    `Zeit: ${world.premise.time.unit} ${g.clock.unit} von etwa ${world.premise.time.horizon}, Abschnitt ${g.clock.segment + 1} von ${SEGMENTS}${g.clock.part ? `, davon ${Math.round(g.clock.part * 100)} % vergangen` : ""}. ${world.premise.time.segment ? `Ein Abschnitt dauert hier etwa: ${world.premise.time.segment}.` : `Wie lange ein Abschnitt dauert, ergibt sich aus dieser Welt und ihren Verfahren; schätze es und bleib dabei.`}${stillWords(g)}`,
     `Ort: ${place ? `${place.id} · ${place.name}` : "(noch keiner)"}`,
     `Spielfigur: ${f.id} · ${f.name}${f.unnamed ? " (noch ohne Namen)" : ""}`,
     `Vorwissen: ${KNOWLEDGE_WORDS[g.knowledge]}`,

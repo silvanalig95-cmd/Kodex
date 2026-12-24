@@ -3,7 +3,7 @@
 // All text that comes from a world or from the player is put on the page as text, never as markup.
 
 import { loadDesk, loadWorld, saveDesk } from "./api.js";
-import { formOf, newsBetween, readBook } from "./book.js";
+import { formOf, newsBetween, noNews, readBook, REGISTERS, seenIn } from "./book.js";
 import { createDesk, MAIN } from "./desk.js";
 import { confirmDialog, h, line, LINES } from "./dom.js";
 import { KodexFenster as F } from "./fenster.js";
@@ -58,6 +58,7 @@ function seedOf(id) {
 }
 
 /** The desk as stored, made safe to use. Keys this page does not know are kept as they are. */
+const ids = (x) => (Array.isArray(x) ? x.filter((v) => typeof v === "string") : []);
 function readDesk(raw, world) {
   const d = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const k = d.karte && typeof d.karte === "object" ? d.karte : {};
@@ -69,9 +70,12 @@ function readDesk(raw, world) {
       art: LANDSCAPES.some(([key]) => key === k.art) ? k.art : guessLandscape(world.premise),
       orte: spots.map((o) => ({ id: o.id, name: String(o.name || ""), typ: String(o.typ || "stadt"), x: o.x, y: o.y })),
     },
+    // What is new since the registers were last looked at. It is marked inside them, never counted on the menu.
     neu: {
-      entries: Array.isArray(d.neu?.entries) ? d.neu.entries.filter((x) => typeof x === "string") : [],
-      menus: d.neu?.menus && typeof d.neu.menus === "object" ? Object.fromEntries(Object.entries(d.neu.menus).filter(([, n]) => Number.isFinite(n) && n > 0)) : {},
+      entries: ids(d.neu?.entries),
+      threads: ids(d.neu?.threads),
+      events: ids(d.neu?.events),
+      lines: Number.isInteger(d.neu?.lines) && d.neu.lines > 0 ? d.neu.lines : 0,
     },
     thema: isTheme(d.thema) ? d.thema : null,
     // Whether the long text about the world is open, and how much the world shows of itself beforehand.
@@ -141,14 +145,20 @@ function setWorld(world, items = []) {
   // A game that has only just begun, or a new figure, starts with a clean slate of news.
   const sameFigure = before.game && book.game && before.game.figure === book.game.figure;
   if (!book.full && !before.full) {
-    if (!sameFigure) session.data.neu = { entries: [], menus: {} };
+    if (!sameFigure) session.data.neu = noNews();
     else {
+      const neu = session.data.neu;
+      // What a register has shown as new stays marked until the story moves on.
+      for (const id of REGISTERS) if (session.seen.has(id) || desk.isVisible(id)) seenIn(id, neu, before);
       const news = newsBetween(before, book);
-      const fresh = new Set(session.data.neu.entries);
+      const fresh = new Set(neu.entries);
       for (const id of news.entries) if (!desk.isVisible(`eintrag:${id}`)) fresh.add(id);
-      session.data.neu.entries = [...fresh].filter((id) => book.byId.has(id));
-      for (const [menu, n] of Object.entries(news.menus)) if (!desk.isVisible(menu)) session.data.neu.menus[menu] = (session.data.neu.menus[menu] || 0) + n;
+      neu.entries = [...fresh].filter((id) => book.byId.has(id));
+      neu.threads = [...new Set([...neu.threads, ...news.threads])];
+      neu.events = [...new Set([...neu.events, ...news.events])];
+      neu.lines += news.lines;
     }
+    session.seen = new Set(REGISTERS.filter((id) => desk.isVisible(id)));
     queueSave();
   }
   applyWorldTheme();
@@ -198,6 +208,7 @@ function worldContext() {
   return {
     book: () => session.book,
     isNew: (id) => session.data.neu.entries.includes(id),
+    news: () => session.data.neu,
     open: (id, opt) => desk.open(id, opt),
     showPlace,
     theme: {
@@ -236,7 +247,7 @@ async function showWorld(route) {
   if (world.status !== "ready") { location.replace(`#/w/${encodeURIComponent(route.id)}/entstehung`); return; }
   leaveWorld();
   const data = readDesk(stored, world);
-  session = { id: world.id, book: bookOf(world, data), data, lastEntry: null };
+  session = { id: world.id, book: bookOf(world, data), data, lastEntry: null, seen: new Set() };
   const ctx = worldContext();
   session.story = createStory(ctx);
   session.map = createMapView({ book: ctx.book, map: () => session.data.karte, saveMap: queueSave });
@@ -251,16 +262,14 @@ async function showWorld(route) {
     exists: (id) => session.windows.exists(id),
     describe: (id) => session.windows.describe(id),
     content: (id) => (id === MAIN ? session.story : id === "karte" ? session.map.content() : session.windows.content(id)),
-    badge: (id) => session.data.neu.menus[id] || 0,
     onLayout: (layout) => remember(layoutKey(session.id), layout),
     onOpen(id) {
-      const had = session.data.neu.menus[id];
-      delete session.data.neu.menus[id];
+      if (REGISTERS.includes(id)) session.seen.add(id);
       const entry = id.startsWith("eintrag:") ? id.slice(8) : null;
       if (entry) session.lastEntry = entry;
       const wasNew = entry && session.data.neu.entries.includes(entry);
       if (wasNew) session.data.neu.entries = session.data.neu.entries.filter((x) => x !== entry);
-      if (had || wasNew) { queueSave(); queueMicrotask(() => desk.refresh("kodex", "personen", "orte")); }
+      if (wasNew) { queueSave(); queueMicrotask(() => desk.refresh("kodex", "personen", "orte", "gepaeck")); }
     },
   });
   noteRules(session.book.rules, session.id);

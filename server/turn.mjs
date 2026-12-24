@@ -441,6 +441,7 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       if (g.todo) throw new PlayError("owed", "Der letzte Zug ist noch nicht zu Ende erzählt.");
       const action = str(text, 1200);
       if (!action) throw new PlayError("empty", "Es fehlt, was die Figur tut.");
+      g.timeAt ??= g.turn; // a game from before the clock followed the story starts counting now
       g.turn += 1;
       const offered = g.options;
       g.options = [];

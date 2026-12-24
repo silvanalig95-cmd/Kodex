@@ -9,7 +9,7 @@
 
 import { mapRefs } from "../web/js/refs.js";
 import { FORMS } from "../web/js/vocab.js";
-import { abilityLine, addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, shapeAbility, shownName, slug, str, tally, uniqueId } from "./world.mjs";
+import { abilityLine, addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, settleBases, shapeAbility, shownName, slug, str, tally, uniqueId } from "./world.mjs";
 
 export const KNOWLEDGE = ["little", "some", "much"];
 /** How hard the world is on the figure. The player chooses at the start of a game. */
@@ -156,6 +156,7 @@ export function startGame(world, { role, text, name, knowledge, difficulty, answ
     started: before ? before.clock.unit : 1,
     clock: before ? { ...before.clock } : { unit: 1, segment: 0 },
     turn: 0,
+    timeAt: 0, // the turn in which time last passed
     seq: 0,
     scene: { n: 1, unit: before ? before.clock.unit : 1, from: 0 },
     base: null, // the world as it was last written out for the narrator, and where the log stood then
@@ -254,9 +255,23 @@ function finishEvent(world, event, { text, known, auto } = {}) {
   record(world, `Kalender: „${event.title}“ ist geschehen${auto ? " (ohne die Spielfigur)" : ""}.${event.outcome ? " " + event.outcome : ""}`, { known: event.known });
 }
 
+/** How much time an action took, in segments: nothing, a fraction, or several. Without a number, none. */
+export function timeOf(raw) {
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.min(2 * SEGMENTS, Math.max(0, Math.round(n * 100) / 100)) : 0;
+}
+
 function passTime(world, segments, notes) {
   const g = world.game;
-  g.clock.segment += segments;
+  // Time follows what happened, not that something was done: a glance costs nothing, and what
+  // takes less than a segment is kept as a fraction until the fractions make one.
+  const total = Math.round(((g.clock.part || 0) + segments) * 100) / 100;
+  const whole = Math.floor(total);
+  const part = Math.round((total - whole) * 100) / 100;
+  if (part > 0) g.clock.part = part; else delete g.clock.part;
+  // When time last moved: the narrator is told how long it has stood still, and moves it along.
+  if (segments > 0) g.timeAt = g.turn;
+  g.clock.segment += whole;
   while (g.clock.segment >= SEGMENTS) {
     g.clock.segment -= SEGMENTS;
     // What was due and has not happened happens now: the world does not wait.
@@ -361,7 +376,7 @@ export function valueOf(world, entry, trait) {
 
 const OPS = {
   time(world, op, notes) {
-    passTime(world, int(op.segments, 0, 2 * SEGMENTS, 1), notes);
+    passTime(world, timeOf(op.segments), notes);
   },
 
   move(world, op, notes) {
@@ -470,6 +485,7 @@ const OPS = {
   trait(world, op, notes) {
     const before = (world.traits || []).length;
     const trait = addTrait(world, op, "play") || refuse('"name" fehlt.');
+    settleBases(world);
     if (world.traits.length > before) {
       record(world, `Neuer Wert: ${trait.name} (${trait.form}${trait.form === "merkmal" ? "" : `, ${trait.min} bis ${trait.max}`}). ${trait.text}`);
       notes.push({ kind: "value", entry: null, text: `Neuer Wert: ${trait.name}` });

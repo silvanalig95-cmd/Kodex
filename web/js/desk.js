@@ -7,7 +7,6 @@
 //   exists(id) whether a window id from a saved layout still means something
 //   describe(id) -> { title, head, note }     full title, header text, text at the header's right
 //   content(id)  -> { nodes, update, ready, leave }   what fills the window below its header
-//   badge(id)    a number shown on the menu button, or 0
 //   onLayout(layout), onOpen(id)
 
 import { h, line, LINES, swiss } from "./dom.js";
@@ -136,10 +135,6 @@ export function createDesk({ surface, bar, toast, drop, onBeforeChange = () => {
     for (const b of bar.querySelectorAll("[data-auf]")) {
       const id = b.dataset.auf;
       b.setAttribute("aria-pressed", String(one ? active === id : open.includes(id)));
-      const badge = b.querySelector(".neu");
-      const n = cfg.badge?.(id) || 0;
-      badge.hidden = !n;
-      badge.textContent = n;
     }
   }
 
@@ -148,7 +143,7 @@ export function createDesk({ surface, bar, toast, drop, onBeforeChange = () => {
       const cls = `${m.bottom ? "luft" : ""} ${m.phoneOnly ? "nurhandy" : ""}`.trim();
       const hint = `${m.label}${m.key ? `, Taste ${m.key.toUpperCase()}` : ""}`;
       if (m.href) return h("a", { class: cls, href: m.href, title: m.hint || m.label }, line(m.icon), m.label);
-      return h("button", { type: "button", class: cls, "data-auf": m.id, title: hint }, line(m.icon), m.label, h("span", { class: "neu", hidden: true }));
+      return h("button", { type: "button", class: cls, "data-auf": m.id, title: hint }, line(m.icon), m.label);
     }));
   }
 

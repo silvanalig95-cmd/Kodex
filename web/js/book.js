@@ -147,26 +147,35 @@ export const searchText = (e) => `${e.name} ${plainText(e.summary)}`.toLowerCase
 const weight = (e) => e.facts.length + e.values.length + e.props.length + e.states.length + e.abilities.length + e.history.length + (e.unwritten ? 0 : 1);
 
 /**
- * Compares the world before and after a turn: `{ entries: [ids that are new or grew], menus: { kodex: 2, ... } }`.
- * The menus count what a player would want to look at.
+ * Compares the world before and after a turn: `{ entries: [ids that are new or grew], threads: [ids], events: [ids],
+ * lines: how many lines the chronicle gained }`. The registers mark these; nothing is counted on the menu.
  */
 export function newsBetween(before, after) {
   const entries = [];
-  const menus = {};
-  const count = (menu) => { menus[menu] = (menus[menu] || 0) + 1; };
   for (const e of after.entries) {
+    // The player's own figure changes with nearly every step and shows it in the status line.
+    if (e.id === after.game?.figure) continue;
     const old = before.byId.get(e.id);
     if (old && weight(old) >= weight(e) && old.holder === e.holder) continue;
     entries.push(e.id);
-    count("kodex");
-    const form = formOf(after, e);
-    if (form === "person") count("personen");
-    if (form === "place") count("orte");
-    if (after.figure && e.holder === after.figure.id && old?.holder !== e.holder) count("gepaeck");
   }
-  const openThreads = (b) => b.threads.filter((t) => t.known).length + b.entries.reduce((n, e) => n + e.open.length, 0);
-  if (openThreads(after) > openThreads(before)) count("aufgaben");
-  const happened = (b) => (b.game?.chronicle.length || 0) + b.events.filter((ev) => ev.known).length;
-  if (happened(after) > happened(before)) count("chronik");
-  return { entries, menus };
+  // A thread or an event is news when the figure knows of it now and did not before.
+  const fresh = (now, then) => { const had = new Set(then.filter((x) => x.known).map((x) => x.id)); return now.filter((x) => x.known && !had.has(x.id)).map((x) => x.id); };
+  const lines = Math.max(0, (after.game?.chronicle.length || 0) - (before.game?.chronicle.length || 0));
+  return { entries, threads: fresh(after.threads, before.threads), events: fresh(after.events, before.events), lines };
+}
+
+/** The registers of a world's desk, and which of the news each of them shows. */
+export const REGISTERS = ["kodex", "personen", "orte", "gepaeck", "aufgaben", "chronik"];
+export const noNews = () => ({ entries: [], threads: [], events: [], lines: 0 });
+/** What a register showed marked as new is no longer new once it has been looked at. */
+export function seenIn(register, news, book) {
+  const drop = (keep) => { news.entries = news.entries.filter((id) => { const e = book.byId.get(id); return e && keep(e); }); };
+  if (register === "kodex") news.entries = [];
+  else if (register === "personen") drop((e) => formOf(book, e) !== "person");
+  else if (register === "orte") drop((e) => formOf(book, e) !== "place");
+  else if (register === "gepaeck") drop((e) => !book.figure || e.holder !== book.figure.id);
+  else if (register === "aufgaben") news.threads = [];
+  else if (register === "chronik") { news.events = []; news.lines = 0; }
+  return news;
 }
