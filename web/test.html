@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kodex – Verbindungstest</title>
+<link rel="stylesheet" href="css/fonts.css">
+<style>
+:root{color-scheme:light dark;--ground:light-dark(#263a8c,#0b102e);--page:light-dark(#f5eedd,#181b30);--ink:light-dark(#1c1914,#ece5d3);
+  --muted:light-dark(#655d4f,#a8a191);--rule:light-dark(#dccfb2,#2e3355);--seal:light-dark(#c2321c,#f0583e);--good:light-dark(#22705c,#6fd0b4);
+  --field:light-dark(#fffaf0,#10132a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.55 Alegreya,Georgia,serif}
+header{padding:28px max(5vw,16px) 20px;color:#f5eedd}
+header h1{margin:0;font-weight:800;font-size:clamp(34px,6vw,52px);line-height:1.05}
+header p{margin:6px 0 0;font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;opacity:.85}
+main{width:min(860px,100% - 2*max(5vw,16px));margin:0 auto 48px;background:var(--page);border-radius:6px;padding:clamp(18px,4vw,36px);box-shadow:0 18px 50px #0006}
+h2{font-size:22px;margin:28px 0 8px;font-weight:700}h2:first-child{margin-top:0}
+.ui,label,button,select,.stats{font-family:"Alegreya Sans",system-ui,sans-serif}
+#status{padding:12px 14px;border-radius:6px;border:1px solid var(--rule);font:500 16px/1.4 "Alegreya Sans",system-ui,sans-serif}
+#status.ok{border-color:var(--good);color:var(--good)}#status.bad{border-color:var(--seal);color:var(--seal)}
+.row{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted);flex:1 1 180px}
+select,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;font-size:16px}
+textarea{width:100%;min-height:128px;font-family:Alegreya,Georgia,serif;font-size:17px;resize:vertical}
+select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--seal);outline-offset:2px}
+button{font-size:17px;font-weight:700;min-height:46px;padding:0 22px;border-radius:6px;border:0;background:var(--seal);color:#fff;cursor:pointer}
+button.quiet{background:none;color:var(--ink);border:1px solid var(--rule)}button:disabled{opacity:.45;cursor:default}
+#out{white-space:pre-wrap;min-height:120px;padding:18px 20px;border-left:4px solid var(--ground);background:var(--field);border-radius:0 6px 6px 0;font-size:19px;line-height:1.6}
+#out:empty::before{content:"Hier erscheint die Antwort, Wort für Wort.";color:var(--muted);font-style:italic}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0 0;padding:0;list-style:none}
+.stats li{border-top:2px solid var(--rule);padding-top:8px}.stats b{display:block;font-size:22px;font-family:Alegreya,Georgia,serif}
+.stats span{font-size:14px;color:var(--muted)}
+.note{font-size:15px;color:var(--muted);font-family:"Alegreya Sans",system-ui,sans-serif}
+code{font-size:.9em;background:var(--field);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+  <h1>Kodex</h1>
+  <p>Verbindungstest: Erreicht diese Seite Claude über dein Abo? <a href="./" style="color:inherit">Zurück zu den Welten</a></p>
+</header>
+<main>
+  <h2>Erzähler</h2>
+  <div id="status">Suche Claude Code auf diesem Computer …</div>
+
+  <h2>Probe</h2>
+  <div class="row">
+    <label>Modell
+      <select id="model">
+        <option value="sonnet">Sonnet – schnell und gut</option>
+        <option value="opus">Opus – stärker, langsamer</option>
+        <option value="haiku">Haiku – am schnellsten</option>
+      </select>
+    </label>
+    <label>Denkaufwand
+      <select id="effort">
+        <option value="low">Niedrig</option>
+        <option value="medium">Mittel</option>
+        <option value="high">Hoch</option>
+      </select>
+    </label>
+  </div>
+  <label for="prompt">Was soll der Erzähler schreiben?</label>
+  <textarea id="prompt">Ich erreiche bei Einbruch der Nacht ein verlassenes Zollhaus an einem Gebirgspass. Beschreibe in etwa 120 Wörtern, wie ich es betrete, und ende mit einer Lage, die eine Entscheidung von mir verlangt.</textarea>
+  <div class="row">
+    <button id="send" disabled>An Claude senden</button>
+    <button id="stop" class="quiet" hidden>Abbrechen</button>
+  </div>
+
+  <h2>Antwort</h2>
+  <div id="out" aria-live="polite"></div>
+  <ul class="stats" id="stats" hidden></ul>
+  <p class="note" id="note"></p>
+</main>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const SYSTEM = "Du bist der Erzähler eines Textabenteuers. Schreibe auf Deutsch, in der Du-Form und im Präsens, konkret und sinnlich, in natürlichem, literarischem Deutsch. Keine Aufzählungen, keine Überschriften, keine Kommentare außerhalb der Erzählung.";
+  const seconds = (ms) => (ms == null ? "–" : (ms / 1000).toLocaleString("de-CH", { maximumFractionDigits: 1 }) + " s");
+  const percent = (x) => (x == null ? "–" : Math.round(x * 100) + " %");
+  const stat = (value, label) => { const li = document.createElement("li"); const b = document.createElement("b"); const s = document.createElement("span"); b.textContent = value; s.textContent = label; li.append(b, s); return li; };
+  let controller = null;
+
+  const ERRORS = {
+    "no-cli": "Claude Code wurde auf diesem Computer nicht gefunden. Installiere es, starte einmal `claude` im Terminal und melde dich an.",
+    login: "Claude Code ist nicht angemeldet. Starte `claude` im Terminal, gib /login ein und melde dich mit deinem Claude-Konto an.",
+    limit: "Das Nutzungslimit deines Abos ist im Moment erreicht. Versuche es später wieder.",
+  };
+
+  async function health() {
+    try {
+      const h = await (await fetch("/api/health")).json();
+      if (!h.ok) throw new Error("no-cli");
+      $("status").className = "ok";
+      $("status").textContent = "Gefunden: Claude Code " + h.cli + ". Anfragen laufen über das Konto, mit dem du dort angemeldet bist.";
+      $("model").value = h.model; $("effort").value = h.effort;
+      $("send").disabled = false;
+    } catch (e) {
+      $("status").className = "bad";
+      $("status").textContent = e.message === "no-cli" ? ERRORS["no-cli"] : "Der Kodex-Server antwortet nicht. Läuft `npm start` noch?";
+    }
+  }
+
+  function showDone(d) {
+    const list = $("stats"); list.replaceChildren(); list.hidden = false;
+    list.append(
+      stat(d.viaApiKey === false ? "Claude-Abo" : d.viaApiKey ? "API-Schlüssel" : "unbekannt", "Abrechnung dieser Anfrage"),
+      stat(seconds(d.firstTextMs), "bis zum ersten Wort"),
+      stat(seconds(d.totalMs), "bis zur fertigen Antwort"),
+      stat(d.tokens.input.toLocaleString("de-CH") + " / " + d.tokens.output.toLocaleString("de-CH"), "Tokens gelesen / geschrieben"),
+      stat(percent(d.limits?.fiveHour), "des 5-Stunden-Limits verbraucht (insgesamt)"),
+      stat(percent(d.limits?.week), "des Wochenlimits verbraucht (insgesamt)"),
+    );
+    $("note").textContent = "Modell: " + (d.model || "unbekannt") + "." + (d.listPriceUsd != null ? " Zum Vergleich: Über die API hätte diese Anfrage etwa " + d.listPriceUsd.toFixed(4) + " US-Dollar gekostet; im Abo wird nichts einzeln berechnet." : "")
+      + (d.viaApiKey ? " Achtung: Claude Code nutzt hier einen API-Schlüssel statt deines Abos." : "");
+  }
+
+  async function send() {
+    controller = new AbortController();
+    $("send").disabled = true; $("stop").hidden = false; $("stats").hidden = true; $("note").textContent = "";
+    $("out").textContent = "";
+    let text = "";
+    try {
+      const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, signal: controller.signal,
+        body: JSON.stringify({ system: SYSTEM, prompt: $("prompt").value, model: $("model").value, effort: $("effort").value }) });
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw Object.assign(new Error(e.error || "Fehler " + res.status), { code: e.code }); }
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        let nl;
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const event = JSON.parse(buffer.slice(0, nl)); buffer = buffer.slice(nl + 1);
+          if (event.t === "delta") { text += event.text; $("out").textContent = text; }
+          else if (event.t === "done") showDone(event);
+          else if (event.t === "error") throw Object.assign(new Error(event.message), { code: event.code });
+        }
+      }
+    } catch (e) {
+      if (e.name !== "AbortError") $("note").textContent = ERRORS[e.code] || "Das hat nicht geklappt: " + e.message;
+    } finally {
+      $("send").disabled = false; $("stop").hidden = true; controller = null;
+    }
+  }
+
+  $("send").addEventListener("click", send);
+  $("stop").addEventListener("click", () => controller?.abort());
+  health();
+}
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // Starts the Kodex server on a spare port and checks it from end to end, including one
 // short real request to Claude. Exit code 0 means every check passed.
 //
-// Usage:  node test/selftest.mjs [path to kodex-server.mjs]      (or: npm test)
+// Usage:  node scripts/selftest.mjs [path to kodex-server.mjs]      (or: npm run selftest)
 
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -32,6 +32,8 @@ try {
     check("Claude Code is found", health.ok, health.cli || "not found");
     const page = await fetch(base + "/");
     check("page is served", page.status === 200 && (await page.text()).includes("Kodex"));
+    const library = await fetch(base + "/api/worlds").then((r) => r.json()).catch(() => null);
+    check("saved worlds can be read", Array.isArray(library?.worlds), health.saves || "");
     const foreign = await fetch(base + "/api/health", { headers: { origin: "https://example.com" } });
     check("pages from elsewhere are refused", foreign.status === 403, String(foreign.status));
     const outside = await Promise.all(["/..%2Fpackage.json", "/..%5Cpackage.json"].map((p) => fetch(base + p).then((r) => r.status)));
