@@ -524,3 +524,13 @@ test("what the narrator reaches for and the frame lacks is written into a book",
   assert.match(t.lacked[0].text, /gegen Kost/, "with what it tried, so the frame can be extended");
   assert.equal(t.lacked[0].world, t.world.id);
 });
+
+test("a condition given again replaces the one that is there", async () => {
+  const t = await setup();
+  await t.begin();
+  const give = async (effect) => { t.script.push(`@ruling {"kind":"plain"}\n@text\nGut.\n@effects\n${JSON.stringify({ op: "state", name: "Gesammelt", text: "Ruhig.", effect, tone: "help" })}`); await t.play.act(t.world, "Weiter.", t.emit); };
+  await give("Vorteil beim nächsten Wagnis");
+  await give("Vorteil bei den nächsten zwei Wagnissen");
+  const states = playerView(t.world).entries.find((e) => e.figure).states;
+  assert.deepEqual(states.map((s) => [s.id, s.effect]), [["gesammelt", "Vorteil bei den nächsten zwei Wagnissen"]]);
+});

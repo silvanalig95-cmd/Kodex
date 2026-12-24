@@ -546,8 +546,11 @@ const OPS = {
     const entry = entryOf(world, op.entry, true);
     const name = str(op.name, 60) || refuse('"name" fehlt.');
     entry.states ||= [];
+    // The same condition given again replaces the one that is there: nobody is "Gesammelt" twice.
+    const had = entry.states.find((x) => slug(x.name) === slug(name));
+    if (had) entry.states = entry.states.filter((x) => x !== had);
     const state = {
-      id: uniqueId(entry.states, slug(name)),
+      id: had?.id || uniqueId(entry.states, slug(name)),
       name,
       text: linkText(world, op.text, 400),
       effect: str(op.effect, 300),
@@ -555,7 +558,7 @@ const OPS = {
       // How it is shown: whether it harms, helps or merely marks, and how heavy it is (1 to 3).
       tone: ["harm", "help", "mark"].includes(op.tone) ? op.tone : "mark",
       grade: int(op.grade, 1, 3, 1),
-      since: world.game.clock.unit,
+      since: had?.since ?? world.game.clock.unit,
     };
     entry.states.push(state);
     record(world, `${entry.name} hat jetzt: ${name}. ${state.text}${state.effect ? ` Wirkung: ${state.effect}.` : ""}${state.until ? ` Bis: ${state.until}.` : ""}`, { entry, known: entry.known });
