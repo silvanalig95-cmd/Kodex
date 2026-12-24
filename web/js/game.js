@@ -10,6 +10,7 @@
 //
 // The game endpoints answer with one JSON object per line while the turn runs:
 //   { t: "item", item }   { t: "delta", text }   { t: "ask", ask }   { t: "busy", text }
+//   { t: "redo" }         the narration streamed so far in this step is withdrawn
 //   { t: "state", world } { t: "error", code, message }
 
 const gamePath = (worldId, rest = "") => `/api/worlds/${encodeURIComponent(worldId)}/game${rest}`;
@@ -17,7 +18,7 @@ const gamePath = (worldId, rest = "") => `/api/worlds/${encodeURIComponent(world
 /** How much the figure knows when a game begins. The first one is the default. */
 export const KNOWLEDGE = [
   { id: "little", label: "Fremd", text: "Du weisst fast nichts und lernst alles im Spiel." },
-  { id: "some", label: "Ortskundig", text: "Du kennst Orte, Bünde und Bräuche, aber nicht die Leute." },
+  { id: "some", label: "Ortskundig", text: "Du kennst Orte, Gruppen und Bräuche, aber nicht die Leute." },
   { id: "much", label: "Heimisch", text: "Du weisst, was hier jeder weiss." },
 ];
 
@@ -30,8 +31,8 @@ export const DIFFICULTY = [
 
 /**
  * Sends a request and hands every line of the answer to `on`:
- * `on.item(item)`, `on.delta(text)`, `on.ask(ask)`, `on.busy(text)`, `on.state(world)`,
- * `on.error({ code, message })`.
+ * `on.item(item)`, `on.delta(text)`, `on.redo()`, `on.ask(ask)`, `on.busy(text)`,
+ * `on.state(world)`, `on.error({ code, message })`.
  * Resolves when the turn is over, whatever happened.
  */
 async function turn(path, body, on = {}) {
@@ -53,6 +54,7 @@ async function turn(path, body, on = {}) {
     try { msg = JSON.parse(line); } catch { return; }
     if (msg.t === "item" && msg.item) on.item?.(readItem(msg.item));
     else if (msg.t === "delta") on.delta?.(String(msg.text ?? ""));
+    else if (msg.t === "redo") on.redo?.();
     else if (msg.t === "ask") on.ask?.(readAsk(msg.ask));
     else if (msg.t === "busy") on.busy?.(String(msg.text ?? ""));
     else if (msg.t === "state" && msg.world) on.state?.(msg.world);
@@ -106,18 +108,28 @@ const text = (value) => (typeof value === "string" ? value : value == null ? "" 
 
 const ITEM_TYPES = new Set(["act", "tell", "no", "table", "note"]);
 
-/** One roll: which dice, the faces that came up, what is added, and the total. */
+/** What a question or an option can cost: the figure's life, or everything. */
+const readFinal = (value) => (value === "death" || value === "loss" ? value : null);
+const number = (value) => (value != null && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null);
+
+/**
+ * One roll: which dice, the faces that came up, what is added, and the total. In a round of
+ * several rolls each has its own goal, may be the other side's (`by`), may hang on an earlier
+ * one (`when`), and may not have happened at all (`skipped`).
+ */
 function readRoll(raw) {
   const faces = list(raw?.faces).map(Number).filter(Number.isFinite);
   const add = list(raw?.add).map((a) => ({ label: text(a?.label), value: Number(a?.value) || 0 }));
   const total = Number.isFinite(Number(raw?.total)) && raw?.total != null ? Number(raw.total) : faces.length ? faces.reduce((n, f) => n + f, 0) + add.reduce((n, a) => n + a.value, 0) : null;
   // Dice, or a draw from a stack: `drawn` once it happened, before that only how many of how many.
   const stack = list(raw?.draw).length || (Number(raw?.from) > 0 ? Number(raw.from) : 0);
-  return { label: text(raw?.label), dice: text(raw?.dice), faces, add, total, keep: ["high", "low"].includes(raw?.keep) ? raw.keep : null,
-    drawn: list(raw?.drawn).map(text).filter(Boolean), from: stack, count: Number(raw?.count) > 0 ? Number(raw.count) : stack ? 1 : 0 };
+  const when = raw?.when && typeof raw.when === "object" && raw.when.on != null ? { on: text(raw.when.on), met: raw.when.met !== false } : null;
+  return { id: raw?.id != null ? text(raw.id) : null, label: text(raw?.label), dice: text(raw?.dice), faces, add, total, keep: ["high", "low"].includes(raw?.keep) ? raw.keep : null,
+    drawn: list(raw?.drawn).map(text).filter(Boolean), from: stack, count: Number(raw?.count) > 0 ? Number(raw.count) : stack ? 1 : 0,
+    by: raw?.by === "world" ? "world" : "figure", when, target: number(raw?.target), mode: raw?.mode === "under" ? "under" : "meet",
+    skipped: raw?.skipped === true, met: typeof raw?.met === "boolean" ? raw.met : null, outcome: text(raw?.outcome) };
 }
 
-/** An item of the story. Unknown types are kept as narration, so nothing is ever dropped. */
 /** The questions before a game. They differ from world to world: whatever kind is known is kept. */
 export function readSheet(raw) {
   const questions = list(raw?.questions).map((q) => {
@@ -136,11 +148,12 @@ export function readSheet(raw) {
   return { intro: text(raw?.intro), questions };
 }
 
+/** An item of the story. Unknown types are kept as narration, so nothing is ever dropped. */
 export function readItem(raw) {
   const t = ITEM_TYPES.has(raw?.t) ? raw.t : "tell";
   const item = { n: raw?.n ?? null, t, text: text(raw?.text) };
   if (t === "no") item.kind = raw.kind === "not-yours" ? "not-yours" : "impossible";
-  if (t === "table") Object.assign(item, { label: text(raw.label), rolls: list(raw.rolls).map(readRoll), target: raw.target ?? null, outcome: text(raw.outcome), choice: text(raw.choice), number: Number.isFinite(raw.number) ? raw.number : null,
+  if (t === "table") Object.assign(item, { label: text(raw.label), rolls: list(raw.rolls).map(readRoll), target: raw.target ?? null, mode: raw.mode === "under" ? "under" : "meet", outcome: text(raw.outcome), choice: text(raw.choice), number: Number.isFinite(raw.number) ? raw.number : null,
     revealed: raw.revealed && Number.isFinite(Number(raw.revealed.value)) ? { label: text(raw.revealed.label) || "Verdeckt", value: Number(raw.revealed.value) } : null, by: raw.by === "world" ? "world" : "figure", show: text(raw.show) || "", look: text(raw.look), rule: text(raw.rule) || null });
   if (t === "note") Object.assign(item, { kind: text(raw.kind) || "entry", entry: text(raw.entry) || null, rule: text(raw.rule) || null, trait: text(raw.trait) || null, ability: text(raw.ability) || null });
   return item;
@@ -151,8 +164,8 @@ export function readAsk(raw) {
   if (!raw || typeof raw !== "object" || raw.id == null) return null;
   const kind = ["roll", "choose", "number"].includes(raw.kind) ? raw.kind : "choose";
   const ask = { id: raw.id, kind, show: text(raw.show) || { roll: "dice", choose: "choice", number: "number" }[kind], look: text(raw.look), rule: text(raw.rule) || null };
-  if (kind === "roll") Object.assign(ask, { label: text(raw.label), stakes: text(raw.stakes), price: text(raw.price), optional: raw.optional === true, rolls: list(raw.rolls).map(readRoll), target: raw.target ?? null });
-  if (kind === "choose") Object.assign(ask, { prompt: text(raw.prompt), options: list(raw.options).map((o) => ({ id: o?.id, label: text(o?.label), note: text(o?.note) })).filter((o) => o.id != null && o.label) });
+  if (kind === "roll") Object.assign(ask, { label: text(raw.label), stakes: text(raw.stakes), price: text(raw.price), optional: raw.optional === true, rolls: list(raw.rolls).map(readRoll), target: raw.target ?? null, mode: raw.mode === "under" ? "under" : "meet", final: readFinal(raw.final) });
+  if (kind === "choose") Object.assign(ask, { label: text(raw.label), prompt: text(raw.prompt), options: list(raw.options).map((o) => ({ id: o?.id, label: text(o?.label), note: text(o?.note), final: readFinal(o?.final), rolls: list(o?.rolls).map(readRoll) })).filter((o) => o.id != null && o.label) });
   if (kind === "number") Object.assign(ask, { prompt: text(raw.prompt), min: Number.isFinite(Number(raw.min)) ? Number(raw.min) : 0, max: Number.isFinite(Number(raw.max)) ? Number(raw.max) : 100 });
   return ask;
 }
@@ -160,12 +173,27 @@ export function readAsk(raw) {
 const count = (value) => (Number.isFinite(Number(value)) && value != null ? Number(value) : null);
 const share = (raw) => (raw && typeof raw === "object" ? { known: count(raw.known) ?? 0, of: count(raw.of) ?? 0, closed: count(raw.closed) } : null);
 
+/** The look back at an ending: what it came from, what had announced it, what was dared and what was left lying. Null if it says nothing. */
+function readReview(raw, kind) {
+  if (!raw || typeof raw !== "object") return null;
+  const review = {
+    cause: text(raw.cause),
+    signs: list(raw.signs).map((x) => ({ text: text(x?.text), when: text(x?.when) })).filter((x) => x.text),
+    risks: list(raw.risks).map((x) => ({ label: text(x?.label), price: text(x?.price), when: text(x?.when) })).filter((x) => x.label || x.price),
+    missed: list(raw.missed).map(text).filter(Boolean),
+    unsigned: raw.unsigned === true && (kind === "death" || kind === "loss"),
+  };
+  return review.cause || review.signs.length || review.risks.length || review.missed.length || review.unsigned ? review : null;
+}
+
 /** How a story ended, and what the figure made of its time. */
 function readOver(raw) {
   if (!raw || typeof raw !== "object") return null;
   const t = raw.tally && typeof raw.tally === "object" ? raw.tally : null;
+  const kind = ["death", "loss", "leave", "done"].includes(raw.kind) ? raw.kind : "done";
   return {
-    kind: ["death", "loss", "leave", "done"].includes(raw.kind) ? raw.kind : "done",
+    kind,
+    review: readReview(raw.review, kind),
     text: text(raw.text),
     tally: t && { units: count(t.units), turns: count(t.turns), scenes: count(t.scenes), places: count(t.places), entries: share(t.entries), facts: share(t.facts), threads: share(t.threads) },
   };

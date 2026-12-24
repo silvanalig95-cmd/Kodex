@@ -78,8 +78,15 @@ Schiffe), und dann unter einem gewöhnlichen Wort. Auch Werte und Verfahren heis
 sie auf Anhieb versteht; ein eigenes Wort der Welt gibt es nur dort, wo es etwas benennt, das es
 nur hier gibt.
 
-Während geschrieben wird, zeigt die Seite nur, dass und woran geschrieben wird; Zahlen zum Stand
-gibt es auf Wunsch. Inhalte erreichen die Seite beim Schreiben nicht. In den Proben brauchten die ersten
+Während geschrieben wird, zeigt die Seite nur, dass und woran geschrieben wird. Inhalte erreichen
+die Seite beim Schreiben nicht.
+
+**Vorab zeigen.** Wie viel eine Welt von sich zeigt, bevor deine Figur es erfährt, wählst du je
+Welt: beim Entstehen, auf der Titelseite des Kodex oder unter „Ansicht". *Wenig* ist die Vorgabe:
+Der Umschlag zeigt den Titel und einen ersten Blick, der niemanden beim Namen nennt; den
+Klappentext und die ausführlichen Einstiege klappst du auf, wenn du sie lesen willst, und wie
+viel geschrieben und noch versiegelt ist, bleibt ungezählt. *Alles* zeigt Klappentext, Einstiege
+und diese Zahlen von selbst. Was versiegelt ist, bleibt in beiden Fällen versiegelt. In den Proben brauchten die ersten
 fünf Schritte gut fünf bis knapp sechs Minuten, die Spielweise weitere zwei. Anhalten und später weiterschreiben geht; fertige Schritte bleiben. Welten aus
 einer älteren Fassung bekommen ihre Spielweise mit „Weiterschreiben".
 

@@ -63,6 +63,29 @@ export function die(sides, face, { rolling = false, delay = 0 } = {}) {
 }
 
 const KEEP = { high: "der höhere zählt", low: "der tiefere zählt" };
+const OTHER = "Gegenseite";
+
+const hasGoal = (x) => x.target != null && x.target !== "";
+/** "gegen 13", or "höchstens 13" where the sum has to stay under. */
+const goalWords = (x) => (x.mode === "under" ? `höchstens ${x.target}` : `gegen ${x.target}`);
+/** In a round every roll has its own goal; in the simple case the item carries the one goal for all. */
+const ownGoals = (item) => !(hasGoal(item) || item.outcome) && item.rolls.some((r) => hasGoal(r) || r.outcome || r.skipped);
+/** Marks a roll the other side makes. In words, because colour alone must not say it. */
+const who = (roll) => roll.by === "world" && h("span", { class: "roll-who" }, OTHER);
+/** The name of a roll, with whose it is above it, so the dice of a round stand in one column. */
+const nameOf = (roll) => h("span", { class: "roll-label" }, who(roll), roll.label || diceName(roll.dice) || "Wurf");
+/** Several rolls share one width for their names. */
+const nameWidth = (rolls) => (rolls.length > 1 ? `--roll-label:${Math.min(16, Math.max(rolls.some((r) => r.by === "world") ? 12 : 4, ...rolls.map((r) => String(r.label || "").length)))}ch` : null);
+
+/** What a roll hangs on, in words: "nur wenn «Dein Hieb» sein Ziel erreicht". Empty if it always happens. */
+function whenWords(roll, rolls) {
+  if (!roll.when) return "";
+  const on = rolls.find((r) => r.id != null && r.id === roll.when.on);
+  return `nur wenn ${on?.label ? `«${on.label}»` : "der Wurf davor"} sein Ziel ${roll.when.met ? "erreicht" : "verfehlt"}`;
+}
+
+/** Dice or a stack with what is added, before anything fell: "W20 + 11 Mark". */
+const planned = (roll, ctx) => [roll.from ? `${roll.count} aus ${roll.from} ziehen` : diceName(roll.dice), roll.add.map((a) => [` ${signed(a.value)}`, a.label && [" ", told(ctx, "add", a.label, a)]])];
 /**
  * A word that may explain itself: `ctx.tip(kind, text, data)` returns the word, marked or plain.
  * Kinds: "rule" (data: the item or ask with its `rule`), "add" (data: the addend), "word" (data: a key).
@@ -71,61 +94,82 @@ const told = (ctx, kind, text, data) => ctx?.tip?.(kind, text, data) ?? text;
 const addend = (ctx, a) => h("span", { class: "roll-add" }, a.label ? [`${signed(a.value)} `, told(ctx, "add", a.label, a)] : signed(a.value));
 const signed = (n) => (n < 0 ? `− ${Math.abs(n)}` : `+ ${n}`);
 
-/** The dice of one roll, what is added, and the total. */
-function diceRoll(roll, { live, start = 0, ctx }) {
+/**
+ * The dice of one roll, what is added, and the total; with `own` also its goal and how it went.
+ * `done` is when its result stands, `next` when the roll after it may begin.
+ */
+function diceRoll(roll, { live, start = 0, ctx, own = false }) {
+  const moving = live && !still();
   const parsed = parseDice(roll.dice);
+  const label = nameOf(roll);
+  const later = (el) => { if (moving && start) { el.classList.add("waiting"); setTimeout(() => el.classList.remove("waiting"), start); } return el; };
+  // A roll whose condition was not met did not happen: its name stays, without dice.
+  if (roll.skipped) return { el: h("div", { class: "roll skipped" }, label, later(h("span", { class: "roll-sum" }, "entfällt"))), done: start, next: start + (moving ? 260 : 0) };
+  if (!parsed) return { el: h("div", { class: "roll" }, who(roll), later(h("span", { class: "roll-sum" }, rollWords(roll, own, false)))), done: start, next: start + (moving ? 260 : 0) };
   const faces = roll.faces.length ? roll.faces : Array.from({ length: parsed?.count || 0 }, () => null);
   const dice = faces.map((face, i) => die(parsed?.sides || 0, face, { rolling: live, delay: start + i * 110 }));
   // With "the higher one counts" only one die stays in play: the others step back.
   const kept = roll.keep && roll.faces.length > 1 ? roll.faces.indexOf(roll.keep === "high" ? Math.max(...roll.faces) : Math.min(...roll.faces)) : -1;
   if (kept >= 0) dice.forEach((el, i) => { if (i !== kept) el.classList.add("dropped"); });
-  const after = live && !still() ? start + faces.length * 110 + 820 : 0;
+  const after = moving ? start + faces.length * 110 + 820 : 0;
   const tail = h("span", { class: "roll-sum" },
     kept >= 0 && h("span", { class: "roll-add" }, told(ctx, "word", KEEP[roll.keep], roll.keep)),
     roll.add.map((a) => addend(ctx, a)),
-    roll.total != null && (roll.add.length > 0 || faces.length > 1) && h("b", { class: "roll-total" }, `= ${roll.total}`));
+    roll.total != null && (roll.add.length > 0 || faces.length > 1) && h("b", { class: "roll-total" }, `= ${roll.total}`),
+    own && hasGoal(roll) && h("span", { class: "roll-add" }, told(ctx, "word", goalWords(roll), "target")),
+    own && roll.outcome && h("b", { class: "roll-out" }, roll.outcome));
   if (after) { tail.classList.add("waiting"); setTimeout(() => tail.classList.remove("waiting"), after); }
-  return {
-    el: h("div", { class: "roll" }, (roll.label || parsed) && h("span", { class: "roll-label" }, roll.label || diceName(roll.dice)), h("span", { class: "dice" }, dice), tail),
-    done: after,
-  };
+  return { el: h("div", { class: "roll" }, label, h("span", { class: "dice" }, dice), tail), done: after, next: moving ? start + 520 : 0 };
 }
 
 function diceTable(item, ctx) {
   const { live } = ctx;
   if (!item.rolls.some((roll) => parseDice(roll.dice))) return null;
+  // Several rolls fall one after the other, each beginning before the last has come to rest.
+  const own = ownGoals(item);
   let at = 0;
-  const rolls = item.rolls.map((roll) => { const r = diceRoll(roll, { live, start: at, ctx }); at = r.done || at; return r.el; });
+  let last = 0;
+  const rolls = item.rolls.map((roll) => { const r = diceRoll(roll, { live, start: at, ctx, own }); last = Math.max(last, r.done); at = r.next; return r.el; });
   const end = verdict(item, ctx);
-  if (end && at) { end.classList.add("waiting"); setTimeout(() => end.classList.remove("waiting"), at + 180); }
-  return h("div", { class: `check dice-check ${live && !still() ? "rolled" : ""}` }, item.label && h("div", { class: "check-label" }, told(ctx, "rule", item.label, item)), rolls, end);
+  if (end && last) { end.classList.add("waiting"); setTimeout(() => end.classList.remove("waiting"), last + 180); }
+  return h("div", { class: `check dice-check ${live && !still() ? "rolled" : ""}`, style: nameWidth(item.rolls) },
+    item.label && h("div", { class: "check-label" }, told(ctx, "rule", item.label, item)),
+    item.choice && h("div", { class: "check-choice" }, "Gewählt: ", h("b", {}, item.choice)),
+    rolls, end);
 }
 
 /** What was rolled against, and how it went. */
 function verdict(item, ctx) {
   const hasTarget = item.target != null && item.target !== "";
   if (!hasTarget && !item.outcome) return null;
-  return h("div", { class: "check-end" }, hasTarget && told(ctx, "word", `gegen ${item.target}`, "target"), hasTarget && item.outcome && ", ", item.outcome && h("b", {}, item.outcome));
+  return h("div", { class: "check-end" }, hasTarget && told(ctx, "word", goalWords(item), "target"), hasTarget && item.outcome && ", ", item.outcome && h("b", {}, item.outcome));
 }
 
 // ---- The plain line ----------------------------------------------------------------------
 
-function rollWords(roll) {
-  if (roll.drawn.length) return `${roll.label ? `${roll.label}: ` : ""}${roll.drawn.join(", ")}${roll.from ? ` (aus ${roll.from})` : ""}`;
+function rollWords(roll, own = false, named = true) {
+  const name = named ? `${roll.label || ""}${roll.by === "world" ? `${roll.label ? " (" : ""}${OTHER}${roll.label ? ")" : ""}` : ""}` : roll.label;
+  const lead = name ? `${name}: ` : "";
+  const goal = `${own && hasGoal(roll) ? ` ${goalWords(roll)}` : ""}${own && roll.outcome ? `, ${roll.outcome}` : ""}`;
+  if (roll.skipped) return `${lead || "Wurf: "}entfällt`;
+  if (roll.drawn.length) return `${lead}${roll.drawn.join(", ")}${roll.from ? ` (aus ${roll.from})` : ""}${goal}`;
   const parts = [];
   if (roll.dice) parts.push(roll.faces.length ? `${diceName(roll.dice)} (${roll.faces.join(", ")})` : diceName(roll.dice));
   for (const a of roll.add) parts.push(`${signed(a.value)}${a.label ? ` ${a.label}` : ""}`);
   const sum = parts.join(" ");
   const total = roll.total != null && (roll.add.length || roll.faces.length !== 1) ? `${sum ? `${sum} = ` : ""}${roll.total}` : roll.faces.length === 1 && !roll.add.length ? `${diceName(roll.dice)}: ${roll.faces[0]}` : sum;
-  return `${roll.label ? `${roll.label}: ` : ""}${total}`;
+  return `${lead}${total}${goal}`;
 }
 
 /** The design's "Probe" line: "Kraft 15 gegen 13, gelungen". Works for anything the table sends. */
 function plainTable(item, ctx) {
-  const rolls = item.rolls.map(rollWords).filter(Boolean);
+  const own = ownGoals(item);
+  const rolls = item.rolls.map((roll) => rollWords(roll, own)).filter(Boolean);
   const hasTarget = item.target != null && item.target !== "";
-  const words = [item.label && (rolls.length ? `${item.label}.` : item.label), rolls.join("; "), hasTarget && `gegen ${item.target}`].filter(Boolean).join(" ");
-  const result = [item.choice, item.number != null && String(item.number), item.outcome].filter(Boolean).join(", ");
+  // A choice that set something rolling is said first; a plain choice is the result itself.
+  const chose = item.choice && rolls.length ? `Gewählt: ${item.choice}.` : "";
+  const words = [item.label && (rolls.length ? `${item.label}.` : item.label), chose, rolls.join("; "), hasTarget && goalWords(item)].filter(Boolean).join(" ");
+  const result = [!chose && item.choice, item.number != null && String(item.number), item.outcome].filter(Boolean).join(", ");
   const revealed = item.revealed && ` ${item.revealed.label}: ${item.revealed.value}.`;
   const said = item.label && words.startsWith(item.label) ? [told(ctx, "rule", item.label, item), words.slice(item.label.length)] : words;
   return h("div", { class: "check" }, h("span", {}, said, words && result ? (/[.?!:]$/.test(words) ? " " : ": ") : "", result && h("b", {}, result), revealed && [result && ".", revealed]));
@@ -139,19 +183,38 @@ const choiceTable = (item, ctx) => (item.choice || item.number != null || item.o
 /** What will be rolled, as dice that have not fallen yet. */
 function diceAsk(ask, ctx) {
   if (!ask.rolls.some((roll) => parseDice(roll.dice))) return null;
-  return h("div", { class: "ask-rolls" }, ask.rolls.map((roll) => {
+  // Each roll says its own goal; a question in the older shape has one goal for all, said below.
+  const own = ask.rolls.some(hasGoal);
+  return h("div", { class: "ask-rolls", style: nameWidth(ask.rolls) }, ask.rolls.map((roll) => {
     const parsed = parseDice(roll.dice);
+    const cond = whenWords(roll, ask.rolls);
     return h("div", { class: "roll" },
-      h("span", { class: "roll-label" }, roll.label || diceName(roll.dice)),
+      nameOf(roll),
       h("span", { class: "dice" }, Array.from({ length: Math.min(parsed?.count || 0, 12) }, () => die(parsed?.sides || 0, null))),
-      h("span", { class: "roll-sum" }, roll.label && parsed && h("span", { class: "roll-add" }, diceName(roll.dice)), roll.keep && h("span", { class: "roll-add" }, told(ctx, "word", KEEP[roll.keep], roll.keep)), roll.add.map((a) => addend(ctx, a))));
-  }), ask.target != null && ask.target !== "" && h("p", { class: "ask-target" }, told(ctx, "word", `gegen ${ask.target}`, "target")));
+      h("span", { class: "roll-sum" }, roll.label && parsed && h("span", { class: "roll-add" }, diceName(roll.dice)), !parsed && roll.from > 0 && h("span", { class: "roll-add" }, `${roll.count} aus ${roll.from} ziehen`),
+        roll.keep && h("span", { class: "roll-add" }, told(ctx, "word", KEEP[roll.keep], roll.keep)), roll.add.map((a) => addend(ctx, a)),
+        hasGoal(roll) && h("b", { class: "roll-goal" }, told(ctx, "word", goalWords(roll), "target")),
+        cond && h("span", { class: "roll-add roll-when" }, cond)));
+  }), !own && hasGoal(ask) && h("p", { class: "ask-target" }, told(ctx, "word", goalWords(ask), "target")));
+}
+
+/** What choosing an option sets rolling, in a few plain lines: who, which dice, against what, and on what it hangs. */
+export function showOptionRolls(rolls, ctx = {}) {
+  if (!rolls?.length) return null;
+  return h("ul", { class: "option-rolls" }, rolls.map((roll) => {
+    const cond = whenWords(roll, rolls);
+    return h("li", {}, who(roll), roll.by === "world" && " ", h("b", {}, roll.label || "Wurf"), " ", planned(roll, ctx), hasGoal(roll) && `, ${goalWords(roll)}`, cond && `, ${cond}`);
+  }));
 }
 
 function plainRollAsk(ask) {
-  const words = ask.rolls.map((roll) => `${roll.label ? `${roll.label}: ` : ""}${[roll.from ? `${roll.count} aus ${roll.from} ziehen` : diceName(roll.dice), ...roll.add.map((a) => `${signed(a.value)}${a.label ? ` ${a.label}` : ""}`)].filter(Boolean).join(" ")}`).filter(Boolean).join("; ");
-  const hasTarget = ask.target != null && ask.target !== "";
-  return h("p", { class: "ask-target" }, words, words && hasTarget ? " " : "", hasTarget && `gegen ${ask.target}`);
+  const own = ask.rolls.some(hasGoal);
+  const words = ask.rolls.map((roll) => {
+    const cond = whenWords(roll, ask.rolls);
+    const plan = [roll.from ? `${roll.count} aus ${roll.from} ziehen` : diceName(roll.dice), ...roll.add.map((a) => `${signed(a.value)}${a.label ? ` ${a.label}` : ""}`)].filter(Boolean).join(" ");
+    return `${roll.label ? `${roll.label}${roll.by === "world" ? ` (${OTHER})` : ""}: ` : roll.by === "world" ? `${OTHER}: ` : ""}${plan}${hasGoal(roll) ? ` ${goalWords(roll)}` : ""}${cond ? `, ${cond}` : ""}`;
+  }).filter(Boolean).join("; ");
+  return h("p", { class: "ask-target" }, words, words && !own && hasGoal(ask) ? " " : "", !own && hasGoal(ask) && goalWords(ask));
 }
 
 // ---- The registry --------------------------------------------------------------------------

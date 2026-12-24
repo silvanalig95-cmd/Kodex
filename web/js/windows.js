@@ -2,7 +2,7 @@
 // the world's title page, the view settings, and the truth behind the curtain.
 // The story window lives in story.js, the map in mapview.js.
 
-import { entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, searchText, spent, totalCount } from "./book.js";
+import { counted, entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, searchText, spent, totalCount } from "./book.js";
 import { glyph, h, line, LINES, paragraphs, plural, s } from "./dom.js";
 import { abilityTip, clockTip, kindTip, ruleTip, stateTip, traitTip, wordTip } from "./explain.js";
 import { DIFFICULTY, KNOWLEDGE } from "./game.js";
@@ -11,6 +11,7 @@ import { api, saveStyle } from "./api.js";
 import { LANDSCAPES } from "./mapview.js";
 import { STYLE_NOTE, styleField } from "./style.js";
 import { hint, term } from "./peek.js";
+import { PREVIEW_NAME, PREVIEW_NOTE, previewField } from "./preview.js";
 import { applySettings, saveSettings, settings, SIZES, themeNow } from "./settings.js";
 import { KODEX_THEMEN } from "./themen.js";
 import { STATUS } from "./vocab.js";
@@ -43,6 +44,8 @@ const pressed = (on) => String(!!on);
 /** A small mark of the program that explains itself. */
 const mark = (text, key) => hint(h("span", { class: "mark" }, text), wordTip(key));
 const sealedMark = () => mark("versiegelt", "sealed");
+/** Lines such as "3 weitere Einträge sind versiegelt" appear only where the player asked for the counts. */
+const tells = (book) => !book.full && book.preview === "alles";
 const commas = (parts) => parts.filter(Boolean).flatMap((part, i) => (i ? [", ", part] : [part]));
 
 /** A row of small blocks: `on` of `of` filled. */
@@ -73,7 +76,7 @@ export function createWindows(ctx) {
     const words = commas([
       e.unwritten ? term("Erwähnt", wordTip("mentioned")) : book.kinds.has(e.kind) ? term(kindName(book, e), kindTip(book, e.kind)) : kindName(book, e),
       !e.unwritten && term(LEVELS[level], wordTip(`level${level}`)),
-      !e.unwritten && totalCount(e) > 0 && term(`${knownCount(e)} von ${totalCount(e)}`, wordTip("known")),
+      !e.unwritten && counted(book) && totalCount(e) > 0 && term(`${knownCount(e)} von ${totalCount(e)}`, wordTip("known")),
       e.figure && term("deine Figur", wordTip("figure")),
       !e.known && term("versiegelt", wordTip("sealed")),
     ]);
@@ -128,7 +131,7 @@ export function createWindows(ctx) {
           if (part.length) out.push(h("h3", { class: `group ${g.cls}` }, term(g.name, g.id ? kindTip(book, g.id) : wordTip("mentioned")), h("span", { class: "leise" }, ` ${part.length}`)), ...part.map((e) => row(book, e)));
         }
       } else out.push(...found.map((e) => row(book, e)));
-      if (form === null && !book.full && book.sealed.entries > 0) out.push(h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(book.sealed.entries, "weiterer Eintrag ist", "weitere Einträge sind")} noch versiegelt.`));
+      if (form === null && tells(book) && book.sealed.entries > 0) out.push(h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(book.sealed.entries, "weiterer Eintrag ist", "weitere Einträge sind")} noch versiegelt.`));
       rows.replaceChildren(...out);
     }
 
@@ -178,7 +181,7 @@ export function createWindows(ctx) {
               !f.known && sealedMark())) : h("p", { class: "zeile block leise" }, "Noch nichts Sicheres."),
             e.open.map((q) => h("p", { class: "zeile block" }, h("strong", {}, "Offen: "), q))),
           e.history.length > 0 && h("div", {}, h("h3", {}, "Verlauf"), e.history.map((x) => h("p", { class: `zeile ${x.known ? "" : "sealed"}` }, h("span", { class: "leise when" }, when(book, x.unit)), h("span", {}, rich(book, x.text)))))),
-        totalCount(e) > 0 && h("div", { class: "known-bar" }, pips(knownCount(e), totalCount(e), cls), h("span", { class: "leise" }, `${knownCount(e)} von ${totalCount(e)} bekannt`))];
+        counted(book) && totalCount(e) > 0 && h("div", { class: "known-bar" }, pips(knownCount(e), totalCount(e), cls), h("span", { class: "leise" }, `${knownCount(e)} von ${totalCount(e)} bekannt`))];
     return { nodes: [h("div", { class: "inhalt" }, h("div", { class: `pad eintrag ${e.known ? "" : "sealed"}` },
       h("div", { class: "entry-head" }, glyph(iconOf(book, e), `big ${cls}`), h("div", {}, h("h1", { class: cls }, e.name), rank.length > 0 && h("p", { class: "rank" }, rank))),
       e.summary && h("p", { class: "tx" }, rich(book, e.summary)),
@@ -217,7 +220,7 @@ export function createWindows(ctx) {
       for (const e of questions) for (const q of e.open) out.push(h("p", { class: "zeile block" }, q, " ", link(book, e)));
     }
     if (!out.length) out.push(empty("Noch ist nichts offen. Aufgaben ergeben sich aus dem, was du erfährst."));
-    if (!book.full && book.sealed.threads > 0) out.push(h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(book.sealed.threads, "weiterer Faden ist", "weitere Fäden sind")} versiegelt: Fragen, von denen du noch nichts ahnst.`));
+    if (tells(book) && book.sealed.threads > 0) out.push(h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(book.sealed.threads, "weiterer Faden ist", "weitere Fäden sind")} versiegelt: Fragen, von denen du noch nichts ahnst.`));
     return { nodes: [h("div", { class: "inhalt pad tasks" }, out)] };
   }
 
@@ -252,7 +255,7 @@ export function createWindows(ctx) {
   function annalEl(book, a) {
     const t = a.tally || {};
     const span = a.from != null && a.until != null ? (a.from === a.until ? when(book, a.from) : `${when(book, a.from)} bis ${when(book, a.until)}`) : "";
-    const found = [t.turns != null && plural(t.turns, "Zug", "Züge"), t.places != null && plural(t.places, "Ort", "Orte"), t.entries?.of > 0 && `${t.entries.known} von ${t.entries.of} Einträgen`].filter(Boolean).join(", ");
+    const found = [t.turns != null && plural(t.turns, "Zug", "Züge"), t.places != null && plural(t.places, "Ort", "Orte"), t.entries?.of > 0 && (counted(book) ? `${t.entries.known} von ${t.entries.of} Einträgen` : `${plural(t.entries.known, "Eintrag", "Einträge")} gefunden`)].filter(Boolean).join(", ");
     return h("div", { class: "annal" },
       h("p", { class: "state-head" }, h("strong", {}, a.name || "Eine Figur ohne Namen"), h("span", { class: "leise" }, [span, ENDS[a.kind] || ENDS.done].filter(Boolean).join(" · "))),
       a.end && h("p", {}, rich(book, a.end)),
@@ -279,7 +282,7 @@ export function createWindows(ctx) {
     }
     if (!out.length) out.push(empty("Noch ist nichts geschehen. Hier steht, was du erlebst und was angekündigt ist."));
     if (book.annals.length) out.push(h("h3", {}, "Frühere Figuren"), ...book.annals.map((a) => annalEl(book, a)));
-    if (!book.full && book.sealed.events > 0) out.push(h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(book.sealed.events, "weiteres Ereignis ist", "weitere Ereignisse sind")} versiegelt. Sie geschehen trotzdem.`));
+    if (tells(book) && book.sealed.events > 0) out.push(h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(book.sealed.events, "weiteres Ereignis ist", "weitere Ereignisse sind")} versiegelt. Sie geschehen trotzdem.`));
     return { nodes: [h("div", { class: "inhalt pad chronicle" }, out)] };
   }
 
@@ -318,12 +321,14 @@ export function createWindows(ctx) {
     const sealedItem = (n, one, many) => n > 0 && h("span", {}, h("b", {}, String(n)), ` ${n === 1 ? one : many}`);
     const sealedList = [sealedItem(sealed.secrets, "Geheimnis", "Geheimnisse"), sealedItem(sealed.entries, "Eintrag", "Einträge"), sealedItem(sealed.facts, "Tatsache", "Tatsachen"), sealedItem(sealed.events, "Ereignis", "Ereignisse"), sealedItem(sealed.threads, "Faden", "Fäden"), sealedItem(sealed.rules, "Regel", "Regeln"), sealedItem(sealed.abilities, "Können", "Können")].filter(Boolean);
     const seed = book.world.seed || {};
+    const all = book.preview === "alles";
     const origins = [seed.text && `«${seed.text}»`, ...(seed.ingredients || []).map((i) => i.text)].filter(Boolean);
     return { nodes: [h("div", { class: "inhalt" }, h("div", { class: "pad eintrag world" },
       h("h1", {}, p.title || "Eine Welt ohne Namen"),
-      p.tagline && h("p", { class: "rank" }, p.tagline),
-      p.pitch && (ctx.blurb?.()
-        ? [paragraphs(p.pitch, (t) => rich(book, t)), h("p", {}, h("button", { type: "button", class: "knopf small", onclick: () => ctx.setBlurb(false) }, "Klappentext zuklappen"))]
+      // Who wants to know little reads a glimpse without names where the world has one; the long text opens on request.
+      (all ? p.tagline : p.glimpse || p.tagline) && h("p", { class: "rank" }, all ? p.tagline : p.glimpse || p.tagline),
+      p.pitch && (all || ctx.blurb?.()
+        ? [paragraphs(p.pitch, (t) => rich(book, t)), !all && h("p", {}, h("button", { type: "button", class: "knopf small", onclick: () => ctx.setBlurb(false) }, "Klappentext zuklappen"))]
         : h("p", { class: "blurb" }, h("button", { type: "button", class: "knopf small", onclick: () => ctx.setBlurb(true) }, "Klappentext lesen"), h("span", { class: "leise" }, " Er verrät mehr über die Welt, als eine fremde Figur am Anfang weiss."))),
       h("dl", {},
         row("Raum", p.scale?.space), row("Zeit", p.scale?.time),
@@ -338,10 +343,16 @@ export function createWindows(ctx) {
         r.when && h("p", {}, h("span", { class: "leise" }, "Wann: "), r.when),
         r.how && h("p", {}, h("span", { class: "leise" }, "Wie: "), r.how),
         r.outcomes.length > 0 && h("ul", {}, r.outcomes.map((o) => h("li", {}, typeof o === "string" ? o : o?.text || "")))))],
-      !book.full && sealed.rules > 0 && h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(sealed.rules, "weitere Regel zeigt", "weitere Regeln zeigen")} sich erst im Spiel.`),
+      tells(book) && sealed.rules > 0 && h("p", { class: "leise sealed-line" }, line(LINES.seal), `${plural(sealed.rules, "weitere Regel zeigt", "weitere Regeln zeigen")} sich erst im Spiel.`),
       book.traits.length > 0 && [h("h3", {}, "Werte dieser Welt"), h("dl", {}, book.traits.map((t) => h("div", { class: "zeile" }, h("dt", {}, term(t.name, traitTip(book, t.id))), h("dd", {}, h("span", { class: "leise" }, [TRAIT_FORMS[t.form], t.form !== "merkmal" && t.max != null && `${t.min ?? 0} bis ${t.max}`].filter(Boolean).join(", ")), t.text && [h("br"), h("span", { class: "plain" }, t.text)]))))],
       kinds.length > 0 && [h("h3", {}, "Was dieser Kodex führt"), h("div", { class: "kinds" }, kinds.map(({ k, n }) => h("div", { class: "stueck" }, glyph(k.icon, formClass(book, { kind: k.id })), h("div", {}, term(h("strong", {}, k.plural || k.name), kindTip(book, k.id), formClass(book, { kind: k.id })), h("span", { class: "leise" }, ` ${n} bekannt`), k.text && h("p", {}, k.text)))))],
-      sealedList.length > 0 && !book.full && [h("h3", {}, term("Noch versiegelt", wordTip("sealed"))), h("p", { class: "sealed-tally" }, sealedList), h("p", { class: "leise" }, "All das ist schon geschrieben und wahr. Es wartet darauf, dass du es findest, und es geschieht, ob du hinsiehst oder nicht.")],
+      // How much is still sealed is said only on request: a player may want to meet the world without knowing its size.
+      !book.full && [h("h3", {}, term("Noch versiegelt", wordTip("sealed"))),
+        all && (sealedList.length > 0 ? h("p", { class: "sealed-tally" }, sealedList) : h("p", {}, "Nichts mehr.")),
+        h("p", { class: "leise" }, all
+          ? "All das ist schon geschrieben und wahr. Es wartet darauf, dass du es findest, und es geschieht, ob du hinsiehst oder nicht."
+          : "Was noch verborgen ist, ist schon geschrieben und wahr, und es geschieht, ob du hinsiehst oder nicht. Wie viel es ist, bleibt ungezählt, bis du es wissen willst."),
+        h("h4", {}, PREVIEW_NAME), previewField(book.preview, (value) => ctx.setPreview?.(value))],
       origins.length > 0 && [h("h3", {}, "Entstanden aus"), h("p", { class: "leise" }, origins.join(" · "))],
       h("p", { class: "entry-act" }, h("button", { type: "button", class: "knopf", onclick: () => ctx.trash() }, "Welt weglegen"))))] };
   }
@@ -468,6 +479,9 @@ export function viewSettings(ctx = {}) {
       inWorld && suggested && chosen && chosen !== suggested && h("p", {}, h("button", { type: "button", class: "knopf", onclick: () => pick(null) }, "Zum Vorschlag der Welt zurück")),
       groups.map((group) => [h("h4", {}, group), h("div", { class: "wahlen" }, KODEX_THEMEN.filter((t) => t.gruppe === group).map((t) => h("button", { type: "button", class: "probe", "aria-pressed": pressed(themeNow() === t.id), style: `background:${t.farben[0]};color:${t.farben[1]}`, onclick: () => pick(t.id) },
         h("b", { style: `font-family:${t.schrift}` }, t.name), h("small", {}, t.id === suggested ? `${t.art} · Vorschlag der Welt` : t.art), h("span", {}, t.farben.slice(2).map((f) => h("i", { style: `background:${f}` }))))))]),
+      inWorld && [h("h3", {}, PREVIEW_NAME),
+        h("p", { class: "leise" }, "Wie viel diese Welt von sich zeigt, bevor deine Figur es erfährt. ", PREVIEW_NOTE, " Was deine Figur kennt, steht immer da."),
+        previewField(book.preview, (value) => ctx.setPreview?.(value))],
       inWorld && [h("h3", {}, "Zum Prüfen"),
         h("p", { class: "leise" }, book.full
           ? "Der Vorhang ist offen: Du siehst alles, was in dieser Welt versiegelt ist. Das ist ein Werkzeug zum Prüfen, nicht zum Spielen."

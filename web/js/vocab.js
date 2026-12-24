@@ -43,9 +43,9 @@ export const STATUS = {
 /** The stages in which a world is written, in order. */
 export const STAGES = [
   { id: "premise", label: "Prämisse", doing: "Die Welt nimmt Gestalt an" },
-  { id: "truth", label: "Wahrheit", doing: "Was wirklich vor sich geht, wird versiegelt" },
+  { id: "truth", label: "Geschichte", doing: "Was hier im Gang ist, wird geschrieben und versiegelt" },
   { id: "ground", label: "Schauplätze und Dinge", doing: "Orte, Dinge und Wissen entstehen" },
-  { id: "people", label: "Leute und Bünde", doing: "Die Welt bevölkert sich" },
+  { id: "people", label: "Leute und Gruppen", doing: "Die Welt bevölkert sich" },
   { id: "calendar", label: "Kalender und Einstiege", doing: "Was kommt, wird festgeschrieben" },
   { id: "rules", label: "Spielweise", doing: "Die Welt bekommt ihre Werte und Verfahren" },
 ];

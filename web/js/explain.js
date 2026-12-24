@@ -176,6 +176,8 @@ const WORDS = {
   low: ["Der tiefere zählt", "Es fallen mehrere Würfel, und nur der tiefste geht in die Summe. Das ist ein Nachteil."],
   stakes: ["Es geht um", "Was geschieht, wenn es gelingt."],
   price: ["Es kostet", "Was geschieht, wenn es misslingt. Das steht fest, bevor gewürfelt wird, und es wird nicht neu gewürfelt."],
+  "final-death": ["Es geht um dein Leben", "Geht das schief, kann deine Figur sterben, und ihre Geschichte endet. Der Tisch sagt es an, bevor du dich entscheidest. Was geschehen ist, bleibt geschehen."],
+  "final-loss": ["Es geht um alles", "Geht das schief, kann die Geschichte deiner Figur enden, auch wenn sie am Leben bleibt. Der Tisch sagt es an, bevor du dich entscheidest. Was geschehen ist, bleibt geschehen."],
   lasted: ["Überstanden", "Wie lange diese Figur gespielt wurde: in der Zeit der Welt, in Zügen (jede Handlung von dir ist einer) und in Szenen."],
   places: ["Orte besucht", "An wie vielen Orten dieser Welt die Figur selbst gewesen ist."],
   entries: ["Einträge entdeckt", "Wie viele Einträge des Kodex die Figur kennengelernt hat, von allen, die für diese Welt geschrieben sind."],

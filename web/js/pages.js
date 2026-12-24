@@ -4,6 +4,7 @@
 import { KODEX_THEMEN } from "./themen.js";
 import { api, eventsUrl, explain, loadDesk, resumeWorld, saveDesk, send, stopWorld, trashWorld } from "./api.js";
 import { confirmDialog, glyph, h, line, LINES, plural } from "./dom.js";
+import { PREVIEW_NAME, PREVIEW_NOTE, previewField, previewOf } from "./preview.js";
 import { createScribe } from "./scribe.js";
 import { setWorldTheme } from "./settings.js";
 import { STYLE_NOTE, styleField } from "./style.js";
@@ -24,6 +25,11 @@ export async function trashAfterAsking(id) {
 
 function worldCard(w) {
   const ready = w.status === "ready";
+  // How much of a world is written and still sealed stays off the shelf, unless its player chose to be shown
+  // everything. What a figure in play knows is said: that is the player's own count.
+  const known = `${plural(w.known, "Eintrag", "Einträge")} bekannt`;
+  const counts = h("span", {}, w.playing ? `${known} · ` : "");
+  if (ready) loadDesk(w.id).then((desk) => { if (previewOf(desk) === "alles") counts.textContent = `${known} · ${w.sealed} versiegelt · `; });
   // A world that suggests a theme wears its colours on the shelf already.
   const worn = KODEX_THEMEN.some((t) => t.id === w.theme) ? ` thema-${w.theme}` : "";
   return h("a", { class: `book${worn}`, href: `#/w/${w.id}${ready ? "" : "/entstehung"}` },
@@ -32,7 +38,7 @@ function worldCard(w) {
     h("span", { class: "sigils" }, (w.sigils || []).map((sig) => glyph(sig.icon))),
     ready && w.playing && h("span", { class: "book-run" }, `Es spielt: ${w.playing.figure || "deine Figur"}, ${plural(w.playing.turns || 0, "Zug", "Züge")}`),
     ready && !w.playing && w.runs > 0 && h("span", { class: "book-run" }, `${plural(w.runs, "Figur", "Figuren")} bisher`),
-    h("span", { class: "leise book-foot" }, ready ? `${plural(w.known, "Eintrag", "Einträge")} bekannt · ${w.sealed} versiegelt` : h("b", {}, STATE_WORDS[w.status] || w.status), ` · ${day(w.createdAt)}`));
+    h("span", { class: "leise book-foot" }, ready ? counts : [h("b", {}, STATE_WORDS[w.status] || w.status), " · "], day(w.createdAt)));
 }
 
 export async function libraryPage() {
@@ -156,7 +162,6 @@ export async function newPage() {
 export function genesisPage(id) {
   const g = { status: "writing", premise: null, stages: {}, chars: {}, entries: [], sealed: {}, threads: 0, events: 0, roles: 0, traits: 0, rules: 0, error: null, written: null, fresh: [] };
   const scribe = createScribe(id);
-  const toggle = h("button", { type: "button", class: "knopf", "aria-pressed": "false", onclick: () => setNumbers(!numbers, true) }, "Zahlen zeigen");
   const els = {
     stages: h("ol", { class: "stages" }),
     head: h("header", {}),
@@ -169,7 +174,9 @@ export function genesisPage(id) {
   els.numbers = h("div", { class: "genesis-numbers", hidden: true }, els.tally, els.kinds);
   let source = null;
   let desk = {};
-  let numbers = false; // counts are shown only on request: who wants to know little sees none
+  let numbers = false; // counts are shown only to who chose to see everything beforehand
+  const choice = h("div", {});
+  const drawChoice = () => choice.replaceChildren(previewField(numbers ? "alles" : "wenig", (value) => setNumbers(value === "alles", true)));
   let ticker = null;
   // When the running step began, as far as this page knows. Joined halfway, it knows only a lower bound.
   const clock = { started: null, exact: true };
@@ -213,14 +220,14 @@ export function genesisPage(id) {
   // The names of what is written stay in the book. Even the counts stay out of sight unless
   // asked for, so a player can enter the world knowing next to nothing.
   function drawKinds() {
-    const kinds = g.premise?.kinds || [];
-    els.kinds.replaceChildren(...kinds.map((kind) => {
-      // A world opened again says how much of each kind is written (`written`); what arrives after that is counted on top.
-      const n = g.written ? (Number(g.written[kind.id]) || 0) + g.fresh.filter((e) => e.kind === kind.id).length : g.entries.filter((e) => e.kind === kind.id).length;
-      return h("div", { class: "stueck" }, glyph(kind.icon), h("div", {},
-        h("strong", {}, kind.plural || kind.name), h("span", { class: "leise" }, n ? ` ${n} geschrieben` : g.status === "writing" ? " noch keine" : ""),
-        n > 0 && h("div", { class: "tokens", "aria-hidden": "true" }, Array.from({ length: n }, () => h("i", {})))));
-    }));
+    // A world opened again lists only the kinds its figure has met; the names for these rows come with the counts.
+    const kinds = g.premise?.kinds?.length ? g.premise.kinds : g.kindList || [];
+    // A world opened again says how much of each kind is written (`written`); what arrives after that is counted on top.
+    const count = (kind) => (g.written ? (Number(g.written[kind.id]) || 0) + g.fresh.filter((e) => e.kind === kind.id).length : g.entries.filter((e) => e.kind === kind.id).length);
+    // A kind nothing is written for has no row: a world need not fill every kind.
+    els.kinds.replaceChildren(...kinds.map((kind) => [kind, count(kind)]).filter(([, n]) => n > 0).map(([kind, n]) => h("div", { class: "stueck" }, glyph(kind.icon), h("div", {},
+      h("strong", {}, kind.plural || kind.name), h("span", { class: "leise" }, ` ${n} geschrieben`),
+      h("div", { class: "tokens", "aria-hidden": "true" }, Array.from({ length: n }, () => h("i", {})))))));
   }
 
   function drawTally() {
@@ -245,10 +252,10 @@ export function genesisPage(id) {
 
   function setNumbers(on, save) {
     numbers = on;
-    toggle.setAttribute("aria-pressed", String(on));
+    drawChoice();
     els.numbers.hidden = !on;
     drawStages();
-    if (save) { desk = { ...desk, zahlen: on }; saveDesk(id, desk).catch(() => {}); }
+    if (save) { desk = { ...desk, vorab: on ? "alles" : "wenig" }; delete desk.zahlen; saveDesk(id, desk).catch(() => {}); }
   }
 
   function drawActions() {
@@ -289,6 +296,7 @@ export function genesisPage(id) {
         threads: (w.threads || []).length, events: (w.events || []).length, roles: (w.roles || []).length,
         traits: (w.traits || []).length, rules: (w.rules || []).length, sealed: { ...w.sealed },
         written: w.written?.kinds && typeof w.written.kinds === "object" ? w.written.kinds : null, fresh: [],
+        kindList: Array.isArray(w.written?.kindList) ? w.written.kindList : [],
       });
       if (w.premise?.theme) setWorldTheme(w.premise.theme);
       const running = STAGES.find((stage) => g.stages[stage.id]?.state === "writing");
@@ -340,13 +348,14 @@ export function genesisPage(id) {
 
   redraw();
   listen();
-  loadDesk(id).then((saved) => { desk = saved && typeof saved === "object" ? saved : {}; if (desk.zahlen === true) setNumbers(true, false); });
+  drawChoice();
+  loadDesk(id).then((saved) => { desk = saved && typeof saved === "object" ? saved : {}; if (previewOf(desk) === "alles") setNumbers(true, false); });
   return {
     title: "Eine Welt entsteht",
     view: {
       nodes: [h("div", { class: "inhalt", tabindex: "-1" }, h("div", { class: "genesis" },
         h("aside", { class: "genesis-side", "aria-label": "Fortschritt" }, els.stages, els.time, els.actions, els.note,
-          h("div", { class: "genesis-switch" }, toggle, h("p", { class: "leise fine" }, "Zeigt, wie viel schon geschrieben ist, nie was. Wer wenig wissen will, lässt es aus."))),
+          h("div", { class: "genesis-switch" }, h("h2", { class: "genesis-choice" }, PREVIEW_NAME), choice, h("p", { class: "leise fine" }, PREVIEW_NOTE))),
         h("div", { class: "genesis-main" }, els.head, scribe.el, els.numbers)))],
       leave: () => { source?.close(); clearInterval(ticker); scribe.stop(); },
     },

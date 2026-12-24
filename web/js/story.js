@@ -11,7 +11,7 @@ import { glyph, h, paragraphs, plural, swiss } from "./dom.js";
 import { act, answer, continueGame, DIFFICULTY, KNOWLEDGE, loadSheet, startGame } from "./game.js";
 import { rich } from "./links.js";
 import { plainText } from "./refs.js";
-import { noteAsk, showRollAsk, showTable } from "./show.js";
+import { noteAsk, showOptionRolls, showRollAsk, showTable } from "./show.js";
 import { speechButton } from "./speech.js";
 
 const OWN = "@own";
@@ -25,6 +25,8 @@ const SHAPE = [
   { id: "yes", label: "Figur gestalten", text: "Du beantwortest zuerst ein paar Fragen. Sie zu schreiben dauert etwa zwanzig Sekunden." },
 ];
 const ENDINGS = { death: "Deine Figur ist tot", loss: "Verloren", leave: "Abschied", done: "Ende" };
+/** What the table says when a question can end the story: the words, and the key of their explanation. */
+const FINAL = { death: ["Es geht um dein Leben.", "final-death"], loss: ["Es geht um alles.", "final-loss"] };
 
 /** Puts `wanted` into `box` in order, moving only what is out of place, so running animations go on. */
 function sync(box, wanted) {
@@ -53,6 +55,7 @@ export function createStory(ctx) {
   let sheet = null; // the questions for shaping the figure: { key, data, answers }
   let shaping = false; // the questions are on the screen
   let sheetBusy = false; // the questions are being written
+  let rollsOpen = null; // whether the player wants to see what an option sets rolling; null: as the width suggests
   let turn = null; // the turn in flight: { sent, fresh, items, delta, busy, state, error }
   let problem = null; // what went wrong last time, shown until the next try
   let another = false; // after an ending: the player is choosing a new figure
@@ -107,26 +110,34 @@ export function createStory(ctx) {
   function cover(book) {
     const p = book.premise || {};
     if (start.role === undefined || (start.role !== OWN && !book.roles.some((r) => r.id === start.role))) {
-      start.role = book.roles[0]?.id || OWN;
+      // The way in that knows least comes first to hand: a player may want to arrive as a stranger.
+      start.role = (book.roles.find((r) => r.knows === "little") || book.roles[0])?.id || OWN;
       presetKnowledge(book, start.role);
     }
     ownField.hidden = start.role !== OWN;
     const again = !!book.game;
+    // Who wants to know little beforehand reads a glimpse without names, and each way in as half a sentence.
+    const all = book.preview === "alles";
+    const lead = all ? p.tagline : p.glimpse || p.tagline;
+    const role = (r) => {
+      const pick = choice("role", r.id, start.role === r.id, pickRole, h("strong", {}, r.name), all ? h("span", { class: "pick-text" }, plainText(r.text)) : r.hint && h("span", { class: "pick-text" }, plainText(r.hint)));
+      return all || !r.text ? pick : h("div", { class: "pick-more" }, pick, h("details", { class: "option-more" }, h("summary", {}, "Mehr über diesen Einstieg"), h("p", { class: "pick-text" }, plainText(r.text))));
+    };
     return [
-      once(`cover-head:${again}`, () => h("header", {},
+      once(`cover-head:${again}:${all}`, () => h("header", {},
         again && h("p", { class: "leise kicker" }, "Neue Figur in dieser Welt"),
         h("h1", {}, p.title || "Eine Welt ohne Namen"),
-        p.tagline && h("p", { class: "lead" }, p.tagline)), true),
+        lead && h("p", { class: "lead" }, lead)), true),
       again
         ? once("cover-again", () => h("p", { class: "tx" }, "Die Welt bleibt, wie deine frühere Figur sie zurückgelassen hat, und ihre Zeit läuft weiter. Der Kodex beginnt neu mit dem, was die neue Figur weiss."), true)
         // The long text names more than a newcomer knows: it opens only on request, and the world remembers that.
-        : once(`cover-pitch:${!!ctx.blurb?.()}`, () => (!p.pitch ? h("div", { hidden: true })
-          : ctx.blurb?.()
-            ? h("div", { class: "tell blurb" }, paragraphs(p.pitch, (t) => rich(book, t)), h("p", {}, h("button", { type: "button", class: "knopf small", onclick: () => ctx.setBlurb(false) }, "Klappentext zuklappen")))
+        : once(`cover-pitch:${!!ctx.blurb?.()}:${all}`, () => (!p.pitch ? h("div", { hidden: true })
+          : all || ctx.blurb?.()
+            ? h("div", { class: "tell blurb" }, paragraphs(p.pitch, (t) => rich(book, t)), !all && h("p", {}, h("button", { type: "button", class: "knopf small", onclick: () => ctx.setBlurb(false) }, "Klappentext zuklappen")))
             : h("p", { class: "blurb" }, h("button", { type: "button", class: "knopf small", onclick: () => ctx.setBlurb(true) }, "Klappentext lesen"), h("span", { class: "leise" }, " Er verrät mehr über die Welt, als eine fremde Figur am Anfang weiss.")))),
-      once("cover-roles", () => h("fieldset", { class: "picks" },
+      once(`cover-roles:${all}`, () => h("fieldset", { class: "picks" },
         h("legend", {}, "Wer bist du?"),
-        book.roles.map((r) => choice("role", r.id, start.role === r.id, pickRole, h("strong", {}, r.name), h("span", { class: "pick-text" }, plainText(r.text)))),
+        book.roles.map(role),
         choice("role", OWN, start.role === OWN, pickRole, h("strong", {}, "Eigener Einstieg"), h("span", { class: "pick-text" }, "Du beschreibst selbst, wer du bist.")),
         ownField)),
       once("cover-knowledge", () => picks("Vorwissen", "knowledge", KNOWLEDGE, "knowledge", wordTip("knowledge")), true),
@@ -301,6 +312,25 @@ export function createStory(ctx) {
       row(term("Fäden", wordTip("threads")), tally.threads && tally.threads.of > 0 && `${tally.threads.closed ?? 0} abgeschlossen, ${tally.threads.known} von ${tally.threads.of} bekannt`));
   }
 
+  /** The look back at an ending: what it came from, what had announced it, what was dared, what was left lying. */
+  function reviewEl(book, over) {
+    const r = over.review;
+    const part = (title, body) => body && h("section", {}, h("h4", {}, title), body);
+    const aside = (words) => words && h("span", { class: "leise" }, ` (${words})`);
+    // The same risk taken round after round is one line that says how often.
+    const risks = [];
+    for (const x of r.risks) {
+      const same = risks.find((y) => y.label === x.label && y.price === x.price && y.when === x.when);
+      if (same) same.times += 1; else risks.push({ ...x, times: 1 });
+    }
+    return [h("h3", {}, over.kind === "death" ? "Nachruf" : "Rückblick"), h("div", { class: "review" },
+      part("Woran es lag", r.cause && h("p", {}, rich(book, r.cause))),
+      part("Was es angekündigt hat", r.signs.length > 0 && h("ul", {}, r.signs.map((x) => h("li", {}, rich(book, x.text), aside(x.when))))),
+      part("Was du gewagt hast", risks.length > 0 && h("ul", {}, risks.map((x) => h("li", {}, x.label && h("b", {}, rich(book, x.label)), x.label && x.price && ": ", x.price && rich(book, x.price), aside([x.when, x.times > 1 && `${x.times} Mal`].filter(Boolean).join(", ")))))),
+      part("Was liegen blieb", r.missed.length > 0 && h("ul", {}, r.missed.map((line) => h("li", {}, rich(book, line))))),
+      r.unsigned && h("p", { class: "review-unsigned" }, "Dafür gab es kein Vorzeichen."))];
+  }
+
   function story(book) {
     const game = book.game;
     // The first lines of a new game arrive before the world does: then only they are shown.
@@ -317,6 +347,7 @@ export function createStory(ctx) {
       out.push(once("over", () => h("div", { class: "ende" },
         h("h3", {}, ENDINGS[game.over.kind] || ENDINGS.done),
         paragraphs(game.over.text, (t) => rich(book, t)),
+        game.over.review && reviewEl(book, game.over),
         game.over.tally && [h("h3", {}, "Bilanz"), tallyEl(book, game.over.tally)])));
     }
     return out;
@@ -374,6 +405,7 @@ export function createStory(ctx) {
         ask.stakes && h("p", {}, term("Es geht um", wordTip("stakes"), "leise"), h("span", { class: "leise" }, ": "), ask.stakes),
         ask.price && h("p", {}, term("Es kostet", wordTip("price"), "leise"), h("span", { class: "leise" }, ": "), ask.price),
         showRollAsk(ask, showCtx(book)),
+        FINAL[ask.final] && h("p", { class: "final" }, term(FINAL[ask.final][0], wordTip(FINAL[ask.final][1]))),
         h("div", { class: "reihe" },
           h("button", { type: "button", class: "knopf haupt", onclick: () => reply({ go: true }) }, verb),
           ask.optional && h("button", { type: "button", class: "knopf", onclick: () => reply({ back: true }) }, "Zurücktreten")));
@@ -386,9 +418,22 @@ export function createStory(ctx) {
         h("h3", {}, h("label", { for: "ask-number" }, ask.prompt || "Wie viel?")),
         h("div", { class: "frei" }, number, h("span", { class: "leise ask-range" }, `${ask.min} bis ${ask.max}`), h("button", { type: "button", class: "knopf haupt", onclick: send }, "Bestätigen")));
     }
+    // A short heading with the question below it, where the table gives both.
+    const heading = ask.label && ask.label !== ask.prompt && ask.prompt ? ask.label : "";
+    // An option that rolls is rolled the moment it is chosen: what falls stands under it beforehand.
+    const cards = ask.options.some((o) => o.rolls.length > 0);
+    const option = (o, i) => {
+      // On a phone the list starts folded, so the story keeps its room; whoever opens it keeps it open.
+      const more = o.rolls.length > 0 && h("details", { class: "option-more", id: `ask-${ask.id}-${i}`, open: rollsOpen ?? !matchMedia("(max-width: 759px)").matches },
+        h("summary", { onclick: (ev) => { rollsOpen = !ev.currentTarget.parentElement.open; } }, "Wählst du das, wird sofort gewürfelt"), showOptionRolls(o.rolls, showCtx(book)));
+      const button = h("button", { type: "button", class: "knopf", "aria-describedby": more ? more.id : null, onclick: () => reply({ option: o.id }) },
+        o.label, o.note && h("small", {}, o.note), FINAL[o.final] && h("span", { class: "final" }, FINAL[o.final][0]));
+      return cards ? h("div", { class: "option" }, button, more) : button;
+    };
     return h("div", { class: "ask" },
-      h("h3", {}, ask.prompt || "Wie entscheidest du?"),
-      h("div", { class: "wahl" }, ask.options.map((o) => h("button", { type: "button", class: "knopf", onclick: () => reply({ option: o.id }) }, o.label, o.note && h("small", {}, o.note)))));
+      h("h3", {}, heading ? showCtx(book).tip("rule", heading, ask) : ask.prompt || "Wie entscheidest du?"),
+      heading && h("p", { class: "ask-prompt" }, ask.prompt),
+      h("div", { class: "wahl" }, ask.options.map(option)));
   }
 
   function drawForm(book) {
@@ -458,6 +503,8 @@ export function createStory(ctx) {
     const on = {
       item: (item) => { arrived.add(keyOf(item)); turn.items.push(item); turn.busy = ""; if (item.t === "tell") turn.delta = ""; update(); follow(); },
       delta: (piece) => { turn.delta += piece; turn.busy = ""; livePara.textContent = swiss(plainText(turn.delta.replace(/\[\[[^\]|]*\|?([^\]]*)$/, "$1"))); if (!livePara.isConnected) update(); follow(); },
+      // The narrator's answer was sent back: what it had said so far in this step is gone, a new answer follows.
+      redo: () => { turn.delta = ""; livePara.textContent = ""; turn.busy = "Die Erzählung setzt neu an …"; update(); follow(); },
       busy: (words) => { turn.busy = words; update(); follow(); },
       state: (world) => { turn.state = world; },
       error: (err) => { turn.error = err; },

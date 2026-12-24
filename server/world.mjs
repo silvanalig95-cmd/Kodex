@@ -492,7 +492,9 @@ export function sealedCounts(world) {
 export function writtenCounts(world) {
   const kinds = {};
   for (const e of world.entries) if (!e.unwritten && !e.figure && e.kind) kinds[e.kind] = (kinds[e.kind] || 0) + 1;
-  return { kinds, entries: Object.values(kinds).reduce((a, n) => a + n, 0), events: world.events.length, threads: world.threads.length, rules: (world.rules || []).length, traits: (world.traits || []).length, abilities: (world.abilities || []).length };
+  // The names go along, for a page that shows these numbers: the player's view itself lists only the kinds the figure has met.
+  const kindList = (world.premise?.kinds || []).map((k) => ({ id: k.id, name: k.name, plural: k.plural, icon: k.icon, pigment: k.pigment }));
+  return { kinds, kindList, entries: Object.values(kinds).reduce((a, n) => a + n, 0), events: world.events.length, threads: world.threads.length, rules: (world.rules || []).length, traits: (world.traits || []).length, abilities: (world.abilities || []).length };
 }
 
 const stagesView = (world) => Object.fromEntries(Object.entries(world.stages).map(([id, s]) => [id, { state: s.state, ms: s.ms ?? null }]));
@@ -644,13 +646,13 @@ export function summaryOf(world) {
     createdAt: world.createdAt,
     title: world.premise?.title || null,
     tagline: world.premise?.tagline || null,
+    glimpse: world.premise?.glimpse || null,
     scale: world.premise?.scale || null,
     pressure: world.premise?.pressure?.name || null,
-    sigils: (world.premise?.kinds || []).map((k) => ({ icon: k.icon, pigment: k.pigment })),
-    kindNames: (world.premise?.kinds || []).map((k) => k.plural),
-    statNames: (world.premise?.stats || []).map((s) => s.name),
+    // The shelf shows of a world only what its player has seen: the kinds and entries the figure has met.
+    sigils: (world.premise?.kinds || []).filter((k) => world.game && world.entries.some((e) => e.kind === k.id && e.known)).map((k) => ({ icon: k.icon, pigment: k.pigment })),
     ingredients: world.seed.ingredients.map((i) => i.text),
-    known: world.entries.filter((e) => e.known && !e.unwritten).length,
+    known: world.game ? world.entries.filter((e) => e.known && !e.unwritten).length : 0,
     theme: world.premise?.theme || null,
     play: world.seed.play || "free",
     // Runs in this world: how many figures there were, and whether one is under way.

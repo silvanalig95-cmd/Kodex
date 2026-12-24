@@ -1,7 +1,7 @@
 // Names in texts: `[[id|words]]` becomes a coloured name that can be clicked, and the short
 // card shown when resting on it. An id nobody knows stays plain text, never an error.
 
-import { formClass, kindName, knownCount, refId, totalCount } from "./book.js";
+import { counted, formClass, kindName, knownCount, refId, totalCount } from "./book.js";
 import { h } from "./dom.js";
 import { parseRefs } from "./refs.js";
 
@@ -20,7 +20,7 @@ export function rich(book, text) {
 }
 
 /** How much is known of an entry, in words. */
-export const standing = (e) => (e.unwritten ? "noch nicht ausgeschrieben" : totalCount(e) > 0 ? `${knownCount(e)} von ${totalCount(e)} bekannt` : "");
+export const standing = (book, e) => (e.unwritten ? "noch nicht ausgeschrieben" : counted(book) && totalCount(e) > 0 ? `${knownCount(e)} von ${totalCount(e)} bekannt` : "");
 
 /** The card for an entry: name, kind, how much is known, and the short text with its own links. */
 export function card(book, id) {
@@ -28,7 +28,7 @@ export function card(book, id) {
   if (!e) return null;
   return [
     h("strong", { class: formClass(book, e) }, e.name),
-    h("span", { class: "leise" }, [kindName(book, e), standing(e), !e.known && "versiegelt"].filter(Boolean).join(", ")),
+    h("span", { class: "leise" }, [kindName(book, e), standing(book, e), !e.known && "versiegelt"].filter(Boolean).join(", ")),
     h("br"),
     e.summary ? rich(book, e.summary) : "Erwähnt, aber noch nicht ausgeschrieben.",
   ];

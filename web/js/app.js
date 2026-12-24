@@ -10,6 +10,7 @@ import { KodexFenster as F } from "./fenster.js";
 import { card } from "./links.js";
 import { createMapView, guessLandscape, LANDSCAPES } from "./mapview.js";
 import { errorPage, genesisPage, libraryPage, newPage, trashAfterAsking } from "./pages.js";
+import { previewOf } from "./preview.js";
 import { hideTips, initPeek } from "./peek.js";
 import { applySettings, recall, remember, settings, setWorldTheme } from "./settings.js";
 import { noteRules } from "./show.js";
@@ -73,9 +74,10 @@ function readDesk(raw, world) {
       menus: d.neu?.menus && typeof d.neu.menus === "object" ? Object.fromEntries(Object.entries(d.neu.menus).filter(([, n]) => Number.isFinite(n) && n > 0)) : {},
     },
     thema: isTheme(d.thema) ? d.thema : null,
-    // Whether the long text about the world is open, and whether the counts show while it is written.
+    // Whether the long text about the world is open, and how much the world shows of itself beforehand.
     klappentext: d.klappentext === true,
-    zahlen: d.zahlen === true,
+    vorab: previewOf(d),
+    zahlen: undefined,
   };
 }
 
@@ -104,6 +106,9 @@ function showBanner() {
     h("button", { type: "button", class: "knopf", onclick: () => curtain(false) }, "Vorhang schliessen"));
 }
 
+/** Reads a world for the pages. How much they show of it beforehand is the player's choice, kept with the desk. */
+const bookOf = (world, data = session?.data) => Object.assign(readBook(world), { preview: previewOf(data) });
+
 /** Closes windows whose content is gone, such as a sealed entry once the curtain falls. */
 function closeMissing() {
   for (const f of F.alle(desk.layout())) if (f.id !== MAIN && !session.windows.exists(f.id)) desk.close(f.id);
@@ -131,7 +136,7 @@ function openForTurn(items) {
 /** Takes in a new state of the world, notes what is new, and brings every window up to date. */
 function setWorld(world, items = []) {
   const before = session.book;
-  session.book = readBook(world);
+  session.book = bookOf(world);
   const book = session.book;
   // A game that has only just begun, or a new figure, starts with a clean slate of news.
   const sameFigure = before.game && book.game && before.game.figure === book.game.figure;
@@ -170,7 +175,7 @@ async function curtain(open) {
   try {
     const world = await loadWorld(id, open);
     if (session?.id !== id) return;
-    session.book = readBook(world);
+    session.book = bookOf(world);
     showBanner();
     closeMissing();
     desk.refresh();
@@ -203,6 +208,8 @@ function worldContext() {
     plan,
     blurb: () => session.data.klappentext === true,
     setBlurb: (on) => { session.data.klappentext = !!on; queueSave(); desk.refresh(); },
+    preview: () => session.data.vorab,
+    setPreview: (value) => { session.data.vorab = value === "alles" ? "alles" : "wenig"; session.book.preview = session.data.vorab; queueSave(); desk.refresh(); },
     landscape: () => session.data.karte.art,
     setLandscape: (art) => { session.data.karte = { ...session.data.karte, art, orte: [] }; queueSave(); session.map.redraw(); },
     curtain,
@@ -228,7 +235,8 @@ async function showWorld(route) {
   if (my !== token) return;
   if (world.status !== "ready") { location.replace(`#/w/${encodeURIComponent(route.id)}/entstehung`); return; }
   leaveWorld();
-  session = { id: world.id, book: readBook(world), data: readDesk(stored, world), lastEntry: null };
+  const data = readDesk(stored, world);
+  session = { id: world.id, book: bookOf(world, data), data, lastEntry: null };
   const ctx = worldContext();
   session.story = createStory(ctx);
   session.map = createMapView({ book: ctx.book, map: () => session.data.karte, saveMap: queueSave });

@@ -90,6 +90,12 @@ export const formClass = (book, e) => FORM_CLASS[formOf(book, e)] || "u";
 export const iconOf = (book, e) => e.icon || kindOf(book, e)?.icon || "secret-book";
 export const kindName = (book, e) => (e.unwritten ? "Erwähnt" : kindOf(book, e)?.name || "Eintrag");
 
+/**
+ * Whether the pages may say how much is written or still sealed. By default they do not, so a
+ * player meets the world knowing nothing about its size; behind the curtain everything shows anyway.
+ */
+export const counted = (book) => book.full === true || book.preview === "alles";
+
 /** What is known of an entry, and how much there is: for "4 von 9 bekannt". */
 export const knownCount = (e) => e.facts.filter((f) => f.known).length;
 export const totalCount = (e) => e.facts.filter((f) => f.known).length + e.sealedFacts;
