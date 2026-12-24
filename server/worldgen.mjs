@@ -157,10 +157,10 @@ async function askLines(ctx, stage, prompt, take, reset) {
 
 const entryNews = (e) =>
   e.known
-    ? { t: "entry", known: true, id: e.id, name: e.name, kind: e.kind, icon: e.icon, summary: plainText(e.summary), sealedFacts: e.facts.filter((f) => !f.known).length }
+    ? { t: "entry", known: true, kind: e.kind }
     : { t: "entry", known: false };
-const eventNews = (e) => (e.known ? { t: "event", known: true, when: e.when, title: e.title } : { t: "event", known: false });
-const threadNews = (th) => (th.known ? { t: "thread", known: true, title: th.title } : { t: "thread", known: false });
+const eventNews = (e) => ({ t: "event", known: !!e.known });
+const threadNews = (th) => ({ t: "thread", known: !!th.known });
 
 // ---- The stages ------------------------------------------------------------------------
 
