@@ -2,6 +2,7 @@
 // stands or falls with them, so they say why as well as what.
 
 import { STORY_ICONS } from "../web/js/icons.js";
+import { KODEX_THEMEN } from "../web/js/themen.js";
 import { FORMS, FORM_ICON_GROUPS, PIGMENTS } from "../web/js/vocab.js";
 import { writtenId } from "./world.mjs";
 
@@ -17,7 +18,7 @@ Woran sich deine Arbeit misst:
 - Spielbar. Überall gibt es etwas zu tun, zu erfahren oder zu entscheiden. Keine bloße Kulisse.
 - Offen im Ausgang. Du legst fest, was ist und was kommt, nie, was die Spielfigur tun oder fühlen wird.
 
-Sprache: Deutsch, klar und anschaulich, ohne Schwulst und ohne Floskeln. Namen passen zur jeweiligen Welt und klingen nicht nach Namensgenerator (also kein Elara, Kael, Lyra, Aldric, Thorne).
+Sprache: Deutsch in Schweizer Rechtschreibung (ss, nie ß), klar und anschaulich, ohne Schwulst und ohne Floskeln. Namen passen zur jeweiligen Welt und klingen nicht nach Namensgenerator (also kein Elara, Kael, Lyra, Aldric, Thorne).
 
 Form: Du antwortest ausschließlich mit JSON, wie es die jeweilige Aufgabe verlangt. Kein Wort davor oder danach, keine Markdown-Zäune. Innerhalb von Texten verwendest du nie das gerade Anführungszeichen, sondern „ und “.`;
 
@@ -45,7 +46,7 @@ Entwirf den Kern einer neuen Welt: was sie ist, wie sie sich anfühlt und welche
 ## Anstoß
 ${seed.text ? `Wer spielen wird, wünscht sich:\n${seed.text}` : "Kein Anstoß: Du hast freie Hand."}
 
-## Zutaten
+${(seed.settings || []).length ? `## Vorgaben\nDas hat die Spielerin vorab festgelegt. Es gilt, auch vor den Zutaten; alles, was sie offen gelassen hat, entscheidest du.\n${seed.settings.map((x) => `- ${x.label}: ${x.value}`).join("\n")}\n\n` : ""}## Zutaten
 ${ingredients}
 
 ## Welten, die es schon gibt
@@ -59,7 +60,7 @@ Triff jede bewusst und nicht aus Gewohnheit.
 4. Arten. Welche vier bis sieben Arten von Einträgen führt der Kodex in dieser Welt? Benenne sie mit den Worten der Welt: nicht „Orte“, „Personen“ und „Gegenstände“, wenn die Welt eigene Wörter hat (etwa „Decks“, „Zünfte“, „Schuldscheine“, „Gezeiten“). Ordne jede Art einer Form zu, damit das Programm weiß, wie es mit ihr umgeht, und plane, wie viele Einträge jeder Art zum Grundriss gehören (zusammen 28 bis 40). Mindestens eine Art hat die Form place, mindestens eine die Form person.
 5. Werte. Welche zwei bis fünf Größen beschreiben in dieser Welt, wie es um eine Spielfigur steht? Nicht aus Gewohnheit Lebenspunkte und Stärke: vielleicht Ruf, Schulden, Atemluft, Schlaf, Ansehen bei der Zunft.
 
-## Formen (für "form")
+${seed.play === "classic" ? CLASSIC_PREMISE : ""}## Formen (für "form")
 ${Object.entries(FORMS).map(([id, text]) => `- ${id}: ${text}`).join("\n")}
 
 ## Symbole (für "icon")
@@ -69,10 +70,15 @@ ${iconHelp()}
 ## Farben (für "pigment")
 ${Object.keys(PIGMENTS).join(", ")}. Jede Art bekommt eine andere.
 
+## Erscheinungsbild (für "theme")
+Das Spiel hat mehrere Erscheinungsbilder aus Farben und Schriften. Wähle das, in dem diese Welt am ehesten zu Hause ist; passt keines, nimm "folio". Wer spielt, kann es jederzeit wechseln.
+${KODEX_THEMEN.map((t) => `- ${t.id}: ${t.name} (${t.art})`).join("\n")}
+
 ## Ausgabe
 Ein einziges JSON-Objekt mit genau diesen Feldern:
 {
   "title": "Titel der Welt, zwei bis fünf Wörter",
+  "theme": "folio",
   "tagline": "ein Satz, der neugierig macht, ohne etwas zu verraten",
   "pitch": "vier bis sechs Sätze: was für eine Welt das ist und was sie eigen macht. Das wird vor dem ersten Zug gelesen, verrate also keine Geheimnisse.",
   "tone": "zwei bis drei Sätze Anweisung an den späteren Erzähler: Stimme, Rhythmus, Wortwahl und was er meidet",
@@ -201,11 +207,101 @@ Eine Zeile JSON pro Ereignis:
 
 ## Einstiege
 Schreibe drei Vorschläge, wer die Spielfigur sein könnte. Jeder führt auf einem anderen Weg in die Welt und hat einen eigenen Grund, sich einzumischen. Keiner kennt ein Geheimnis.
+- Der erste ist ein Fremder ("knows": "little"): jemand, der eben erst ankommt und hier nichts und niemanden kennt. Sein Text nennt keinen Namen aus der Welt, auch nicht den des Ortes, und kommt ohne Verweise aus; er sagt nur, woher diese Figur kommt, was sie hertreibt und was sie als Erstes vor sich sieht.
+- Der zweite kennt sich halb aus ("knows": "some"): Er kennt Orte und Gepflogenheiten, aber kaum jemanden persönlich.
+- Der dritte gehört dazu ("knows": "much") und weiss, was hier alle wissen.
 Eine Zeile JSON pro Einstieg:
-{"type":"role","id":"klein-mit-bindestrichen","name":"eine Bezeichnung, kein Eigenname","text":"zwei bis drei Sätze in der Du-Form, mit Verweisen","place":"id des Ortes, an dem dieser Einstieg beginnt"}
+{"type":"role","id":"klein-mit-bindestrichen","name":"eine Bezeichnung, kein Eigenname","knows":"little","text":"zwei bis drei Sätze in der Du-Form; Verweise nur auf das, was diese Figur schon kennt","place":"id des Ortes, an dem dieser Einstieg beginnt"}
 
 ## Ausgabe
 Nur die Zeilen: erst die Ereignisse, dann die Einstiege.`;
+}
+
+// ---- How the world is played -------------------------------------------------------------
+
+const CLASSIC_PREMISE = `## Regelbasis: vertraut
+Gespielt wird auf einem vertrauten Gerüst, wie man es von Rollenspielen am Tisch kennt: Eigenschaften, Fertigkeiten, Proben mit einem zwanzigseitigen Würfel, Kampf in Runden, Erfahrung. Baue die Welt so, dass Wagnis, Erkundung und Auseinandersetzung darin Platz haben. Unter den Werten der Spielfigur ist einer, der körperlichen Schaden aufnimmt (in den Worten der Welt, von 0 bis höchstens 20, bei 0 ist die Figur ausser Gefecht). Eigenschaften und Fertigkeiten kommen später dazu und gehören hier nicht hinein.
+
+`;
+
+export const VALUE_FORMS = `- stufe: wie gut jemand etwas kann oder wie viel etwas gilt; kleine Zahl mit Unter- und Obergrenze
+- vorrat: etwas, das verbraucht und wieder aufgefüllt wird; Zahl mit Unter- und Obergrenze
+- leiste: etwas, das sich in Abschnitten füllt und bei einer Marke etwas auslöst (Erfahrung, Verdacht, Fortschritt)
+- merkmal: ein Stichwort ohne Zahl (Art, Herkunft, Eigenart), das Verfahren abfragen können`;
+
+export const TABLE_HELP = `- würfeln: beliebige Würfel (Anzahl und Seiten), dazu Werte und Zuschläge, gegen eine feste Zahl oder gegen einen Gegenwurf; auch zwei Würfel, von denen der höhere oder der niedrigere zählt
+- vergleichen: kein Zufall; ein Wert gegen eine Schwelle oder gegen den Wert eines anderen
+- einsetzen: einen Vorrat zahlen, um etwas sicher zu bekommen oder ein Verfahren zu verbessern
+- ziehen: aus einer Liste ziehen, die das Verfahren nennt
+- wählen lassen: die Spielfigur wählt zwischen benannten Möglichkeiten oder Preisen
+- bieten lassen: die Spielfigur nennt verdeckt eine Zahl
+- Leisten und Vorräte führen: füllen, leeren, bei einer Marke etwas auslösen
+- Runden: alles Obige wiederholt, bis eine genannte Bedingung das Verfahren beendet`;
+
+const CLASSIC_RULES = `## Regelbasis: vertraut
+Diese Welt wird auf einem vertrauten Gerüst gespielt. Übernimm es vollständig, kleide es in die Worte der Welt und ergänze, was nur diese Welt hat.
+- Eigenschaften: sechs Stufen von -2 bis +5, die jede Figur hat, für Körperkraft, Gewandtheit, Zähigkeit, Verstand, Gespür und Auftreten. Benenne sie mit eigenen Worten, wenn die Welt welche hat. Startwerte der Spielfigur: zusammen +5, keiner über +3.
+- Fertigkeiten: sechs bis zehn Stufen von 0 bis 5, die zu dieser Welt gehören (in der einen Tierkunde, Heilkunde und Götterlehre, in der anderen Frachtrecht, Triebwerke und Feilschen). Die Spielfigur beginnt mit null; ihr Einstieg bestimmt später, was sie kann.
+- Stufe der Figur: eine Stufe von 1 bis 10, Start 1. Erfahrung: eine Leiste von 0 bis 10, Start 0.
+- Abwehr: eine Stufe von 8 bis 18, die jede Figur und jedes Wesen hat, das kämpfen kann; Start 11.
+- Verfahren „Probe" (allgemein, bekannt): 1W20 + Eigenschaft + passende Fertigkeit gegen eine Schwierigkeit: 8 leicht, 12 mittel, 16 schwer, 20 kaum zu schaffen. Bei Vorteil werden zwei W20 geworfen und der höhere zählt, bei Nachteil der niedrigere. Eine gewürfelte 1 misslingt immer und kostet etwas, eine gewürfelte 20 gelingt immer und bringt etwas dazu.
+- Verfahren „Kampf" (allgemein, bekannt): in Runden. Wer zuerst handelt, entscheidet 1W20 + Gewandtheit. Angriff: 1W20 + Eigenschaft + Fertigkeit gegen die Abwehr des Ziels. Ein Treffer kostet das Ziel Schadenswürfel nach Waffe (1W4 bis 1W12, dazu die Körperkraft bei Hieb und Stoss) von dem Wert, der Schaden aufnimmt. Bei 0 ist eine Figur ausser Gefecht. Vor jeder Runde kann die Spielfigur aufgeben oder fliehen.
+- Verfahren „Rast" (allgemein, bekannt): was eine kurze und was eine lange Rast zurückgibt und was sie in dieser Welt kostet (Zeit, Vorräte, Sicherheit).
+- Verfahren „Aufstieg" (allgemein, bekannt): wofür es Erfahrung gibt; bei voller Leiste steigt die Stufe, die Leiste fällt auf 0, und eine Fertigkeit oder der Schadenswert wächst.
+Diese vier sind die Spielregeln selbst und tragen alle "general": true; wer spielt, kennt sie von Anfang an.
+Dazu ein bis drei Verfahren, die es so nur in dieser Welt gibt.`;
+
+const FREE_RULES = `## Regelbasis: eigen
+Diese Welt bestimmt ihre Spielweise selbst.
+- 5 bis 8 weitere Werte, die Figuren, Wesen, Orte oder Dinge dieser Welt voneinander unterscheiden (Können, Stand, Eigenart).
+- Genau ein allgemeines Verfahren ("general": true, bekannt): wie in dieser Welt Ungewisses entschieden wird, wenn kein besonderes Verfahren passt. Es hat die Handschrift dieser Welt und ist nicht einfach „würfle hoch".
+- 3 bis 5 besondere Verfahren, die es so nur in dieser Welt gibt. Mindestens eines kommt ohne Zufall aus.`;
+
+export function rulesPrompt(world) {
+  const p = world.premise;
+  return `# Aufgabe: die Spielweise
+
+Du bestimmst, wie in dieser Welt gespielt wird: welche Werte es gibt und nach welchen Verfahren sich entscheidet, was ungewiss oder umkämpft ist. Die meisten Handlungen brauchen später kein Verfahren; sie werden einfach erzählt. Ein Verfahren gibt es dort, wo in dieser Welt regelmässig etwas auf dem Spiel steht.
+
+Verfahren sind Tatsachen dieser Welt: Was du schreibst, gilt für den Erzähler und für die Spielfigur. Im Spiel führt der Erzähler ein Verfahren Schritt für Schritt aus; das Programm würfelt, zieht, führt die Werte und fragt die Spielerin. Schreibe jedes Verfahren deshalb so genau, mit Zahlen, dass zwei Erzähler es gleich ausführen würden.
+
+## Formen für Werte (für "form")
+${VALUE_FORMS}
+
+## Was am Spieltisch möglich ist
+${TABLE_HELP}
+
+${world.seed.play === "classic" ? CLASSIC_RULES : FREE_RULES}
+
+## Die Welt
+${json({ title: p.title, pitch: p.pitch, tone: p.tone, scale: p.scale, time: p.time, pressure: p.pressure, kinds: p.kinds.map((k) => ({ id: k.id, plural: k.plural, form: k.form, text: k.text })) })}
+
+## Werte der Spielfigur, die schon feststehen
+Sie bleiben, wie sie sind, und werden nicht wiederholt. Verfahren dürfen sie nutzen.
+${p.stats.map((x) => `- ${x.id} = ${x.name} (${x.min} bis ${x.max}, Start ${x.start}): ${x.text}`).join("\n")}
+
+## Wahrheit (versiegelt)
+${truthBlock(world)}
+
+## Einträge (nur Namen)
+${world.entries.filter((e) => !e.unwritten).map((e) => `${e.name} (${e.kind})`).join(", ")}
+
+## Regeln für Verfahren
+- Jedes nennt, wann es gilt, den genauen Ablauf und jeden möglichen Ausgang mit seinen Folgen für Werte, Zeit oder Lage.
+- Jeder Ausgang verändert etwas. „Nichts geschieht" ist kein Ausgang.
+- Wo die Spielfigur vor einem Wagnis zurücktreten kann, steht das im Ablauf.
+- "known": true heisst, dass in dieser Welt jeder weiss, wie das geht. false heisst, dass die Spielfigur es erst erleben oder erfahren muss; höchstens zwei Verfahren sind versiegelt, und nur, wenn sie zu einem Geheimnis gehören.
+- Namen in den Worten der Welt, nicht „Probe" oder „Kampf", wenn die Welt eigene Wörter hat.
+
+## Ausgabe
+Ein einziges JSON-Objekt mit genau diesen Feldern:
+{
+  "traits": [{"id": "kurz-und-klein", "name": "Name", "form": "stufe", "min": 0, "max": 5, "start": 2, "who": "wer diesen Wert hat", "text": "ein Satz: was er misst und was an seinen Grenzen geschieht"}],
+  "rules": [{"id": "kurz-und-klein", "name": "Name", "general": false, "known": true, "when": "ein Satz: wann es gilt", "uses": ["ids der Werte"], "how": "drei bis sechs Sätze: der genaue Ablauf mit Zahlen", "outcomes": ["jeder mögliche Ausgang als ein Satz"], "look": "ein Stichwort"}]
+}
+- "general": true tragen nur die Verfahren, die zur Spielweise selbst gehören und die jede Spielerin von Anfang an kennen muss, auch wenn ihre Figur in dieser Welt fremd ist. Bräuche und Einrichtungen der Welt sind nicht allgemein.
+- "look": ein einzelnes kleingeschriebenes Wort dafür, wie dieses Verfahren am Spieltisch aussieht (etwa wuerfel, karten, duell, waage, uhr, gebot, auszaehlung, ritual). Das Programm sucht danach eine passende Darstellung.
+- "start": der Startwert der Spielfigur, oder null, wenn die Spielfigur diesen Wert nicht hat (etwa ein Wert für Orte oder Wesen). Bei "merkmal" entfallen min, max und start.`;
 }
 
 /** Asking again after an answer that could not be used. */

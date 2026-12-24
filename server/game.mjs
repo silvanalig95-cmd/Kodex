@@ -1,0 +1,636 @@
+// A game in a world: the figure, the clock, and the books.
+//
+// The narrator never changes the world directly. It reports what follows from a step as
+// a list of small changes ("ops"); this module checks each one, applies it, and writes
+// down what changed and why. What the program knows are only shapes: an entry, a fact, a
+// value, a state, a rule. What they hold is the world's business, and new ones can be
+// added at any time. Three things no op can do: change a fact that is fixed, undo
+// something that has happened, or reach past the bounds a value has.
+
+import { mapRefs } from "../web/js/refs.js";
+import { FORMS } from "../web/js/vocab.js";
+import { addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, shownName, slug, str, tally, uniqueId } from "./world.mjs";
+
+export const KNOWLEDGE = ["little", "some", "much"];
+/** How hard the world is on the figure. The player chooses at the start of a game. */
+export const DIFFICULTY = ["hard", "fair", "gentle"];
+
+// ---- Starting a game ---------------------------------------------------------------------
+
+/**
+ * Puts a figure into the world. Until now "known" meant what everyone in the world knows;
+ * from here on it means what this figure knows, and the common knowledge is kept beside it.
+ */
+/**
+ * Questions for shaping a figure, as the narrator wrote them for one world and role. Only
+ * what the program can check is kept: values that exist, and changes of a modest size.
+ */
+export function takeSheet(world, raw) {
+  const numeric = (id) => (world.traits || []).find((t) => t.id === slug(id) && t.form !== "merkmal");
+  const questions = [];
+  for (const q of list(raw?.questions).slice(0, 5)) {
+    const id = uniqueId(questions, slug(q?.id) || `frage-${questions.length + 1}`);
+    const prompt = str(q?.prompt, 240);
+    if (!prompt) continue;
+    if (q.kind === "choose") {
+      const options = list(q.options).slice(0, 5).map((o, i) => ({
+        id: slug(o?.id) || `o${i + 1}`,
+        label: str(o?.label, 120),
+        note: str(o?.note, 240),
+        effects: list(o?.effects).map((e) => (numeric(e?.trait) && Number.isFinite(Number(e?.by)) ? { trait: slug(e.trait), by: int(e.by, -3, 3, 0) } : null)).filter((e) => e && e.by).slice(0, 4),
+      })).filter((o) => o.label);
+      if (options.length >= 2) questions.push({ id, kind: "choose", prompt, options });
+    } else if (q.kind === "points") {
+      const traits = [...new Set(list(q.traits).map((t) => numeric(t)?.id).filter(Boolean))].slice(0, 10);
+      if (traits.length >= 2) questions.push({ id, kind: "points", prompt, budget: int(q.budget, 1, 10, 3), max: int(q.max, 1, 5, 2), traits: traits.map((t) => ({ id: t, name: numeric(t).name, text: numeric(t).text })) });
+    } else if (q.kind === "text") {
+      questions.push({ id, kind: "text", prompt, hint: str(q.hint, 160) });
+    }
+  }
+  return { intro: str(raw?.intro, 400), questions };
+}
+
+/** Applies what the player answered. Every question may be left open. Returns the answers in words. */
+function applySheet(world, figure, sheet, answers = {}) {
+  const said = [];
+  const add = (id, by) => {
+    const t = world.traits.find((x) => x.id === id);
+    const now = figure.values[id] ?? t.start ?? t.min;
+    figure.values[id] = Math.min(t.max, Math.max(t.min, now + by));
+    return `${t.name} ${by > 0 ? "+" : "−"}${Math.abs(by)}`;
+  };
+  for (const q of sheet?.questions || []) {
+    const a = answers?.[q.id];
+    if (a == null || a === "") continue;
+    if (q.kind === "choose") {
+      const option = q.options.find((o) => o.id === a);
+      if (!option) continue;
+      const changed = option.effects.map((e) => add(e.trait, e.by));
+      said.push(`${q.prompt} → ${option.label}${option.note ? ` (${option.note})` : ""}${changed.length ? ` [eingetragen: ${changed.join(", ")}]` : ""}`);
+    } else if (q.kind === "points" && typeof a === "object") {
+      let left = q.budget;
+      const changed = [];
+      for (const t of q.traits) {
+        const n = Math.min(int(a[t.id], 0, q.max, 0), left);
+        if (n > 0) { left -= n; changed.push(add(t.id, n)); }
+      }
+      if (changed.length) said.push(`${q.prompt} → ${changed.join(", ")} [eingetragen]`);
+    } else if (q.kind === "text" && str(a, 300)) {
+      said.push(`${q.prompt} → „${str(a, 300)}“`);
+    }
+  }
+  return said;
+}
+
+export function startGame(world, { role, text, name, knowledge, difficulty, answers } = {}) {
+  knowledge = KNOWLEDGE.includes(knowledge) ? knowledge : "little";
+  difficulty = DIFFICULTY.includes(difficulty) ? difficulty : "hard";
+  // The world goes on after a figure's story has ended: what it changed stays changed,
+  // the clock runs on, and what became of it is kept for those who come after.
+  const before = world.game?.over ? world.game : null;
+  if (before) {
+    const was = world.entries.find((e) => e.id === before.figure);
+    (world.annals ||= []).push({ figure: before.figure, name: was?.name || "", from: before.started, until: before.over.unit, turns: before.turn, kind: before.over.kind, end: before.over.text, tally: tally(world), chronicle: before.chronicle.map((c) => c.text) });
+  }
+  const chosen = world.roles.find((r) => r.id === role) || null;
+
+  for (const e of world.entries) {
+    e.common ??= e.known;
+    for (const f of e.facts) f.common ??= f.known;
+    if (e.figure) e.figure = false; // an earlier figure stays in the world as who it was
+  }
+  for (const ev of world.events) ev.common ??= ev.known;
+  for (const t of world.threads) t.common ??= t.known;
+  for (const r of world.rules) r.common ??= r.known;
+
+  // What the figure knows of all that at the start.
+  const knows = (entry) => {
+    if (!entry.common) return false;
+    if (knowledge === "much") return true;
+    if (knowledge === "little") return false;
+    return ["place", "group", "thing", "lore"].includes(formOf(world, entry));
+  };
+  for (const e of world.entries) {
+    e.known = knows(e);
+    e.seenAs = null;
+    e.summaryKnown = false;
+    for (const f of e.facts) f.known = e.known && !!f.common;
+  }
+  for (const ev of world.events) ev.known = knowledge !== "little" && !!ev.common;
+  for (const t of world.threads) t.known = knowledge !== "little" && !!t.common;
+  // The rules of the game itself are known to whoever plays; the customs of the world are not.
+  for (const r of world.rules) r.known = r.general || (knowledge !== "little" && !!r.common);
+
+  const kind = world.premise.kinds.find((k) => k.form === "person") || addKind(world, { name: "Figur", plural: "Figuren", form: "person" });
+  const figure = {
+    id: uniqueId(world.entries, slug(name) || "spielfigur"),
+    aliases: [],
+    kind: kind.id,
+    name: str(name, 60) || chosen?.name || "Du",
+    summary: "",
+    icon: null,
+    known: true,
+    common: false,
+    figure: true,
+    unnamed: !str(name, 60),
+    facts: [],
+    stage: "play",
+    values: Object.fromEntries((world.traits || []).filter((t) => t.start != null).map((t) => [t.id, t.start])),
+  };
+  world.entries.push(figure);
+  // Answers count only for the sheet that was written for this very role.
+  const sheet = world.draft && world.draft.role === (chosen?.id || null) ? world.draft.sheet : null;
+  const build = applySheet(world, figure, sheet, answers);
+  world.draft = null;
+
+  const place = chosen?.place && findEntry(world, chosen.place) ? chosen.place : null;
+  world.game = {
+    n: (world.game?.n || 0) + 1,
+    figure: figure.id,
+    role: chosen?.id || null,
+    brief: str(text, 1200),
+    build, // what the player decided about the figure beforehand, in words
+    knowledge,
+    difficulty,
+    place,
+    started: before ? before.clock.unit : 1,
+    clock: before ? { ...before.clock } : { unit: 1, segment: 0 },
+    turn: 0,
+    seq: 0,
+    scene: { n: 1, unit: before ? before.clock.unit : 1, from: 0 },
+    base: null, // the world as it was last written out for the narrator, and where the log stood then
+    story: [], // everything shown to the player, in order
+    options: [],
+    ask: null,
+    chronicle: [],
+    visited: place ? [place] : [],
+    log: [], // every change, with its cause
+    over: null,
+    usage: { steps: 0, ms: 0, listPriceUsd: 0 },
+  };
+  if (place) findEntry(world, place).known = true;
+  return world.game;
+}
+
+export const figureOf = (world) => world.entries.find((e) => e.id === world.game.figure);
+
+/** Adds something to the story the player reads. */
+export function tell(world, item) {
+  const g = world.game;
+  const full = { n: ++g.seq, scene: g.scene.n, ...item };
+  g.story.push(full);
+  return full;
+}
+
+// ---- Knowing -----------------------------------------------------------------------------
+
+const tokens = (text) => slug(text).split("-").filter(Boolean);
+
+/** Whether words used for an entry give away its name ("der Lotsenturms" names "Lotsenturm"). */
+function namesIt(entry, words) {
+  const name = tokens(entry.name);
+  const said = tokens(words);
+  if (slug(words).includes(slug(entry.name))) return true;
+  return name.some((t) => t.length >= 4 && said.some((w) => w.startsWith(t) || (w.length >= 5 && t.includes(w))));
+}
+
+const PRONOUN = /^(er|sie|es|ihn|ihm|ihr|ihnen|ihrer|sein|seine|seinem|seinen|seiner|der|die|das|den|dem|dieser|diese|dieses|diesen|diesem|jener|jene|man|jemand|jemanden|jemandem|einer|eine|einen|einem)$/i;
+
+/** The figure comes to know of an entry. Returns a note for the player if that is news. */
+function know(world, entry, { as, named } = {}) {
+  const notes = [];
+  if (!entry.known) {
+    entry.known = true;
+    entry.metAt = world.game.clock.unit;
+    const mayBeNameless = ["person", "being"].includes(formOf(world, entry)) && !entry.figure;
+    if (as && !named && mayBeNameless && !namesIt(entry, as)) {
+      // A pronoun is no description: then the kind of entry has to do until there is a name.
+      const kind = world.premise.kinds.find((k) => k.id === entry.kind);
+      entry.seenAs = PRONOUN.test(as.trim()) ? `${kind?.name || "Jemand"} (noch ohne Namen)` : str(as, 60).replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+    }
+    const form = formOf(world, entry);
+    notes.push({ kind: form === "place" ? "place" : form === "thing" ? "thing" : "entry", entry: entry.id, text: `Neu im Kodex: ${shownName(entry)}` });
+    record(world, `Die Spielfigur kennt jetzt ${entry.name}${entry.seenAs ? ` (als „${entry.seenAs}“, den Namen noch nicht)` : ""}.`);
+  } else if (entry.seenAs && (named || (as && namesIt(entry, as)))) {
+    notes.push({ kind: "entry", entry: entry.id, text: `${entry.seenAs} heisst ${entry.name}` });
+    record(world, `Die Spielfigur kennt jetzt den Namen von ${entry.name}.`);
+    entry.seenAs = null;
+  }
+  return notes;
+}
+
+/**
+ * Takes a text from the narrator: links to entries that exist stay links (and the figure
+ * now knows of them), anything else becomes plain words.
+ */
+export function takeText(world, text, notes = []) {
+  return mapRefs(str(text, 6000), (part) => {
+    const target = findEntry(world, part.ref, part.text);
+    if (!target) return part.text;
+    notes.push(...know(world, target, { as: part.text }));
+    return { ref: target.id, text: part.text };
+  });
+}
+
+/** Links in a text that is stored but perhaps not shown yet: settled, without revealing anything. */
+const linkText = (world, text, max = 900) =>
+  mapRefs(str(text, max), (part) => {
+    const target = findEntry(world, part.ref, part.text);
+    return target ? { ref: target.id, text: part.text } : part.text;
+  });
+
+// ---- The clock and the calendar ----------------------------------------------------------
+
+/** Events whose time has come and that have not happened yet. */
+export const dueEvents = (world) => world.events.filter((e) => !e.done && e.when <= world.game.clock.unit);
+
+function finishEvent(world, event, { text, known, auto } = {}) {
+  const g = world.game;
+  event.done = { unit: g.clock.unit, turn: g.turn, auto: !!auto };
+  if (text) event.outcome = linkText(world, text);
+  if (known) event.known = true;
+  record(world, `Kalender: „${event.title}“ ist geschehen${auto ? " (ohne die Spielfigur)" : ""}.${event.outcome ? " " + event.outcome : ""}`, { known: event.known });
+}
+
+function passTime(world, segments, notes) {
+  const g = world.game;
+  g.clock.segment += segments;
+  while (g.clock.segment >= SEGMENTS) {
+    g.clock.segment -= SEGMENTS;
+    // What was due and has not happened happens now: the world does not wait.
+    for (const event of dueEvents(world)) finishEvent(world, event, { auto: true });
+    g.clock.unit += 1;
+    g.rolled = true; // the turn loop looks at this to bring the calendar in
+    notes.push({ kind: "time", entry: null, text: `${world.premise.time.unit} ${g.clock.unit} beginnt.` });
+  }
+}
+
+// ---- The books ---------------------------------------------------------------------------
+
+/** Writes a change into the log, and into an entry's own history if it concerns one. */
+function record(world, text, { entry, known = true } = {}) {
+  const g = world.game;
+  g.log.push({ turn: g.turn, unit: g.clock.unit, text });
+  if (entry) (entry.history ||= []).push({ unit: g.clock.unit, turn: g.turn, text, known });
+}
+
+class Refused extends Error {}
+const refuse = (why) => { throw new Refused(why); };
+
+const entryOf = (world, ref, fallbackToFigure = false) => {
+  if (ref == null || ref === "") return fallbackToFigure ? figureOf(world) : refuse('"entry" fehlt.');
+  if (["figur", "figure", "spielfigur", "du"].includes(slug(ref))) return figureOf(world);
+  return findEntry(world, ref) || refuse(`Es gibt keinen Eintrag „${ref}“. Lege ihn erst mit "entry" an.`);
+};
+const traitOf = (world, ref) =>
+  (world.traits || []).find((t) => t.id === slug(ref)) || (world.traits || []).find((t) => slug(t.name) === slug(ref)) || refuse(`Es gibt keinen Wert „${ref}“. Lege ihn erst mit "trait" an.`);
+const ruleOf = (world, ref) => world.rules.find((r) => r.id === slug(ref)) || world.rules.find((r) => slug(r.name) === slug(ref)) || refuse(`Es gibt keine Regel „${ref}“.`);
+const boundsOf = (entry, trait) => ({ min: entry.bounds?.[trait.id]?.min ?? trait.min, max: entry.bounds?.[trait.id]?.max ?? trait.max });
+const because = (op) => (str(op.why, 240) ? ` (${str(op.why, 240)})` : "");
+const sourceOf = (world, op) => ({ how: ["seen", "heard", "guessed"].includes(op.how) ? op.how : "seen", from: op.from ? findEntry(world, op.from)?.id || null : null, unit: world.game.clock.unit });
+
+/** The value an entry has, or what it would start with. */
+export function valueOf(world, entry, trait) {
+  const v = entry.values?.[trait.id];
+  if (v != null) return v;
+  return trait.form === "merkmal" ? null : trait.start ?? trait.min ?? 0;
+}
+
+const OPS = {
+  time(world, op, notes) {
+    passTime(world, int(op.segments, 0, 2 * SEGMENTS, 1), notes);
+  },
+
+  move(world, op, notes) {
+    const g = world.game;
+    const place = entryOf(world, op.to);
+    notes.push(...know(world, place, { named: true }));
+    if (g.place !== place.id) record(world, `Die Spielfigur ist jetzt hier: ${place.name}.`);
+    g.place = place.id;
+    if (!g.visited.includes(place.id)) g.visited.push(place.id);
+  },
+
+  /** The figure learns something that was already true. */
+  reveal(world, op, notes) {
+    if (op.thread) {
+      const t = world.threads.find((x) => x.id === slug(op.thread)) || refuse(`Es gibt keinen Faden „${op.thread}“.`);
+      if (!t.known) { t.known = true; notes.push({ kind: "thread", entry: null, text: `Neue Frage: ${t.title}` }); record(world, `Die Spielfigur kennt jetzt den Faden „${t.title}“.`); }
+      return;
+    }
+    if (op.event) {
+      const e = world.events.find((x) => x.id === slug(op.event)) || refuse(`Es gibt kein Ereignis „${op.event}“.`);
+      if (!e.known) { e.known = true; notes.push({ kind: "event", entry: null, text: `Im Kalender: ${e.title}` }); record(world, `Die Spielfigur weiss jetzt von „${e.title}“.`); }
+      return;
+    }
+    if (op.rule) {
+      const r = ruleOf(world, op.rule);
+      if (!r.known) { r.known = true; notes.push({ kind: "rule", entry: null, rule: r.id, text: `Neue Regel: ${r.name}` }); record(world, `Die Spielfigur kennt jetzt die Regel „${r.name}“.`); }
+      return;
+    }
+    const entry = entryOf(world, op.entry);
+    notes.push(...know(world, entry, { as: op.as, named: op.name === true }));
+    if (op.summary === true) entry.summaryKnown = true;
+    const wanted = op.facts === "all" ? entry.facts.map((f) => f.id) : list(op.facts).map(String);
+    const missing = wanted.filter((id) => !entry.facts.some((f) => f.id === id));
+    for (const fact of entry.facts) {
+      if (!wanted.includes(fact.id) || fact.known) continue;
+      fact.known = true;
+      fact.source = sourceOf(world, op);
+      record(world, `Die Spielfigur weiss jetzt über ${entry.name}: ${fact.text}`, { entry, known: true });
+    }
+    if (missing.length) refuse(`${entry.name} hat keine Tatsache ${missing.join(", ")}. Der Rest ist eingetragen.`);
+  },
+
+  /** Something new becomes true (it must not contradict what is written). */
+  fact(world, op, notes) {
+    const entry = entryOf(world, op.entry);
+    const text = linkText(world, op.text, 700);
+    if (!text) refuse('"text" fehlt.');
+    const known = op.known !== false;
+    const fact = { id: uniqueId(entry.facts, `f${entry.facts.length + 1}`), text, status: op.status === "open" ? "open" : "fixed", known, common: op.common === true, origin: "play", source: known ? sourceOf(world, op) : null };
+    entry.facts.push(fact);
+    if (known) notes.push(...know(world, entry, {}));
+    record(world, `Neu über ${entry.name}: ${text}${known ? "" : " (versiegelt)"}`, { entry, known });
+  },
+
+  /** An open fact is decided. A fixed one stays as it is. */
+  settle(world, op) {
+    const entry = entryOf(world, op.entry);
+    const fact = entry.facts.find((f) => f.id === String(op.fact)) || refuse(`${entry.name} hat keine Tatsache ${op.fact}.`);
+    if (fact.status !== "open") refuse(`Die Tatsache ${fact.id} von ${entry.name} steht fest und kann nicht geändert werden.`);
+    const text = linkText(world, op.text, 700) || fact.text;
+    record(world, `Entschieden über ${entry.name}: ${text} (vorher offen: ${fact.text})`, { entry, known: fact.known });
+    fact.was = fact.text;
+    fact.text = text;
+    fact.status = "fixed";
+  },
+
+  entry(world, op, notes) {
+    const name = str(op.name, 100);
+    if (!name) refuse('"name" fehlt.');
+    const known = op.known !== false;
+    const stub = world.entries.find((e) => e.unwritten && e.id === slug(name));
+    let entry;
+    if (stub) {
+      Object.assign(stub, { kind: addKind(world, { name: str(op.kind, 40) }).id, name, summary: linkText(world, op.summary, 400), facts: normalizeFacts(op.facts, true), unwritten: false, stage: "play" });
+      entry = stub;
+    } else {
+      entry = addEntry(world, { ...op, summary: linkText(world, op.summary, 400), known: true }, "play") || refuse(`Den Eintrag „${name}“ gibt es schon (${slug(name)}).`);
+      entry.common = false;
+      entry.known = false;
+    }
+    for (const f of entry.facts) { f.text = linkText(world, f.text, 700); f.origin = "play"; f.common = false; f.source = f.known && known ? sourceOf(world, op) : null; f.known = f.known && known; }
+    record(world, `Neuer Eintrag: ${name} (${entry.kind})${known ? "" : " (versiegelt)"}.`, { entry, known });
+    if (known) { notes.push(...know(world, entry, { as: op.as, named: !op.as })); entry.summaryKnown = true; }
+  },
+
+  /** A name is learned, or something made in play is given one. */
+  name(world, op, notes) {
+    const entry = entryOf(world, op.entry, true);
+    const name = str(op.name, 100);
+    if (entry.stage === "play" && name && name !== entry.name) {
+      record(world, `${entry.name} heisst jetzt ${name}.`, { entry });
+      entry.name = name;
+      entry.unnamed = false;
+    }
+    notes.push(...know(world, entry, { named: true }));
+  },
+
+  kind(world, op) {
+    if (!str(op.name, 40)) refuse('"name" fehlt.');
+    if (op.form && !FORMS[op.form]) refuse(`Die Form „${op.form}“ gibt es nicht. Möglich: ${Object.keys(FORMS).join(", ")}.`);
+    const before = world.premise.kinds.length;
+    const kind = addKind(world, op);
+    if (world.premise.kinds.length > before) record(world, `Neue Art von Einträgen: ${kind.plural} (${kind.form}).`);
+  },
+
+  trait(world, op, notes) {
+    const before = (world.traits || []).length;
+    const trait = addTrait(world, op, "play") || refuse('"name" fehlt.');
+    if (world.traits.length > before) {
+      record(world, `Neuer Wert: ${trait.name} (${trait.form}${trait.form === "merkmal" ? "" : `, ${trait.min} bis ${trait.max}`}). ${trait.text}`);
+      notes.push({ kind: "value", entry: null, text: `Neuer Wert: ${trait.name}` });
+    }
+  },
+
+  value(world, op, notes) {
+    const entry = entryOf(world, op.entry, true);
+    const trait = traitOf(world, op.trait);
+    entry.values ||= {};
+    const old = valueOf(world, entry, trait);
+    let next;
+    if (trait.form === "merkmal") {
+      next = str(op.to, 80) || refuse('Ein Merkmal braucht "to" als Wort.');
+    } else {
+      const { min, max } = boundsOf(entry, trait);
+      const wanted = op.to != null ? Number(op.to) : old + Number(op.by);
+      if (!Number.isFinite(wanted)) refuse('"to" oder "by" muss eine Zahl sein.');
+      next = Math.min(max, Math.max(min, Math.round(wanted)));
+    }
+    const first = entry.values[trait.id] == null;
+    entry.values[trait.id] = next;
+    const visible = entry.figure || op.known === true || entry.holder === world.game.figure;
+    if (op.known === true && !entry.figure) entry.shown = [...new Set([...(entry.shown || []), trait.id])];
+    if (first && next === old && !op.why) return; // a value is merely noted for the first time
+    const limit = trait.form === "merkmal" ? "" : next === boundsOf(entry, trait).min ? " [Untergrenze erreicht]" : next === boundsOf(entry, trait).max ? " [Obergrenze erreicht]" : "";
+    const text = `${entry.name}: ${trait.name} ${first ? "" : `${old} → `}${next}${limit}${because(op)}`;
+    record(world, text, { entry, known: visible });
+    if (visible && entry.known) notes.push({ kind: "value", entry: entry.id, trait: trait.id, from: first ? null : old, to: next, text: `${trait.name} ${first ? "" : `${old} → `}${next}` });
+  },
+
+  /** The room a value has changes: for one entry, or for the whole world. */
+  bounds(world, op, notes) {
+    const trait = traitOf(world, op.trait);
+    if (trait.form === "merkmal") refuse("Ein Merkmal hat keine Grenzen.");
+    const clampAll = (entries) => {
+      for (const e of entries) {
+        if (e.values?.[trait.id] == null) continue;
+        const { min, max } = boundsOf(e, trait);
+        const v = Math.min(max, Math.max(min, e.values[trait.id]));
+        if (v !== e.values[trait.id]) { record(world, `${e.name}: ${trait.name} ${e.values[trait.id]} → ${v} (neue Grenze)`, { entry: e, known: !!e.figure }); e.values[trait.id] = v; }
+      }
+    };
+    if (op.entry) {
+      const entry = entryOf(world, op.entry);
+      const now = boundsOf(entry, trait);
+      const min = op.min != null ? int(op.min, -1000, 100000, now.min) : now.min;
+      const max = Math.max(min, op.max != null ? int(op.max, -1000, 100000, now.max) : now.max);
+      (entry.bounds ||= {})[trait.id] = { min, max };
+      record(world, `${entry.name}: ${trait.name} reicht jetzt von ${min} bis ${max}${because(op)}.`, { entry, known: !!entry.figure });
+      if (entry.figure) notes.push({ kind: "value", entry: entry.id, trait: trait.id, text: `${trait.name} reicht jetzt von ${min} bis ${max}` });
+      clampAll([entry]);
+    } else {
+      const min = op.min != null ? int(op.min, -1000, 100000, trait.min) : trait.min;
+      const max = Math.max(min, op.max != null ? int(op.max, -1000, 100000, trait.max) : trait.max);
+      (trait.history ||= []).push({ unit: world.game.clock.unit, min: trait.min, max: trait.max, why: str(op.why, 240) });
+      Object.assign(trait, { min, max });
+      record(world, `${trait.name} reicht jetzt für alle von ${min} bis ${max}${because(op)}.`);
+      notes.push({ kind: "value", entry: null, trait: trait.id, text: `${trait.name} reicht jetzt von ${min} bis ${max}` });
+      clampAll(world.entries);
+    }
+  },
+
+  /** A free, labelled property of an entry ("Gewicht": "11 Pfund"). An empty text removes it. */
+  prop(world, op) {
+    const entry = entryOf(world, op.entry, true);
+    const name = str(op.name, 40) || refuse('"name" fehlt.');
+    const text = linkText(world, op.text, 240);
+    entry.props = (entry.props || []).filter((p) => slug(p.name) !== slug(name));
+    if (text) entry.props.push({ name, text });
+    record(world, text ? `${entry.name}: ${name}: ${text}` : `${entry.name}: ${name} entfällt.`, { entry, known: entry.known });
+  },
+
+  /** A condition takes hold of someone or something: a wound, a curse, a favour, a debt. */
+  state(world, op, notes) {
+    const entry = entryOf(world, op.entry, true);
+    const name = str(op.name, 60) || refuse('"name" fehlt.');
+    entry.states ||= [];
+    const state = {
+      id: uniqueId(entry.states, slug(name)),
+      name,
+      text: linkText(world, op.text, 400),
+      effect: str(op.effect, 300),
+      until: str(op.until, 200),
+      // How it is shown: whether it harms, helps or merely marks, and how heavy it is (1 to 3).
+      tone: ["harm", "help", "mark"].includes(op.tone) ? op.tone : "mark",
+      grade: int(op.grade, 1, 3, 1),
+      since: world.game.clock.unit,
+    };
+    entry.states.push(state);
+    record(world, `${entry.name} hat jetzt: ${name}. ${state.text}${state.effect ? ` Wirkung: ${state.effect}.` : ""}${state.until ? ` Bis: ${state.until}.` : ""}`, { entry, known: entry.known });
+    if (entry.known) notes.push({ kind: "state", entry: entry.id, text: `${entry.figure ? "" : shownName(entry) + ": "}${name}` });
+  },
+
+  "state-end"(world, op, notes) {
+    const entry = entryOf(world, op.entry, true);
+    const state = (entry.states || []).find((s) => s.id === slug(op.state) || slug(s.name) === slug(op.state)) || refuse(`${entry.name} hat keinen Zustand „${op.state}“.`);
+    entry.states = entry.states.filter((s) => s !== state);
+    record(world, `${entry.name}: ${state.name} ist vorbei${because(op)}.`, { entry, known: entry.known });
+    if (entry.known) notes.push({ kind: "state", entry: entry.id, text: `${state.name} ist vorbei` });
+  },
+
+  /** A thing changes hands. */
+  hold(world, op, notes) {
+    const thing = entryOf(world, op.entry);
+    const holder = op.holder == null || op.holder === "" ? null : entryOf(world, op.holder);
+    if (holder === thing) refuse("Ein Ding kann sich nicht selbst halten.");
+    const before = thing.holder ? findEntry(world, thing.holder) : null;
+    thing.holder = holder?.id || null;
+    const mine = holder?.figure;
+    if (mine) notes.push(...know(world, thing, { named: true }));
+    record(world, `${thing.name} ist jetzt ${holder ? `bei ${holder.name}` : "bei niemandem"}${before ? ` (vorher bei ${before.name})` : ""}${because(op)}.`, { entry: thing, known: thing.known });
+    if (mine) notes.push({ kind: "thing", entry: thing.id, text: `Im Gepäck: ${thing.name}` });
+    else if (before?.figure) notes.push({ kind: "thing", entry: thing.id, text: `Nicht mehr im Gepäck: ${thing.name}` });
+  },
+
+  /** An open question the figure has about an entry; "answered" takes it away. */
+  question(world, op) {
+    const entry = entryOf(world, op.entry, true);
+    const text = str(op.text, 240) || refuse('"text" fehlt.');
+    entry.open = (entry.open || []).filter((q) => slug(q) !== slug(text));
+    if (op.answered !== true) entry.open.push(text);
+  },
+
+  rule(world, op, notes) {
+    const rule = addRule(world, op, "play") || refuse(`Eine Regel braucht "name" und "how", und „${str(op.name, 80)}“ darf es noch nicht geben.`);
+    rule.common = false;
+    record(world, `Neue Regel ${rule.id} · ${rule.name}. Wann: ${rule.when} Ablauf: ${rule.how} Ausgänge: ${rule.outcomes.join(" | ")}`);
+    if (rule.known) notes.push({ kind: "rule", entry: null, rule: rule.id, text: `Neue Regel: ${rule.name}` });
+  },
+
+  "rule-status"(world, op, notes) {
+    const rule = ruleOf(world, op.rule);
+    const status = ["active", "suspended", "retired"].includes(op.status) ? op.status : refuse('"status" ist active, suspended oder retired.');
+    if (rule.status === status) return;
+    rule.history.push({ unit: world.game.clock.unit, status: rule.status, why: str(op.why, 300) });
+    rule.status = status;
+    const word = { active: "gilt wieder", suspended: "ist ausser Kraft", retired: "gilt nicht mehr" }[status];
+    record(world, `Die Regel „${rule.name}“ ${word}${because(op)}.`);
+    if (rule.known) notes.push({ kind: "rule", entry: null, rule: rule.id, text: `${rule.name} ${word}` });
+  },
+
+  "rule-edit"(world, op, notes) {
+    const rule = ruleOf(world, op.rule);
+    rule.history.push({ unit: world.game.clock.unit, when: rule.when, how: rule.how, outcomes: rule.outcomes, why: str(op.why, 300) });
+    if (str(op.when, 500)) rule.when = str(op.when, 500);
+    if (str(op.how, 2400)) rule.how = str(op.how, 2400);
+    if (list(op.outcomes).length) rule.outcomes = list(op.outcomes).map((o) => str(o, 500)).filter(Boolean).slice(0, 8);
+    record(world, `Die Regel „${rule.name}“ hat sich geändert${because(op)}. Ablauf jetzt: ${rule.how}`);
+    if (rule.known) notes.push({ kind: "rule", entry: null, rule: rule.id, text: `${rule.name} hat sich geändert` });
+  },
+
+  thread(world, op, notes) {
+    if (op.id) {
+      const t = world.threads.find((x) => x.id === slug(op.id)) || refuse(`Es gibt keinen Faden „${op.id}“.`);
+      if (op.known === true && !t.known) { t.known = true; notes.push({ kind: "thread", entry: null, text: `Neue Frage: ${t.title}` }); }
+      if (str(op.closed, 500) && !t.closed) {
+        t.closed = { unit: world.game.clock.unit, text: linkText(world, op.closed, 500) };
+        record(world, `Der Faden „${t.title}“ ist zu Ende: ${t.closed.text}`);
+        if (t.known) notes.push({ kind: "thread", entry: null, text: `Abgeschlossen: ${t.title}` });
+      }
+      return;
+    }
+    const title = str(op.title, 100) || refuse('"title" oder "id" fehlt.');
+    const t = { id: uniqueId(world.threads, slug(title)), title, question: str(op.question, 400), stakes: str(op.stakes, 500), known: op.known !== false, common: false, ends: [], origin: "play" };
+    world.threads.push(t);
+    record(world, `Neuer Faden: ${title}. ${t.question}`);
+    if (t.known) notes.push({ kind: "thread", entry: null, text: `Neue Frage: ${title}` });
+  },
+
+  event(world, op, notes) {
+    if (op.id) {
+      const e = world.events.find((x) => x.id === slug(op.id)) || refuse(`Es gibt kein Ereignis „${op.id}“.`);
+      if (op.known === true && !e.known) { e.known = true; notes.push({ kind: "event", entry: null, text: `Im Kalender: ${e.title}` }); }
+      if (op.done === true && !e.done) {
+        if (e.when > world.game.clock.unit) refuse(`„${e.title}“ ist erst in ${world.premise.time.unit} ${e.when} an der Reihe.`);
+        finishEvent(world, e, { text: op.text, known: op.known === true });
+      }
+      return;
+    }
+    const when = int(op.when, world.game.clock.unit, 999, world.game.clock.unit + 1);
+    const e = addEvent(world, { ...op, when, text: linkText(world, op.text) }) || refuse('"title" oder "id" fehlt.');
+    e.common = false;
+    e.origin = "play";
+    record(world, `Neu im Kalender, ${world.premise.time.unit} ${when}: ${e.title}. ${e.text}`);
+    if (e.known) notes.push({ kind: "event", entry: null, text: `Im Kalender: ${e.title}` });
+  },
+
+  "scene-end"(world, op, notes) {
+    const g = world.game;
+    const text = linkText(world, op.summary, 900) || refuse('"summary" fehlt.');
+    g.chronicle.push({ scene: g.scene.n, unit: g.clock.unit, turn: g.turn, text });
+    g.scene = { n: g.scene.n + 1, unit: g.clock.unit, from: g.seq };
+    notes.push({ kind: "scene", entry: null, text: "Die Szene endet." });
+  },
+
+  end(world, op) {
+    const g = world.game;
+    const kind = ["death", "loss", "leave", "done"].includes(op.kind) ? op.kind : "done";
+    g.over = { kind, text: linkText(world, op.text, 1200), turn: g.turn, unit: g.clock.unit };
+    record(world, `Die Geschichte von ${figureOf(world).name} endet hier.`);
+  },
+};
+
+export const OP_NAMES = Object.keys(OPS);
+
+/**
+ * Applies what the narrator reports. Returns the notes for the player and what was
+ * refused, in words the narrator can act on.
+ */
+export function applyOps(world, ops) {
+  const notes = [];
+  const refused = [];
+  let applied = 0;
+  for (const op of list(ops).slice(0, 40)) {
+    const run = OPS[op?.op];
+    if (!run) { refused.push(`${JSON.stringify(op).slice(0, 120)}: unbekannte Folge.`); continue; }
+    try {
+      run(world, op, notes);
+      applied++;
+    } catch (err) {
+      if (!(err instanceof Refused)) throw err;
+      refused.push(`${op.op}: ${err.message}`);
+    }
+  }
+  return { notes, refused, applied };
+}

@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node server/kodex-server.mjs",
-    "test": "node --test",
-    "selftest": "node scripts/selftest.mjs"
+    "test": "node --test \"test/*.test.mjs\"",
+    "selftest": "node scripts/selftest.mjs",
+    "preview": "node scripts/preview.mjs"
   }
 }

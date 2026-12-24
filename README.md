@@ -1,10 +1,12 @@
 # Kodex
 
-Kodex (Arbeitstitel) wird ein Erzählspiel für eine Person. Eine KI schreibt die Welt, ihre Figuren
+Kodex (Arbeitstitel) ist ein Erzählspiel für eine Person. Eine KI schreibt die Welt, ihre Figuren
 und ihre Geheimnisse, bevor gespielt wird, und das Programm führt Buch über alles, was es darin gibt:
-jeder Name ein Link, jeder Eintrag ein wachsendes Stück Wissen. Was geschrieben ist, gilt.
+jeder Name ein Link, jeder Eintrag ein wachsendes Stück Wissen. Was geschrieben ist, gilt. Würfel,
+Zeit und Werte verwaltet das Programm; der Erzähler darf Nein sagen, und eine Geschichte kann enden.
 
-Stand: Welten lassen sich schreiben und als Kodex lesen. Gespielt wird noch nicht.
+Stand: Welten lassen sich schreiben und spielen. Der Spielablauf ist mit nachgestelltem Erzähler
+getestet und in einer Probewelt mit echtem Erzähler durchgespielt; ausgewogen ist noch nichts.
 
 ## Starten
 
@@ -29,30 +31,81 @@ meldet dann „Not logged in".
 
 ## Eine Welt schreiben lassen
 
-Unter „Neue Welt" gibst du, wenn du magst, eine Richtung vor. Dazu zieht das Programm drei Zutaten
-aus acht Stapeln (Schauplatz, Gewerbe, Ding, Regel der Welt, Spannung, Maßstab, Stimmung, Gattung),
-und der Weltenbauer erfährt, welche Welten es schon gibt, damit die neue anders wird. Geschrieben
-wird in fünf Schritten:
+Unter „Neue Welt" gibst du, wenn du magst, eine Richtung vor: einen freien Anstoss und beliebig
+viele Vorgaben (Grösse, Zeitspanne, Stimmung, Schwerpunkt oder was dir einfällt). Alles ist
+freiwillig; was du offen lässt, entscheidet der Weltenbauer. Dazu zieht das Programm drei Zutaten
+aus acht Stapeln, und der Weltenbauer erfährt, welche Welten es schon gibt, damit die neue anders
+wird. Wählbar ist ausserdem die Regelbasis:
 
-1. **Prämisse:** Was für eine Welt das ist, wie groß, in welcher Zeit, was Abwarten kostet. Hier
-   legt die Welt auch ihr eigenes Vokabular fest: welche Arten von Einträgen ihr Kodex führt und
-   welche Werte eine Spielfigur hat.
+- **Eigen:** Die Welt bestimmt ihre Werte und Verfahren selbst.
+- **Vertraut:** ein Gerüst, wie man es von Rollenspielen am Tisch kennt (sechs Eigenschaften,
+  Fertigkeiten, Proben mit einem zwanzigseitigen Würfel, Kampf in Runden, Rast, Aufstieg), in den
+  Worten der Welt und um ihre eigenen Verfahren ergänzt.
+
+Geschrieben wird in sechs Schritten:
+
+1. **Prämisse:** Was für eine Welt das ist, wie gross, in welcher Zeit, was Abwarten kostet. Hier
+   legt die Welt auch ihr Vokabular fest (welche Arten von Einträgen ihr Kodex führt) und schlägt
+   ein Erscheinungsbild vor.
 2. **Wahrheit:** Was wirklich vor sich geht. Geheimnisse mit ihren Spuren und offene Fäden mit
    möglichen Ausgängen. Bleibt versiegelt.
 3. **Schauplätze und Dinge**, 4. **Leute und Bünde:** die Einträge, jeder mit Tatsachen, die
    entweder bekannt oder versiegelt sind und entweder feststehen oder sich im Spiel ändern können.
 5. **Kalender und Einstiege:** was in der ersten Zeit geschieht, ob du dabei bist oder nicht, und
-   drei Vorschläge, wer du sein könntest.
+   drei Vorschläge, wer du sein könntest: ein Fremder, jemand Ortskundiges, jemand von hier.
+6. **Spielweise:** die Werte dieser Welt und die Verfahren, nach denen sich entscheidet, was
+   ungewiss oder umkämpft ist.
 
-Du kannst dabei zusehen. Versiegeltes wird nur gezählt, nicht gezeigt. Das Schreiben dauerte in
-drei Proben zwischen gut fünf und knapp sechs Minuten. Anhalten und später weiterschreiben geht; fertige Schritte bleiben.
+Versiegeltes wird beim Schreiben nur gezählt, nicht gezeigt. In den Proben brauchten die ersten
+fünf Schritte gut fünf bis knapp sechs Minuten, die Spielweise weitere zwei. Anhalten und später weiterschreiben geht; fertige Schritte bleiben. Welten aus
+einer älteren Fassung bekommen ihre Spielweise mit „Weiterschreiben".
 
-Im Kodex siehst du, was zu Beginn bekannt ist. „Hinter den Vorhang schauen" zeigt alles, auch die
-Wahrheit. Das ist zum Prüfen gedacht, nicht zum Spielen.
+## Spielen
+
+Vor dem ersten Zug wählst du einen Einstieg und, wenn du magst, einen Namen. Dazu:
+
+- **Vorwissen:** *Fremd* (Vorgabe: der Kodex ist leer, du lernst alles im Spiel), *Ortskundig*
+  (Orte, Gruppen und Dinge sind bekannt) oder *Heimisch* (was alle wissen, weisst du auch). Der
+  gewählte Einstieg schlägt eine Stufe vor.
+- **Härte:** *Hart* (Vorgabe: Fehler kosten, die Figur kann sterben), *Ausgewogen* oder
+  *Erzählerisch*.
+- **Figur gestalten** (freiwillig): Der Erzähler schreibt ein paar Fragen, die zu dieser Welt und
+  diesem Einstieg passen. Es gibt kein festes Formular; jede Frage darf offen bleiben.
+
+Ein Zug:
+
+1. Du schreibst, was deine Figur tut, oder klickst einen der Vorschläge an.
+2. Der Erzähler urteilt. Die meisten Handlungen werden einfach erzählt. Steht etwas auf dem Spiel,
+   wendet er ein Verfahren der Welt an und stellt eine Frage an den Spieltisch: einen Wurf, eine
+   Wahl, ein Gebot, einen Vergleich. Vor einem Wagnis siehst du, was auf dem Spiel steht, und
+   kannst oft zurücktreten. Will deine Eingabe etwas festlegen, das nicht an deiner Figur liegt,
+   lehnt er ab, und nichts ändert sich.
+3. Das Programm würfelt, zieht und vergleicht. Ein Ergebnis steht; es gibt kein Neuwürfeln, kein
+   Zurück und kein Neu-Erzählen.
+4. Der Erzähler meldet dem Programm, was sich geändert hat, und das Programm trägt es ein: Zeit,
+   Ort, Werte, Zustände, Besitz, neue Einträge, neue Tatsachen, mit Quelle und Verlauf. Was das
+   Programm nicht eintragen kann (etwa eine feststehende Tatsache umschreiben), lehnt es ab und
+   sagt es dem Erzähler.
+
+Was sonst gilt:
+
+- **Die Welt wartet nicht.** Jede Zeiteinheit der Welt hat sechs Abschnitte. Ist sie um, geschieht,
+  was im Kalender fällig war, mit dir oder ohne dich.
+- **Neues entsteht im Spiel.** Werte, Arten von Einträgen, Orte und Verfahren können dazukommen,
+  sich ändern oder ausser Kraft treten. Fehlt für etwas ein Verfahren, wird es geschrieben (etwa
+  eine halbe Minute Pause) und gilt von da an für alle.
+- **Enden.** Eine Geschichte endet, wenn die Welt es hergibt: Tod, Scheitern, Abschied, oder weil
+  ihre Fäden zu Ende gebracht sind. Danach zeigt eine Bilanz, wie lange die Figur durchgehalten und
+  wie viel sie herausgefunden hat. Die Welt bleibt, wie sie nun ist, und eine neue Figur kann in
+  ihr beginnen. Sie weiss nichts von dem, was die frühere erfahren hat.
+- **Darstellung am Spieltisch.** Würfel, Ziehungen, Wahlen, Gebote und Vergleiche haben eine eigene
+  Darstellung. Verfahren tragen ein Stichwort für ihr Aussehen; fehlt dafür eine Darstellung, zeigt
+  die Seite das Ergebnis schlicht und merkt den Wunsch in `saves/wishes.json` vor.
 
 ## Spielstände
 
-Jede Welt ist eine Datei: `saves/<Kennung>/world.json`, im Ordner dieses Repositorys. Der Ordner
+Jede Welt ist eine Datei mit ihrem Spiel darin: `saves/<Kennung>/world.json`, im Ordner dieses
+Repositorys. Daneben liegt `desk.json` (wie deine Fenster zuletzt standen). Der Ordner
 `saves` wird nicht zu GitHub hochgeladen und bleibt bei einer Aktualisierung des Programms
 unberührt. Weggelegte Welten liegen in `saves/.papierkorb`.
 
@@ -66,8 +119,15 @@ Werkzeuge und mit eigenem Auftrag. Abgerechnet wird über dein Claude-Abo. Ein g
 `ANTHROPIC_API_KEY` wird bewusst nicht weitergegeben, damit nichts versehentlich über ein API-Konto
 läuft. Der Server antwortet nur Seiten, die auf diesem Computer geöffnet sind.
 
-Prämisse und Wahrheit schreibt Opus, den Rest Sonnet. Unter „Verbindung" findest du einen Test, der
-zeigt, ob Anfragen über dein Abo laufen und wie stark dein Nutzungslimit ausgelastet ist.
+Prämisse, Wahrheit und Spielweise schreibt Opus, den Rest Sonnet. Im Spiel erzählt Sonnet; neue
+Verfahren schreibt Opus. Unter „Verbindung" findest du einen Test, der zeigt, ob Anfragen über dein
+Abo laufen und wie stark dein Nutzungslimit ausgelastet ist.
+
+Damit nichts vergessen oder falsch erinnert wird, reist die ganze Welt bei jeder Anfrage mit: einmal
+ausgeschrieben und dann wortgleich wiederverwendet, dazu alles, was sich seither geändert hat. In
+der Probe kostete ein Zug rund 2 bis 5 US-Cent Listenpreis (über das Abo abgerechnet) und brauchte
+6 bis 12 Sekunden bis zum ersten Wort, weil das Modell erst nachdenkt. Mit
+`KODEX_PLAY_MODEL=haiku` wird es etwa zwanzigmal billiger, aber spürbar ungenauer.
 
 Das ist für den eigenen, persönlichen Gebrauch gedacht. Anthropic erlaubt nicht, ein Abo-Login in
 ein Produkt für andere einzubauen.
@@ -81,6 +141,8 @@ ein Produkt für andere einzubauen.
 | `PORT` | Port des Servers (Standard 5633) |
 | `KODEX_SAVES` | Ordner für Spielstände (Standard `saves` im Repository) |
 | `KODEX_WORLD_MODEL` | ein Modell für alle Schritte einer Welt: `sonnet`, `opus` oder `haiku` |
+| `KODEX_PLAY_MODEL` | Modell des Erzählers im Spiel: `sonnet` (Standard), `opus` oder `haiku` |
+| `KODEX_PLAY_EFFORT` | wie gründlich der Erzähler pro Zug nachdenkt: `low` (Standard), `medium`, `high` |
 | `KODEX_MODEL`, `KODEX_EFFORT` | Vorgaben des Verbindungstests |
 | `KODEX_CLAUDE` | Pfad zum Programm `claude`, falls es nicht von selbst gefunden wird |
 
@@ -90,8 +152,17 @@ ein Produkt für andere einzubauen.
 npm test
 ```
 
-schreibt eine kleine Welt mit einem nachgestellten Erzähler und prüft, was der Server daraus macht.
-Dabei verlässt keine Anfrage den Computer.
+schreibt eine kleine Welt und spielt Züge mit einem nachgestellten Erzähler und prüft, was das
+Programm daraus macht: dass nichts Versiegeltes die Seite erreicht, dass Würfe stehen, dass die
+Welt nicht nachgibt. Dabei verlässt keine Anfrage den Computer.
+
+```bash
+npm run preview
+```
+
+startet Kodex mit einem Ersatz-Erzähler, um die Seiten und den Spieltisch durchzuklicken, ohne
+Claude zu fragen (Stichwörter dafür stehen in `scripts/standin.mjs`). Was er erzählt, ist
+Platzhalter.
 
 ```bash
 npm run selftest
@@ -105,11 +176,17 @@ startet den Server und schickt eine kurze echte Anfrage an Claude.
 |---|---|
 | `server/kodex-server.mjs` | Start des Servers |
 | `server/app.mjs` | was der Server beantwortet |
-| `server/worldgen.mjs`, `server/prompts.mjs` | die fünf Schritte und ihre Aufträge |
+| `server/worldgen.mjs`, `server/prompts.mjs` | die sechs Schritte einer Welt und ihre Aufträge |
 | `server/world.mjs` | was eine Welt ist; was bekannt und was versiegelt ist |
+| `server/turn.mjs` | der Ablauf eines Zuges |
+| `server/narrate.mjs` | was der Erzähler erfährt und wie seine Antwort gelesen wird |
+| `server/game.mjs` | die Bücher: was eine Folge ändern darf, die Uhr, das Wissen der Figur |
+| `server/table.mjs` | Würfel und Ziehungen |
 | `server/ingredients.mjs` | die Zutatenstapel |
 | `server/store.mjs` | Spielstände |
-| `web/` | die Seiten: Regal, neue Welt, Entstehung, Kodex |
+| `web/` | die Seiten |
+| `design/` | Aussehen und Bedienung: `design/STIL.md` ist verbindlich |
+| `scripts/preview.mjs`, `scripts/standin.mjs` | Vorschau mit Ersatz-Erzähler |
 
 ## Fremdes Material
 

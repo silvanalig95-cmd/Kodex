@@ -52,5 +52,46 @@ export function createStore(dir) {
     return true;
   }
 
-  return { dir, load, save, list, trash };
+  // The desk: what the interface wants to keep with a world (map coordinates, open
+  // windows). Its own file, so saving it never competes with the world itself.
+  const deskOf = (id) => path.join(dir, id, "desk.json");
+
+  async function loadDesk(id) {
+    if (!ID.test(id)) return {};
+    try {
+      const desk = JSON.parse(await readFile(deskOf(id), "utf8"));
+      return desk && typeof desk === "object" && !Array.isArray(desk) ? desk : {};
+    } catch {
+      return {};
+    }
+  }
+
+  async function saveDesk(id, desk) {
+    if (!ID.test(id)) throw new Error("bad world id");
+    await writeFile(deskOf(id), JSON.stringify(desk));
+  }
+
+  // The wish list: ways of showing a mechanic that the page did not have when one came up.
+  const wishFile = path.join(dir, "wishes.json");
+
+  async function wishes() {
+    try {
+      const all = JSON.parse(await readFile(wishFile, "utf8"));
+      return Array.isArray(all) ? all : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function wish({ kind, name, world, rule }) {
+    const all = await wishes();
+    const now = new Date().toISOString();
+    const found = all.find((w) => w.kind === kind && w.name === name);
+    if (found) Object.assign(found, { count: found.count + 1, last: now });
+    else all.push({ kind, name, world, rule, count: 1, first: now, last: now });
+    await mkdir(dir, { recursive: true });
+    await writeFile(wishFile, JSON.stringify(all.slice(-200), null, 1));
+  }
+
+  return { dir, load, save, list, trash, loadDesk, saveDesk, wishes, wish };
 }

@@ -71,6 +71,16 @@ const CALENDAR = [
   { type: "event", id: "fund", when: 1, title: `${SECRET} Fund`, text: `${SECRET} Jemand findet [[der-brief|den Brief]].`, status: "open", known: false },
   { type: "role", id: "gast", name: "Ein Gast", text: "Du kommst im [[haus-des-lotsen-geheim|roten Haus]] unter.", place: "haus-des-lotsen-geheim" },
 ];
+const RULES = {
+  traits: [
+    { id: "mut", name: "Mut", form: "stufe", min: 0, max: 5, start: 2, who: "alle", text: "Wie viel jemand wagt." },
+    { id: "art", name: "Art", form: "merkmal", who: "Wesen", text: "Wovon ein Wesen ist." },
+  ],
+  rules: [
+    { id: "wagnis", name: "Wagnis", general: true, known: true, when: "Wenn etwas ungewiss ist.", uses: ["mut"], how: "2W6 + Mut gegen 8.", outcomes: ["Es gelingt.", "Es misslingt und kostet etwas."] },
+    { id: "nachtruf", name: "Nachtruf", known: false, when: "Nachts am Brunnen.", uses: [], how: "GEHEIM: Wer ruft, zieht eine von drei Antworten.", outcomes: ["Der Brunnen antwortet."] },
+  ],
+};
 const lines = (items) => items.map((i) => JSON.stringify(i)).join("\n");
 
 /** A stand-in for Claude that answers each stage from the lists above. */
@@ -91,6 +101,7 @@ function fakeClaude() {
     else if (stage === "Schauplätze und Dinge") text = lines(GROUND);
     else if (stage === "Leute und Bünde") text = lines(PEOPLE) + "\n{nicht json}\n";
     else if (stage === "Kalender und Einstiege") text = lines(CALENDAR);
+    else if (stage === "die Spielweise") text = JSON.stringify(RULES);
     else throw new Error("unexpected prompt: " + prompt.slice(0, 80));
     for (let i = 0; i < text.length; i += 37) onText(text.slice(i, i + 37)); // in pieces, as it arrives in real life
     return { text, model: "fake", viaApiKey: false, limits: null, firstTextMs: 1, totalMs: 2, tokens: { input: 1, cached: 0, output: 1 }, listPriceUsd: 0 };
@@ -139,12 +150,19 @@ test("a world is written, and the player sees only what is known", async () => {
   const events = await news(id);
   assert.equal(events[0].t, "snapshot");
   assert.equal(events.at(-1).t, "done");
-  assert.deepEqual(events.filter((e) => e.t === "stage" && e.state === "done").map((e) => e.stage), ["premise", "truth", "ground", "people", "calendar"]);
+  assert.deepEqual(events.filter((e) => e.t === "stage" && e.state === "done").map((e) => e.stage), ["premise", "truth", "ground", "people", "calendar", "rules"]);
   assert.ok(!JSON.stringify(events).includes(SECRET), "nothing sealed is told while the world is written");
   assert.equal(events.filter((e) => e.t === "entry" && !e.known).length, 2, "sealed entries are announced as sealed");
   assert.deepEqual(claude.asked.slice(0, 2), ["die Prämisse", "die Prämisse (nochmal)"], "an unusable answer is asked for again");
 
-  const world = await get(`/api/worlds/${id}`);
+  const cover = await get(`/api/worlds/${id}`);
+  assert.equal(cover.status, "ready");
+  assert.deepEqual([cover.entries, cover.events, cover.threads, cover.traits], [[], [], [], []], "before a game the Kodex is empty");
+  assert.ok(cover.roles.length && !/\[\[/.test(JSON.stringify(cover.roles)), "the ways in are told in plain words");
+  assert.ok(!("pressure" in cover.premise) && !("tone" in cover.premise), "the blueprint stays with the narrator");
+  assert.ok(!JSON.stringify(cover).toUpperCase().includes(SECRET));
+
+  const world = await get(`/api/worlds/${id}?view=common`);
   assert.equal(world.status, "ready");
   assert.ok(!JSON.stringify(world).toUpperCase().includes(SECRET), "the player's view holds nothing sealed, not even in an id");
   assert.deepEqual(world.entries.map((e) => e.id).sort(), ["anna-vogt", "das-rote-haus", "der-alte-brunnen"]);
@@ -162,7 +180,10 @@ test("a world is written, and the player sees only what is known", async () => {
   assert.deepEqual(world.events.map((e) => e.title), ["Die Flut kommt"]);
   assert.deepEqual(world.threads.map((t) => t.title), ["Die Flut"]);
   assert.equal(world.roles[0].place, "das-rote-haus");
-  assert.deepEqual(world.sealed, { entries: 2, facts: 2, events: 1, threads: 1, secrets: 3 });
+  assert.deepEqual(world.sealed, { entries: 2, facts: 2, events: 1, threads: 1, secrets: 3, rules: 1 });
+  assert.deepEqual(world.rules.map((r) => r.id), ["wagnis"], "only the known rule is shown");
+  assert.ok(world.traits.some((t) => t.id === "mut" && t.form === "stufe"), "the world's own values are listed");
+  assert.ok(world.traits.some((t) => t.form === "vorrat" && t.start != null) || world.traits.length > 1, "the figure's values from the premise stay");
   assert.equal(world.premise.kinds[1].icon, "person", "an unknown icon falls back to the form's icon");
   assert.notEqual(world.premise.kinds[1].pigment, "lapis", "two kinds never share a colour");
 
@@ -194,7 +215,7 @@ test("a stopped world keeps what is finished and continues from there", async ()
   claude.asked.length = 0;
   assert.equal((await post(`/api/worlds/${id}/resume`)).status, 200);
   assert.equal((await news(id)).at(-1).t, "done");
-  assert.deepEqual(claude.asked, ["Schauplätze und Dinge", "Leute und Bünde", "Kalender und Einstiege"], "finished stages are not written again");
+  assert.deepEqual(claude.asked, ["Schauplätze und Dinge", "Leute und Bünde", "Kalender und Einstiege", "die Spielweise"], "finished stages are not written again");
   world = await get(`/api/worlds/${id}`);
   assert.equal(world.status, "ready");
 

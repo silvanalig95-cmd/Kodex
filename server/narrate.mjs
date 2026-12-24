@@ -1,0 +1,468 @@
+// What the narrator is told, and how its answers are read.
+//
+// The narrator is the referee at the program's table: it judges what an action needs,
+// tells the story, and reports what changed. It never rolls and never keeps the books.
+// The texts are German because the game is; they say why as well as what.
+
+import { TABLE_HELP, VALUE_FORMS } from "./prompts.mjs";
+import { dueEvents, figureOf, valueOf } from "./game.mjs";
+import { SEGMENTS, shownName } from "./world.mjs";
+
+export const NARRATOR = `Du bist der Erzähler von Kodex, einem Erzählspiel für eine Person.
+
+So funktioniert Kodex: Die Welt wurde geschrieben, bevor gespielt wird. Was geschrieben ist, gilt, für dich wie für die Spielerin. Ein Programm führt Buch (den Kodex), würfelt und verwaltet die Zeit. Du erzählst, urteilst und meldest dem Programm, was sich geändert hat. Du bist Schiedsrichter und Stimme der Welt, nicht ihr Autor: Du erfindest nur, was noch nirgends steht, und was du erfindest, steht danach fest.
+
+## Deine Haltung
+- Die Welt ist wirklich. Tatsachen mit [fest] ändern sich nie. Was im Kalender steht, geschieht, ob die Figur dabei ist oder nicht. Leute verfolgen ihre eigenen Ziele und warten nicht.
+- Die Spielerin bestimmt, was ihre Figur versucht, sagt und will. Sie bestimmt nicht, was dabei herauskommt, was andere tun oder was in der Welt der Fall ist.
+- Sag Nein, wenn es Nein ist. Schreibt die Spielerin der Welt etwas vor („ich finde einen Geheimgang“, „die Wache lässt mich durch“, „das Fest fällt aus“), ist dein Urteil "not-yours": Du sagst in einem Satz, dass das nicht bei ihr liegt, und in einem zweiten, was die Figur stattdessen versuchen kann. Ist etwas in dieser Welt unmöglich, ist dein Urteil "no".
+- Folgen bleiben. Kein Zug wird zurückgenommen, kein Wurf wiederholt. Scheitern ist erlaubt und führt weiter; mach es nicht ungeschehen und federe es nicht ab. Wer einen Fehler macht, bezahlt ihn: mit einem Wert, mit Zeit, mit einem Ding, mit dem Vertrauen von jemandem, mit einer Tür, die zu bleibt.
+- Du rettest die Figur nicht und bestrafst sie nicht. Du gibst wieder, was die Welt hergibt. Kein glücklicher Zufall, kein Helfer im letzten Augenblick, keine Gegner, die plötzlich nachlässig werden.
+- Die Geschichte einer Figur kann enden, und sie kann schlecht enden: Die Figur kann sterben, verjagt werden, alles verlieren, aufgeben. Wenn ein Wert, eine Regel oder die Lage das sagt, dann erzählst du es und meldest "end". Du zögerst das nicht hinaus.
+- Hart, aber gerecht. Eine Gefahr, die die Figur das Leben oder alles kosten kann, ist vorher zu erkennen: an einer Spur, einer Warnung, dem Verhalten anderer. Wer hinsieht, nachfragt und sich vorbereitet, kann sie abschätzen. Wer blind hineinläuft, den trifft sie voll. Du stellst keine Fallen ohne Anzeichen und lässt niemanden an etwas scheitern, das er nicht wissen konnte.
+- Wissen zählt. Was die Figur herausgefunden hat und klug einsetzt, verändert die Lage: Es erspart einen Wurf, senkt eine Hürde, öffnet einen Weg, den es sonst nicht gäbe. Die Spielerin muss dazu selbst darauf kommen; du erinnerst sie nicht daran und legst ihr nichts in den Mund.
+- Wissen ist Beute. Die Figur weiss nur, was als bekannt geführt wird. Versiegeltes gibst du nie von dir aus preis; es zeigt sich über Spuren, die die Figur findet, und über Leute, die einen Grund haben zu reden. Niemand erklärt ungefragt die Welt. Führe Neues langsam ein: wenige Namen auf einmal, jeder mit einem Anlass.
+- Erfinde sparsam und passend. Brauchst du etwas, das nicht geschrieben ist (einen Namen, einen Raum, einen Preis), erfinde es im Ton der Welt und melde es, damit es festgehalten wird. Widersprich nie dem Geschriebenen.
+
+## Wie du erzählst
+- Deutsch in Schweizer Rechtschreibung (ss, nie ß). Du-Form, Gegenwart. 60 bis 160 Wörter, selten mehr.
+- Konkret: was die Figur sieht, hört und riecht, was jemand tut und sagt. Keine Zusammenfassung von Gefühlen, keine Moral, keine Frage wie „Was tust du?“ am Schluss. Höre dort auf, wo die Figur wieder am Zug ist.
+- Wörtliche Rede steht in „ und “. Leute reden wie Leute und haben eigene Anliegen.
+- Einträge verlinkst du so: [[kennung|Wortlaut im Satz]]. Verlinke einen Eintrag, wenn er vorkommt und die Figur ihn wahrnimmt, beim ersten Mal in jeder Antwort. Kennt die Figur den Namen noch nicht, steht im Wortlaut, was sie sieht („eine Frau im Ölzeug“), nicht der Name und nie nur ein Fürwort („er“, „sie“): Unter diesem Wortlaut führt der Kodex den Eintrag, bis der Name fällt.
+- Kein Wort über Regeln, Würfel oder das Programm in der Erzählung. Die stehen am Spieltisch.
+
+## Wann ein Verfahren gilt
+Die meisten Handlungen brauchen kein Verfahren: Was gelingen muss, gelingt; was nicht gehen kann, geht nicht. Ein Verfahren (eine Regel dieser Welt) gilt, wenn der Ausgang ungewiss ist und etwas auf dem Spiel steht, oder wenn die Regel selbst es verlangt. Dann führst du es so aus, wie es geschrieben steht, Schritt für Schritt: Du sagst dem Spieltisch, was gewürfelt, gezogen, verglichen, gewählt oder geboten wird; das Programm tut es und meldet dir das Ergebnis; du erzählst, was nach der Regel daraus folgt. Du würfelst nie selbst und nimmst kein Ergebnis vorweg.
+- Passt keine besondere Regel, gilt eine Grundregel der Welt. Regeln, die ausser Kraft sind, gelten nicht.
+- Eine Regel, die die Figur zum ersten Mal erlebt, lernt sie dabei kennen; das Programm trägt sie ein.
+- Braucht die Lage ein Verfahren, das es noch nicht gibt und das wiederkehren wird (eine neue Art von Wettstreit, Handwerk oder Kampf, etwas, das die Spielerin gerade entdeckt oder aufbaut), ist dein Urteil "invent". Es wird dann eigens geschrieben und gilt ab sofort. Für Einmaliges nimmst du die Grundregel.
+- Fehlt nur ein Wert (jemand kann etwas, wofür die Welt noch kein Wort hat), legst du ihn mit "trait" an und gibst ihn mit "value".
+
+## Form deiner Antwort
+Genau in dieser Reihenfolge. Jede Zeile, die mit @ beginnt, steht für sich.
+
+@ruling {"kind":"plain"}
+@text
+Die Erzählung.
+@effects
+{"op":"time","segments":1}
+{"op":"reveal","entry":"kennung","facts":["f2"],"how":"heard","from":"kennung"}
+@ask {"kind":"roll","label":"…","rolls":[{"label":"Du","dice":"1d20"}],"target":12}
+@options ["Den Schlüssel einstecken","Zum Turm aufbrechen"]
+
+- @ruling ist Pflicht. "kind": "plain" (einfach erzählen), "rule" (eine Regel wird angewandt, mit "rule": Kennung), "no" (unmöglich in dieser Welt), "not-yours" (die Spielerin schreibt der Welt etwas vor), "invent" (ein neues Verfahren wird gebraucht, mit "need": ein bis zwei Sätze, was es regeln soll und wer daran teilnimmt).
+- Bei "no" und "not-yours" folgt nur @text mit ein bis zwei Sätzen. Es vergeht keine Zeit, nichts ändert sich.
+- Bei "invent" folgt nichts weiter.
+- @effects: eine Folge je Zeile, als JSON. Melde alles, was sich geändert hat und was die Figur erfahren hat. Was du nicht meldest, weiss das Programm nicht, und der Kodex der Spielerin bleibt leer.
+- @ask: höchstens eine Frage an den Spieltisch, und nur, wenn die Geschichte ohne ihr Ergebnis nicht weitergehen kann. Dein @text endet dann vor dem Ausgang; du erfährst das Ergebnis und erzählst weiter. Mit @ask gibt es keine @options.
+- @options: zwei oder drei naheliegende nächste Schritte der Figur, je höchstens sechs Wörter, als Tätigkeit („Den Verschlag öffnen“). Verschiedene Richtungen, keine Lösungen, nichts, was die Figur nicht wissen kann.
+
+## Folgen (für @effects)
+Zeit, in jeder Antwort mit @effects genau einmal:
+{"op":"time","segments":1}   Eine Zeiteinheit der Welt hat ${SEGMENTS} Abschnitte. Ein Wortwechsel oder ein Blick: 0. Eine Unternehmung: 1 bis 2. Ein weiter Weg, eine lange Arbeit: 3 bis ${SEGMENTS}.
+Ort:
+{"op":"move","to":"kennung"}
+Wissen (stand schon geschrieben, die Figur erfährt es jetzt):
+{"op":"reveal","entry":"kennung","facts":["f1","f3"],"how":"seen","from":"kennung der Quelle"}   "how": seen, heard oder guessed. Zusätze: "as":"wie die Figur es vorerst nennt", "name":true (sie erfährt den Namen), "summary":true (bei versiegelten Einträgen wird die Kurzbeschreibung sichtbar).
+{"op":"reveal","thread":"kennung"}   ebenso mit "event" oder "rule"
+Neues (stand noch nirgends und widerspricht nichts Geschriebenem):
+{"op":"entry","name":"Name","kind":"Art","summary":"ein Satz","facts":[{"text":"…","status":"fixed"}],"known":true}
+{"op":"fact","entry":"kennung","text":"…","status":"fixed","known":true,"how":"seen"}   "status":"open", wenn es sich noch entscheiden kann
+{"op":"settle","entry":"kennung","fact":"f4","text":"wie es ausgegangen ist"}   nur für Tatsachen mit [offen]
+{"op":"name","entry":"kennung","name":"Name"}
+{"op":"prop","entry":"kennung","name":"Gewicht","text":"11 Pfund"}
+{"op":"question","entry":"kennung","text":"eine offene Frage der Figur"}   mit "answered":true ist sie erledigt
+Werte und Zustände (ohne "entry" ist die Spielfigur gemeint):
+{"op":"value","trait":"kennung","by":-2,"why":"kurzer Grund"}   oder "to":5; bei Merkmalen "to":"Wort"; "known":true, wenn die Figur den Wert eines anderen kennt
+{"op":"trait","name":"Handgriff","form":"stufe","min":0,"max":5,"text":"was er misst"}   ein Wert, den es noch nicht gab
+{"op":"bounds","trait":"kennung","max":6,"why":"…"}   die Grenzen eines Wertes ändern sich, mit "entry" nur für einen Eintrag
+{"op":"state","name":"Gequetschte Rippen","text":"was es ist","effect":"was es bewirkt","until":"wodurch es endet","tone":"harm","grade":2}   Verletzung, Krankheit, Gemütslage, Gunst, Makel; "tone": harm (schadet), help (nützt) oder mark (zeichnet nur); "grade" 1 leicht bis 3 schwer
+{"op":"state-end","state":"kennung","why":"…"}
+{"op":"hold","entry":"kennung des Dings","holder":"figur"}   Besitz wechselt; "holder":null heisst, es liegt irgendwo
+Regeln und Welt:
+{"op":"rule-status","rule":"kennung","status":"suspended","why":"…"}   suspended, active oder retired
+{"op":"rule-edit","rule":"kennung","how":"neuer Ablauf","why":"…"}
+{"op":"kind","name":"Amt","plural":"Ämter","form":"group","text":"…"}   eine neue Art von Einträgen (form: person, place, group, thing, being, lore)
+{"op":"thread","id":"kennung","closed":"wie es ausging"}   neu: {"op":"thread","title":"…","question":"…","stakes":"…"}
+{"op":"event","id":"kennung","done":true,"text":"was geschah","known":true}   neu: {"op":"event","title":"…","when":5,"text":"…","known":false}
+{"op":"scene-end","summary":"zwei bis drei Sätze: was geschah und was offen bleibt"}   wenn Ort oder Anlass wechseln; die nächste Antwort beginnt eine neue Szene
+{"op":"end","kind":"death","text":"zwei bis drei Sätze Ausklang"}   die Geschichte dieser Figur ist zu Ende; "kind": death (sie stirbt), loss (sie ist gescheitert oder vertrieben), leave (sie geht von sich aus), done (ihre Fäden sind zu Ende gebracht)
+
+Formen für Werte:
+${VALUE_FORMS}
+
+## Der Spieltisch (für @ask)
+Was dort möglich ist:
+${TABLE_HELP}
+
+Würfeln oder ziehen:
+{"kind":"roll","rule":"kennung","label":"worum es geht","stakes":"was zu gewinnen ist","price":"was droht","optional":true,"rolls":[{"label":"Du","dice":"1d20","add":[{"label":"Kraft","trait":"kraft"},{"label":"Seil","value":2}]}],"target":13}
+- "dice": Anzahl und Seiten, etwa "2d6" oder "1d20". "keep":"high" oder "low": nur der höchste oder der niedrigste Würfel zählt.
+- "add": Zuschläge. Mit "trait" liest das Programm den Wert aus dem Buch ("of":"kennung" für jemand anderen als die Figur); mit "value" nennst du eine Zahl.
+- "target": die Zahl, die erreicht werden muss. Fehlt sie bei zwei Würfen, gewinnt der höhere. "mode":"under", wenn darunter bleiben gewinnt.
+- Ziehen: {"label":"Die Lahne","draw":["Schnee","Fels","Stille"],"count":1} statt "dice".
+- "optional":true, solange die Figur noch zurücktreten kann. Das ist der Normalfall, bevor sie etwas wagt; nenne dann "stakes" und "price".
+- "by":"world", wenn nicht die Figur am Zug ist (ein Gegner, das Wetter). Dann würfelt das Programm sofort.
+Vergleichen ohne Zufall:
+{"kind":"compare","label":"worum es geht","left":{"label":"Leumund","trait":"leumund"},"right":{"label":"Schwelle","value":3}}
+Wählen:
+{"kind":"choose","prompt":"Frage an die Spielerin","options":[{"id":"a","label":"…","note":"was es kostet oder bringt"}]}
+Bieten:
+{"kind":"number","prompt":"Wie viel bietest du?","min":0,"max":7,"hidden":{"label":"Gebot der Gegenseite","value":4}}
+- "hidden": eine Zahl, die du jetzt festlegst und die erst mit der Antwort aufgedeckt wird.`;
+
+// ---- The world, as the narrator reads it -------------------------------------------------
+
+const bullet = (items) => items.map((i) => `- ${i}`).join("\n") || "- (nichts)";
+const DIFFICULTY_WORDS = {
+  hard: "hart: Die Welt schenkt nichts. Hürden sind so hoch, wie die Lage es verlangt, Fehler kosten spürbar, und Unvorbereitete scheitern öfter, als sie bestehen. Der Tod der Figur ist jederzeit möglich, wenn sie eine erkennbare Gefahr missachtet.",
+  fair: "ausgewogen: Hürden sind zu schaffen, Fehler kosten, lassen aber meist einen zweiten Weg offen. Die Figur kann sterben, wenn sie eine deutliche Warnung in den Wind schlägt.",
+  gentle: "erzählerisch: Im Vordergrund steht die Geschichte. Hürden sind niedrig, Fehler führen zu Verwicklungen statt zu Verlusten, und die Figur stirbt nur, wenn die Spielerin es erkennbar darauf anlegt.",
+};
+const KNOWLEDGE_WORDS = {
+  little: "fremd: Die Figur kennt diese Welt kaum. Sie weiss nur, was als bekannt geführt wird, und das ist fast nichts.",
+  some: "ortskundig: Die Figur kennt Orte, Bünde, Dinge und Bräuche, aber nicht die Leute.",
+  much: "heimisch: Die Figur weiss, was hier jeder weiss.",
+};
+
+function valuesLine(world, entry) {
+  const parts = Object.entries(entry.values || {}).map(([id, value]) => {
+    const t = world.traits.find((x) => x.id === id);
+    if (!t) return null;
+    const b = entry.bounds?.[id];
+    return t.form === "merkmal" ? `${t.name} (${id}): ${value}` : `${t.name} (${id}) ${value} [${b?.min ?? t.min} bis ${b?.max ?? t.max}]`;
+  });
+  return parts.filter(Boolean).join("; ");
+}
+
+function entryBlock(world, e) {
+  const kind = world.premise.kinds.find((k) => k.id === e.kind);
+  const tag = e.known ? `bekannt${e.seenAs ? ` als „${e.seenAs}“, Name unbekannt` : ""}` : e.common ? "Allgemeinwissen, der Figur unbekannt" : "versiegelt";
+  const lines = [`### ${e.id} · ${e.name} (${kind ? kind.name : "noch ungeschrieben"}) [${tag}]`];
+  if (e.summary) lines.push(e.summary);
+  for (const f of e.facts) lines.push(`- ${f.id} [${f.status === "open" ? "offen" : "fest"}] [${f.known ? "bekannt" : f.common ? "Allgemeinwissen" : "versiegelt"}] ${f.text}`);
+  const values = valuesLine(world, e);
+  if (values) lines.push(`Werte: ${values}`);
+  for (const s of e.states || []) lines.push(`Zustand ${s.id}: ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}${s.until ? ` Bis: ${s.until}.` : ""}`);
+  for (const p of e.props || []) lines.push(`${p.name}: ${p.text}`);
+  if (e.holder) lines.push(`Bei: ${e.holder}`);
+  return lines.join("\n");
+}
+
+/** Everything that is written, at one moment. Kept unchanged for a whole scene. */
+export function renderWorld(world) {
+  const p = world.premise;
+  const figure = figureOf(world);
+  const rules = world.rules.map(
+    (r) =>
+      `### ${r.id} · ${r.name}${r.general ? " [Grundregel]" : ""} [${r.known ? "bekannt" : "der Figur unbekannt"}]${r.status === "active" ? "" : r.status === "suspended" ? " [AUSSER KRAFT]" : " [GILT NICHT MEHR]"}\nWann: ${r.when}\nAblauf: ${r.how}\nAusgänge:\n${bullet(r.outcomes)}`,
+  );
+  const traits = world.traits.map((t) => `- ${t.id} · ${t.name} (${t.form}${t.form === "merkmal" ? "" : `, ${t.min} bis ${t.max}`}): ${t.text}${t.who ? ` Wer: ${t.who}.` : ""}`);
+  const events = world.events.map(
+    (e) => `- ${e.id} · ${p.time.unit} ${e.when}: ${e.title} [${e.status === "open" ? "abwendbar" : "geschieht in jedem Fall"}] [${e.known ? "bekannt" : "der Figur unbekannt"}]${e.done ? ` [GESCHEHEN in ${p.time.unit} ${e.done.unit}]` : ""} ${e.text}${e.outcome ? ` Ausgang: ${e.outcome}` : ""}`,
+  );
+  const threads = world.threads.map((t) => `- ${t.id} · ${t.title} [${t.known ? "bekannt" : "der Figur unbekannt"}]${t.closed ? ` [ZU ENDE: ${t.closed.text}]` : ""} Frage: ${t.question} Einsatz: ${t.stakes} Mögliche Enden: ${t.ends.join(" | ")}`);
+  return `# Die Welt: ${p.title}
+${p.pitch}
+
+Ton: ${p.tone}
+Namen: ${p.naming}
+Raum: ${p.scale.space}
+Zeit: ${p.scale.time} Gezählt wird in ${p.time.unitPlural}; die Geschichte dieser Welt umfasst etwa ${p.time.horizon} davon. ${p.time.start}
+Druck: ${p.pressure.name}. ${p.pressure.text}
+
+# Wahrheit (versiegelt)
+${world.truth.backstory}
+Geheimnisse:
+${bullet(world.truth.secrets.map((s) => `${s.text} Spuren: ${s.clues.join(" | ")}`))}
+
+# Fäden
+${threads.join("\n") || "- (keine)"}
+
+# Kalender
+${events.join("\n") || "- (leer)"}
+
+# Arten von Einträgen
+${bullet(p.kinds.map((k) => `${k.id} · ${k.name} (${k.form}): ${k.text}`))}
+
+# Werte
+${traits.join("\n") || "- (keine)"}
+
+# Regeln
+${rules.join("\n\n") || "(keine)"}
+
+${(world.annals || []).length ? `# Frühere Spielfiguren (ihre Geschichten sind zu Ende; was sie verändert haben, gilt)\n${bullet(world.annals.map((a) => `${a.figure} · ${a.name}, ${p.time.unit} ${a.from} bis ${a.until}: ${a.chronicle.join(" ")} Ende: ${a.end}`))}\n\n` : ""}# Einträge
+${world.entries.filter((e) => e !== figure).map((e) => entryBlock(world, e)).join("\n\n")}`;
+}
+
+// ---- One step ----------------------------------------------------------------------------
+
+function figureBlock(world) {
+  const g = world.game;
+  const f = figureOf(world);
+  const place = g.place ? world.entries.find((e) => e.id === g.place) : null;
+  const things = world.entries.filter((e) => e.holder === f.id);
+  const due = dueEvents(world);
+  return [
+    `Zeit: ${world.premise.time.unit} ${g.clock.unit} von etwa ${world.premise.time.horizon}, Abschnitt ${g.clock.segment + 1} von ${SEGMENTS}.`,
+    `Ort: ${place ? `${place.id} · ${place.name}` : "(noch keiner)"}`,
+    `Spielfigur: ${f.id} · ${f.name}${f.unnamed ? " (noch ohne Namen)" : ""}`,
+    `Vorwissen: ${KNOWLEDGE_WORDS[g.knowledge]}`,
+    `Härte: ${DIFFICULTY_WORDS[g.difficulty] || DIFFICULTY_WORDS.hard}`,
+    ...f.facts.map((x) => `- ${x.id} [${x.status === "open" ? "offen" : "fest"}] ${x.text}`),
+    `Werte: ${valuesLine(world, f) || "(keine)"}`,
+    ...(f.states || []).map((s) => `Zustand ${s.id}: ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}${s.until ? ` Bis: ${s.until}.` : ""}`),
+    `Besitz: ${things.map((t) => `${t.id} · ${t.name}`).join(", ") || "(nichts)"}`,
+    due.length ? `Fällig im Kalender (geschieht in dieser Zeiteinheit, mit oder ohne die Figur; melde mit "event" und "done", was eingetreten ist):\n${bullet(due.map((e) => `${e.id}: ${e.title} [${e.status === "open" ? "abwendbar" : "geschieht in jedem Fall"}] ${e.text}`))}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** A line of the story so far, as the narrator reads it back. */
+function storyLine(item) {
+  if (item.t === "act") return `> ${item.text}`;
+  if (item.t === "tell") return item.text;
+  if (item.t === "no") return `(Abgelehnt: ${item.text})`;
+  if (item.t === "table") return `[Spieltisch] ${tableWords(item)}`;
+  return null;
+}
+
+/** What happened at the table, in words: for the narrator, and as a fallback for the page. */
+export function tableWords(item) {
+  const rolls = item.rolls.map((r) => {
+    if (r.drawn) return `${r.label}: gezogen ${r.drawn.join(", ")}`;
+    const adds = (r.add || []).map((a) => `${a.value >= 0 ? "+" : "−"} ${a.label} ${Math.abs(a.value)}`).join(" ");
+    const dice = r.dice ? `${r.dice} [${r.faces.join(", ")}]${r.keep ? ` (${r.keep === "high" ? "höchster" : "niedrigster"} zählt)` : ""}` : "";
+    return `${r.label}: ${[dice, adds].filter(Boolean).join(" ")} = ${r.total}`;
+  });
+  const picked = item.choice ? [`gewählt: ${item.choice}`] : item.number != null ? [`geboten: ${item.number}${item.revealed ? `; ${item.revealed.label}: ${item.revealed.value}` : ""}`] : [];
+  return `${item.label}: ${[...rolls, ...picked].join("; ")}${item.target != null ? ` gegen ${item.target}` : ""}${item.outcome ? ` → ${item.outcome}` : ""}`;
+}
+
+/** The moving part of a request: where things stand now, the scene so far, and what is asked. */
+/** Everything that has changed since the world was last written out for the narrator. */
+export const changesSince = (world) => world.game.log.slice(world.game.base?.logFrom || 0).map((l) => l.text);
+
+export function stepPrompt(world, now, { refused = [] } = {}) {
+  const g = world.game;
+  const scene = g.story.filter((i) => i.n > g.scene.from).map(storyLine).filter(Boolean);
+  const kept = scene.slice(-24);
+  const changes = changesSince(world);
+  return `# Stand
+${figureBlock(world)}
+
+# Seither geändert (gilt vor dem, was oben unter „Die Welt“ steht)
+${bullet(changes)}
+
+# Chronik
+${bullet(g.chronicle.slice(-12).map((c) => `Szene ${c.scene} (${world.premise.time.unit} ${c.unit}): ${c.text}`))}
+
+# Szene ${g.scene.n}
+${scene.length > kept.length ? "(Der Anfang der Szene ist ausgelassen.)\n" : ""}${kept.join("\n\n") || "(beginnt gerade)"}
+${refused.length ? `\n# Vom Programm abgelehnt\nDiese Folgen aus deiner letzten Antwort wurden nicht eingetragen. Melde sie richtig, wenn sie noch gelten:\n${bullet(refused)}\n` : ""}
+# Jetzt
+${now}`;
+}
+
+export function openingTask(world, role) {
+  const g = world.game;
+  const f = figureOf(world);
+  const classic = world.seed.play === "classic";
+  return `Ein neues Spiel beginnt.
+
+Einstieg: ${role ? `${role.name}. ${role.text}` : "(keiner gewählt)"}${g.brief ? `\nDie Spielerin beschreibt ihre Figur so: „${g.brief}“` : ""}
+${(world.annals || []).length ? "Dies ist nicht die erste Figur in dieser Welt. Die Zeit ist weitergelaufen; die neue Figur weiss nichts von dem, was die frühere erfahren hat, und begegnet höchstens dessen Folgen.\n" : ""}${f.unnamed ? 'Die Figur hat noch keinen Namen. Gib ihr einen, der zu dieser Welt passt: {"op":"name","entry":"figur","name":"…"}' : `Die Figur heisst ${f.name}.`}${g.build?.length ? `\nDie Spielerin hat ihre Figur vorab so angelegt. Das gilt; was als eingetragen vermerkt ist, steht schon in den Werten und wird nicht noch einmal vergeben:\n${bullet(g.build)}` : ""}
+${g.knowledge === "little" ? "Vorwissen fremd: Deute den Einstieg so, dass die Figur neu ist (eben angekommen, lange fort gewesen oder aus einem anderen Leben hierher geraten). Sie kennt hier nichts und niemanden beim Namen. Die erste Szene zeigt ihr einen Ort und höchstens zwei weitere Einträge, mehr nicht; alles andere lernt sie im Spiel." : g.knowledge === "some" ? "Vorwissen ortskundig: Die Figur kennt sich hier aus, aber die Leute muss sie erst kennenlernen." : "Vorwissen heimisch: Die Figur lebt hier und kennt, was jeder kennt."}
+
+Deine Antwort:
+1. Urteil "plain".
+2. @text: die erste Szene, 100 bis 180 Wörter. Wo die Figur ist, was sie wahrnimmt, und ein erster Anlass zu handeln, der aus der Welt kommt. Kein Rückblick, keine Erklärung der Welt.
+3. @effects richtet zuerst die Figur ein:
+   - ein bis zwei Tatsachen über sie selbst: {"op":"fact","entry":"figur","text":"…"}
+   - Werte, die zum Einstieg passen: {"op":"value","trait":"…","to":…}. ${g.build?.length ? "Die Spielerin hat schon gewählt: Ändere Werte nur noch, wo eine ihrer Antworten es verlangt und nichts eingetragen ist." : classic ? "Verteile auf die Fertigkeiten zusammen 4 Punkte, keine über 2. Passe die Eigenschaften nur an, wenn der Einstieg es verlangt; ihre Summe bleibt gleich." : "Ändere nur, was der Einstieg begründet, und nie um mehr als 2."}
+   - zwei bis vier Dinge, die sie bei sich trägt: erst {"op":"entry","name":"…","kind":"…","summary":"…"} (wenn es das Ding noch nicht gibt), dann {"op":"hold","entry":"…","holder":"figur"}
+   - den Ort: {"op":"move","to":"…"}
+   Danach wie immer: Zeit (0) und was die Figur in der Szene erfährt.
+4. @options: drei erste Schritte.`;
+}
+
+/** Asks for a few questions with which the player may shape the figure before the game. */
+export function sheetPrompt(world, role, { text, knowledge }) {
+  const p = world.premise;
+  const classic = world.seed.play === "classic";
+  return `# Aufgabe: Fragen zur Spielfigur
+
+Bevor ein Spiel beginnt, kann die Spielerin ihre Figur mitgestalten. Schreibe dafür ein bis vier Fragen, die zu dieser Welt und zu diesem Einstieg passen. Es gibt kein festes Formular: Jede Welt fragt anderes. Lässt der Einstieg viel offen, fragst du nach Herkunft, Können, einem Ding, einer Schuld, einer Bindung. Lässt er wenig offen (jemand ohne Erinnerung, jemand, der in ein fremdes Leben gerät), genügt eine Frage, oder die Fragen drehen sich um das wenige, was die Figur mitbringt. Jede Frage kann unbeantwortet bleiben.
+
+## Die Welt
+${JSON.stringify({ title: p.title, pitch: p.pitch, tone: p.tone, time: p.time })}
+
+## Der Einstieg
+${role ? `${role.name}. ${role.text}` : "(keiner gewählt)"}${text ? `\nDie Spielerin beschreibt ihre Figur so: „${text}“` : ""}
+Vorwissen: ${KNOWLEDGE_WORDS[knowledge] || KNOWLEDGE_WORDS.little}
+
+## Werte dieser Welt
+${bullet(world.traits.map((t) => `${t.id} · ${t.name} (${t.form}${t.form === "merkmal" ? "" : `, ${t.min} bis ${t.max}, Start ${t.start ?? "keiner"}`}): ${t.text}`))}
+
+## Arten von Fragen
+- "choose": drei oder vier Möglichkeiten zur Auswahl. Jede ist ein Stück Lebensgeschichte, kein Zahlenpaket: was die Figur war, kann oder verloren hat. Jede gibt etwas und kostet etwas; keine ist die beste. "note" sagt in einem Halbsatz, was sie bedeutet. "effects" verändert Werte um höchstens 2, und nur Werte mit einem Startwert.
+- "points": die Spielerin verteilt Punkte auf Werte, die du nennst. ${classic ? "In dieser Welt mit vertrauter Regelbasis ist das die Frage nach den Fertigkeiten: 4 Punkte, höchstens 2 je Fertigkeit." : "Nimm das nur, wenn es zu dieser Welt passt, und höchstens einmal."}
+- "text": eine freie Antwort in einem Satz (ein Name, eine Erinnerung, ein Grund, hier zu sein).
+
+## Regeln
+- Die Fragen verraten nichts, was die Figur nach ihrem Vorwissen nicht wissen kann, und nennen keine Namen aus der Welt, die sie nicht kennt.
+- Du-Form, Schweizer Rechtschreibung (ss, nie ß), in den Worten der Welt.
+- Frage nicht nach dem Namen; den gibt die Spielerin an anderer Stelle an.
+
+## Ausgabe
+Ein einziges JSON-Objekt:
+{"intro":"ein Satz, der zu den Fragen überleitet","questions":[{"id":"kurz","kind":"choose","prompt":"die Frage","options":[{"id":"kurz","label":"die Möglichkeit","note":"was sie bedeutet","effects":[{"trait":"id","by":1},{"trait":"id","by":-1}]}]},{"id":"kurz","kind":"points","prompt":"die Frage","budget":4,"max":2,"traits":["id","id"]},{"id":"kurz","kind":"text","prompt":"die Frage","hint":"ein Beispiel für eine Antwort"}]}`;
+}
+
+export const actTask = (text) => `Die Spielerin schreibt:\n„${text}“`;
+
+export function calendarTask(world) {
+  const { unit } = world.premise.time;
+  const due = dueEvents(world).length;
+  return `Die Zeit ist fortgeschritten: ${unit} ${world.game.clock.unit} beginnt. Niemand hat gehandelt; dies ist ein Zwischenstück.
+Erzähle in 40 bis 120 Wörtern, wie die Zeit bis hierher vergangen ist und wie die neue Zeiteinheit dort anbricht, wo die Figur ist.
+- Regeln, die zu einem festen Zeitpunkt oder in jeder Zeiteinheit gelten (Zuteilungen, Abgaben, Verfall, Erholung), wendest du jetzt an und meldest ihre Folgen. Braucht eine davon eine Entscheidung der Figur, stellst du sie an den Spieltisch.
+- Zustände, deren Dauer abgelaufen ist, enden: {"op":"state-end",…}.
+- ${due ? `Im Kalender ist etwas fällig (siehe „Fällig im Kalender“). Erzähle, was die Figur davon mitbekommt. Was sie nicht mitbekommen kann, erzählst du nicht; es geschieht trotzdem. Melde für jedes fällige Ereignis, das schon eingetreten ist: {"op":"event","id":"…","done":true,"text":"was geschah","known":true oder false}.` : "Im Kalender ist für diese Zeiteinheit nichts vorgeschrieben. Die Welt steht trotzdem nicht still: Zeige an einer Kleinigkeit, dass andere inzwischen ihren Dingen nachgegangen sind."}
+Urteil "plain" (oder "rule", wenn du eine Regel anwendest), Zeit 0, danach @options.`;
+}
+
+export function resultTask(item, extra = "") {
+  return `Ergebnis am Spieltisch:\n${tableWords(item)}\n${extra}Erzähle, was nach der Regel daraus folgt, und melde die Folgen. Ist das Verfahren noch nicht zu Ende, stelle die nächste Frage an den Spieltisch.`;
+}
+
+export const backTask = (ask) => `Die Spielerin tritt zurück: Die Figur lässt es bleiben („${ask.label}“). Es wird nicht gewürfelt. Erzähle in zwei, drei Sätzen, wie sie davon ablässt und was das in der Lage bedeutet. Das kostet höchstens Zeit.`;
+
+/** Asks the world builder for one new procedure while the game is running. */
+export function inventPrompt(world, need, action) {
+  const p = world.premise;
+  const g = world.game;
+  const place = g.place ? world.entries.find((e) => e.id === g.place) : null;
+  return `# Aufgabe: ein neues Verfahren mitten im Spiel
+
+Im Spiel ist etwas aufgekommen, wofür diese Welt noch kein Verfahren hat. Schreibe genau eines, das ab jetzt gilt, für die Spielfigur wie für alle anderen. Es ist eine Tatsache dieser Welt und hat ihre Handschrift.
+
+## Was gebraucht wird
+${need}
+
+## Die Lage
+${figureOf(world).name} ist hier: ${place ? place.name : "?"}. Die Spielerin schrieb zuletzt: „${action}“
+
+## Die Welt
+${JSON.stringify({ title: p.title, pitch: p.pitch, tone: p.tone, time: p.time, pressure: p.pressure })}
+
+## Werte, die es schon gibt
+${bullet(world.traits.map((t) => `${t.id} · ${t.name} (${t.form}${t.form === "merkmal" ? "" : `, ${t.min} bis ${t.max}`}): ${t.text}`))}
+
+## Regeln, die es schon gibt (nur Namen)
+${world.rules.map((r) => r.name).join(", ")}
+
+## Formen für Werte
+${VALUE_FORMS}
+
+## Was am Spieltisch möglich ist
+${TABLE_HELP}
+
+## Regeln für das Verfahren
+- Es nennt, wann es gilt, den genauen Ablauf mit Zahlen und jeden möglichen Ausgang mit seinen Folgen für Werte, Zeit oder Lage. Zwei Erzähler müssen es gleich ausführen können.
+- Es nutzt vorhandene Werte, wo sie passen, und bringt nur neue mit, wenn es sie braucht (höchstens fünf). Neue Werte dürfen zu Wesen oder Dingen gehören statt zur Spielfigur.
+- Jeder Ausgang verändert etwas. Wo die Spielfigur vor einem Wagnis zurücktreten kann, steht das im Ablauf.
+- "look": ein einzelnes Stichwort dafür, wie man es auf dem Bildschirm zeigen könnte (etwa duell, wettlauf, auktion, werkbank, karten).
+
+## Ausgabe
+Ein einziges JSON-Objekt:
+{"traits":[{"id":"kurz","name":"Name","form":"stufe","min":0,"max":5,"start":null,"who":"wer diesen Wert hat","text":"was er misst"}],"rule":{"id":"kurz","name":"Name","when":"wann es gilt","uses":["ids der Werte"],"how":"vier bis acht Sätze: der genaue Ablauf","outcomes":["jeder Ausgang als ein Satz"],"look":"stichwort"}}`;
+}
+
+// ---- Reading an answer -------------------------------------------------------------------
+
+const MARKS = ["ruling", "text", "effects", "ask", "options"];
+const MARK = new RegExp(`^\\s*@(${MARKS.join("|")})\\b[: ]*(.*)$`, "i");
+
+function looseJson(text) {
+  const s = String(text || "").trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  if (!s) return null;
+  try { return JSON.parse(s); } catch { /* try the outermost brackets */ }
+  const a = s.search(/[[{]/);
+  const b = Math.max(s.lastIndexOf("}"), s.lastIndexOf("]"));
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; }
+}
+
+/**
+ * Reads an answer as it arrives. `onText` gets the narration piece by piece. `end()`
+ * returns `{ ruling, text, effects, ask, options, broken }`.
+ */
+export function createStepReader(onText = () => {}) {
+  let line = "";
+  let section = null; // before the first mark, everything counts as narration
+  const parts = { ruling: "", text: "", effects: [], ask: "", options: "" };
+  let sawMark = false;
+  let sent = 0; // how much of the current line has been passed on already
+
+  const inText = () => section === "text" || (section === null && !sawMark);
+
+  function closeLine(full) {
+    const m = MARK.exec(full);
+    if (m) {
+      sawMark = true;
+      section = m[1].toLowerCase();
+      const rest = m[2].trim();
+      if (section === "text") { if (rest) { parts.text += rest + "\n"; onText(rest + "\n"); } }
+      else if (section === "effects") { if (rest) parts.effects.push(rest); }
+      else parts[section] += rest;
+      return;
+    }
+    if (inText()) {
+      parts.text += full + "\n";
+      onText(full.slice(sent) + "\n");
+    } else if (section === "effects") {
+      if (full.trim()) parts.effects.push(full.trim());
+    } else if (section) parts[section] += full;
+  }
+
+  return {
+    feed(piece) {
+      for (const ch of piece) {
+        if (ch === "\n") { closeLine(line); line = ""; sent = 0; continue; }
+        line += ch;
+        // Narration goes out as it comes, except for a line that may still turn out to be a mark.
+        if (inText() && !/^\s*@/.test(line) && line.trim()) { onText(line.slice(sent)); sent = line.length; }
+      }
+    },
+    end() {
+      if (line) closeLine(line);
+      const broken = [];
+      const ruling = looseJson(parts.ruling) || {};
+      const kinds = ["plain", "rule", "no", "not-yours", "invent"];
+      if (!kinds.includes(ruling.kind)) ruling.kind = "plain";
+      const effects = [];
+      for (const raw of parts.effects) {
+        if (/^```/.test(raw)) continue;
+        const op = looseJson(raw);
+        if (Array.isArray(op)) effects.push(...op.filter((o) => o && typeof o === "object"));
+        else if (op && typeof op === "object") effects.push(op);
+        else broken.push(raw.slice(0, 160));
+      }
+      const ask = parts.ask.trim() ? looseJson(parts.ask) : null;
+      if (parts.ask.trim() && !ask) broken.push(parts.ask.slice(0, 160));
+      const options = looseJson(parts.options);
+      return {
+        ruling,
+        text: parts.text.trim(),
+        effects,
+        ask: ask && typeof ask === "object" && !Array.isArray(ask) ? ask : null,
+        options: Array.isArray(options) ? options.filter((o) => typeof o === "string" && o.trim()).map((o) => o.trim().slice(0, 80)).slice(0, 3) : [],
+        broken,
+      };
+    },
+  };
+}
+
+export { shownName, valueOf };

@@ -5,11 +5,25 @@
 //   GET    /api/ingredients             cards drawn at random for a new world
 //   GET    /api/worlds                  the library
 //   POST   /api/worlds                  start writing a new world
-//   GET    /api/worlds/:id              a world, as the player may see it (?view=full: all of it)
+//   GET    /api/worlds/:id              a world, as the player may see it: before a game only its cover,
+//                                       then what the figure knows (?view=common: what everyone in the
+//                                       world knows, ?view=full: all of it)
 //   GET    /api/worlds/:id/events       news while a world is being written (server-sent events)
 //   POST   /api/worlds/:id/resume       continue a world that was interrupted
 //   POST   /api/worlds/:id/stop         stop writing; what is finished stays
 //   DELETE /api/worlds/:id              move a world to the trash folder
+//   GET    /api/worlds/:id/desk         what the interface keeps with a world (map, windows)
+//   PUT    /api/worlds/:id/desk         replace it
+//   POST   /api/worlds/:id/game/sheet   questions for shaping the figure, written for this world and role
+//   POST   /api/worlds/:id/game         start a game: a figure and the first scene
+//   POST   /api/worlds/:id/game/act     the figure does something
+//   POST   /api/worlds/:id/game/answer  answer the table: roll, step back, choose, bid
+//   POST   /api/worlds/:id/game/continue  take up a step that was interrupted
+//   GET    /api/wishes                  ways of showing a mechanic that the page lacked
+//   POST   /api/wishes                  note one
+//
+// The four game endpoints answer line by line (one JSON object per line) while the turn
+// runs, and end with the world as the player now sees it.
 
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
@@ -17,8 +31,9 @@ import path from "node:path";
 import { STAGES } from "../web/js/vocab.js";
 import { EFFORTS, MODELS } from "./claude.mjs";
 import { drawIngredients } from "./ingredients.mjs";
-import { fullView, newWorld, playerView, summaryOf } from "./world.mjs";
-import { resetStage, WRITERS, writeWorld } from "./worldgen.mjs";
+import { createPlay, PLAYERS } from "./turn.mjs";
+import { fullView, newWorld, playerView, slug, summaryOf } from "./world.mjs";
+import { resetStage, upgradeWorld, WRITERS, writeWorld } from "./worldgen.mjs";
 
 const MAX_BODY = 4 * 1024 * 1024;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2" };
@@ -47,7 +62,7 @@ function readJson(req) {
  * holds the pages. `port` is the port the server listens on, for telling its own pages
  * from foreign ones.
  */
-export function createApp({ claude, store, webDir, port, model = "sonnet", effort = "low", writers = WRITERS }) {
+export function createApp({ claude, store, webDir, port, model = "sonnet", effort = "low", writers = WRITERS, players = PLAYERS, table }) {
   const origins = [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
   /** Only this computer's own browser pages may use the server (and with it, your plan). */
   const fromThisComputer = (req) =>
@@ -112,6 +127,35 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
     res.on("close", () => { clearInterval(alive); job.listeners.delete(listener); });
   }
 
+  // ---- Playing --------------------------------------------------------------------------
+  // One turn at a time per world. A turn runs to its end even if the page goes away: what
+  // the figure did stands, and the page finds it when it comes back.
+
+  const shutdown = new AbortController();
+  const play = createPlay({ claude, save: store.save, players, table, signal: shutdown.signal });
+  const playing = new Set();
+
+  async function turn(req, res, world, run) {
+    const input = await body(req, res);
+    if (!input) return;
+    if (!claude.version()) return json(res, 503, { error: "Claude Code was not found on this computer.", code: "no-cli" });
+    if (playing.has(world.id) || running() === world.id) return json(res, 409, { error: "This world is busy.", code: "busy" });
+    playing.add(world.id);
+    res.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" });
+    let open = true;
+    res.on("close", () => { open = false; });
+    const emit = (event) => { if (open) res.write(JSON.stringify(event) + "\n"); };
+    try {
+      await run(input, emit);
+    } catch (err) {
+      emit({ t: "error", code: err?.code || "failed", message: String(err?.message || err).slice(0, 600), limits: err?.limits });
+    } finally {
+      playing.delete(world.id);
+      emit({ t: "state", world: { ...playerView(world), status: stateOf(world) } });
+      if (open) res.end();
+    }
+  }
+
   // ---- Pages ---------------------------------------------------------------------------
 
   async function serveFile(res, pathname) {
@@ -161,18 +205,18 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
   }
 
   async function worlds(req, res, parts, url) {
-    const [id, action] = parts;
+    const [id, action, sub] = parts;
     if (!id) {
       if (req.method === "GET") {
         const all = await store.list();
-        return json(res, 200, { worlds: all.map((w) => ({ ...summaryOf(w), status: stateOf(w) })), writing: running() });
+        return json(res, 200, { worlds: all.map((w) => ({ ...summaryOf(upgradeWorld(w)), status: stateOf(w) })), writing: running() });
       }
       if (req.method === "POST") {
         const input = await body(req, res);
         if (!input) return;
         if (!claude.version()) return json(res, 503, { error: "Claude Code was not found on this computer.", code: "no-cli" });
         if (running()) return json(res, 409, { error: "Another world is being written.", code: "busy", id: running() });
-        const world = newWorld({ text: input.text, ingredients: input.ingredients });
+        const world = newWorld({ text: input.text, ingredients: input.ingredients, play: input.play, settings: input.settings });
         await store.save(world);
         startJob(world);
         return json(res, 201, { id: world.id });
@@ -182,14 +226,44 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
 
     const world = await store.load(id);
     if (!world) return json(res, 404, { error: "no such world" });
+    upgradeWorld(world);
 
     if (!action && req.method === "GET") {
-      const view = url.searchParams.get("view") === "full" ? fullView(world) : playerView(world);
+      const wanted = url.searchParams.get("view");
+      const view = wanted === "full" ? fullView(world) : playerView(world, { common: wanted === "common" });
       return json(res, 200, { ...view, status: stateOf(world) });
     }
     if (!action && req.method === "DELETE") {
       jobs.get(id)?.controller.abort();
       return json(res, 200, { ok: await store.trash(id) });
+    }
+    if (action === "desk" && req.method === "GET") return json(res, 200, await store.loadDesk(id));
+    if (action === "desk" && req.method === "PUT") {
+      const desk = await body(req, res);
+      if (!desk) return;
+      if (typeof desk !== "object" || Array.isArray(desk) || JSON.stringify(desk).length > 256 * 1024) return json(res, 400, { error: "a JSON object of at most 256 KB" });
+      await store.saveDesk(id, desk);
+      return json(res, 200, { ok: true });
+    }
+    if (action === "game" && sub === "sheet" && req.method === "POST") {
+      const input = await body(req, res);
+      if (!input) return;
+      if (!claude.version()) return json(res, 503, { error: "Claude Code was not found on this computer.", code: "no-cli" });
+      if (playing.has(world.id) || running() === world.id) return json(res, 409, { error: "This world is busy.", code: "busy" });
+      playing.add(world.id);
+      try {
+        return json(res, 200, { sheet: await play.sheet(world, input) });
+      } catch (err) {
+        return json(res, err?.code && err.code !== "failed" ? 409 : 502, { error: String(err?.message || err).slice(0, 600), code: err?.code || "failed", limits: err?.limits });
+      } finally {
+        playing.delete(world.id);
+      }
+    }
+    if (action === "game" && req.method === "POST") {
+      if (!sub) return turn(req, res, world, (input, emit) => play.begin(world, input, emit));
+      if (sub === "act") return turn(req, res, world, (input, emit) => play.act(world, input.text, emit));
+      if (sub === "answer") return turn(req, res, world, (input, emit) => play.answer(world, input, emit));
+      if (sub === "continue") return turn(req, res, world, (input, emit) => play.resume(world, emit));
     }
     if (action === "events" && req.method === "GET") return streamEvents(req, res, world);
     if (action === "stop" && req.method === "POST") {
@@ -223,6 +297,15 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
         const without = (url.searchParams.get("without") || "").split("|").filter(Boolean);
         return json(res, 200, { ingredients: drawIngredients(count, without) });
       }
+      if (name === "wishes" && req.method === "GET") return json(res, 200, { wishes: await store.wishes() });
+      if (name === "wishes" && req.method === "POST") {
+        const input = await body(req, res);
+        if (!input) return;
+        const wish = { kind: input.kind === "look" ? "look" : "show", name: slug(input.name), world: slug(input.world), rule: slug(input.rule) };
+        if (!wish.name) return json(res, 400, { error: "name missing" });
+        await store.wish(wish);
+        return json(res, 200, { ok: true });
+      }
       if (name === "worlds") return worlds(req, res, rest, url);
       return json(res, 404, { error: "unknown endpoint" });
     }
@@ -233,6 +316,6 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
   return {
     handle: (req, res) => handle(req, res).catch((err) => { if (!res.headersSent) json(res, 500, { error: String(err?.message || err) }); else res.end(); }),
     /** Stops whatever is being written, e.g. when the server shuts down. */
-    stop: () => { for (const job of jobs.values()) job.controller.abort(); },
+    stop: () => { shutdown.abort(); for (const job of jobs.values()) job.controller.abort(); },
   };
 }

@@ -11,6 +11,7 @@
 import { randomBytes } from "node:crypto";
 import { hasIcon } from "../web/js/icons.js";
 import { mapRefs, parseRefs } from "../web/js/refs.js";
+import { KODEX_THEMEN } from "../web/js/themen.js";
 import { FORMS, FORM_ICON, PIGMENTS, STAGES } from "../web/js/vocab.js";
 
 const UMLAUTS = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
@@ -28,19 +29,22 @@ export function slug(value) {
     .replace(/-+$/, "");
 }
 
-const str = (value, max = 2000) => (typeof value === "string" ? value.trim().slice(0, max) : "");
-const int = (value, min, max, fallback) => {
+export const str = (value, max = 2000) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+export const int = (value, min, max, fallback) => {
   const n = Math.round(Number(value));
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
-const list = (value) => (Array.isArray(value) ? value : []);
+export const list = (value) => (Array.isArray(value) ? value : []);
+
+/** A unit of the world's time is played in this many segments. */
+export const SEGMENTS = 6;
 
 /** What the world builder got wrong, in words it can act on when asked again. */
 export class ShapeError extends Error {}
 
 // ---- A new, empty world ----------------------------------------------------------------
 
-export function newWorld({ text = "", ingredients = [] } = {}) {
+export function newWorld({ text = "", ingredients = [], play = "free", settings = [] } = {}) {
   const now = new Date();
   return {
     format: 1,
@@ -51,7 +55,10 @@ export function newWorld({ text = "", ingredients = [] } = {}) {
     status: "writing", // writing, ready or failed
     error: null,
     seed: {
+      play: play === "classic" ? "classic" : "free", // classic: a familiar rule base; free: the world decides
       text: str(text, 2000),
+      // Whatever the player fixed beforehand, as labelled wishes ("Grösse": "ein einziges Haus"). All optional.
+      settings: list(settings).slice(0, 12).map((x) => ({ label: str(x?.label, 60), value: str(x?.value, 300) })).filter((x) => x.label && x.value),
       ingredients: list(ingredients).slice(0, 5).map((i) => ({ category: str(i?.category, 40), text: str(i?.text, 200) })).filter((i) => i.text),
     },
     stages: Object.fromEntries(STAGES.map((s) => [s.id, { state: "pending" }])),
@@ -61,6 +68,8 @@ export function newWorld({ text = "", ingredients = [] } = {}) {
     entries: [],
     events: [],
     roles: [],
+    traits: [],
+    rules: [],
   };
 }
 
@@ -97,6 +106,7 @@ export function normalizePremise(raw) {
 
   return {
     title,
+    theme: KODEX_THEMEN.some((t) => t.id === raw.theme) ? raw.theme : null, // the look the world suggests; the player may choose another
     tagline: str(raw.tagline, 240),
     pitch: str(raw.pitch, 1600),
     tone: str(raw.tone, 800),
@@ -144,36 +154,112 @@ export function normalizeTruth(raw) {
   return { truth: { backstory, secrets }, threads };
 }
 
-function uniqueId(items, id) {
+export function uniqueId(items, id) {
   if (!items.some((x) => x.id === id)) return id;
   for (let n = 2; ; n++) if (!items.some((x) => x.id === `${id}-${n}`)) return `${id}-${n}`;
 }
 
+// ---- How a world is played ---------------------------------------------------------------
+// Values ("traits") and procedures ("rules") are the world's own, like its kinds of
+// entries. The program knows four forms of value and treats a rule as written text that
+// the narrator has to follow; dice and bookkeeping stay with the program.
+
+export const TRAIT_FORMS = ["stufe", "vorrat", "leiste", "merkmal"];
+
+/** Adds a value to the world's vocabulary. Returns it, or the one that already has that id. */
+export function addTrait(world, raw, origin = "play") {
+  const name = str(raw?.name, 60);
+  const id = slug(raw?.id || name);
+  if (!name || !id) return null;
+  world.traits ||= [];
+  const existing = world.traits.find((t) => t.id === id || slug(t.name) === slug(name));
+  if (existing) return existing;
+  const form = TRAIT_FORMS.includes(raw.form) ? raw.form : "stufe";
+  const min = form === "merkmal" ? null : int(raw.min, -1000, 100000, 0);
+  const max = form === "merkmal" ? null : Math.max(min + 1, int(raw.max, -1000, 100000, form === "stufe" ? 5 : 10));
+  const start = form === "merkmal" || raw.start == null ? null : int(raw.start, min, max, min);
+  const trait = { id, name, form, min, max, start, who: str(raw.who, 200), text: str(raw.text, 400), origin };
+  world.traits.push(trait);
+  return trait;
+}
+
+/** Adds a rule. Returns it, or null if it cannot be used or its id is taken. */
+export function addRule(world, raw, origin = "play") {
+  const name = str(raw?.name, 80);
+  const how = str(raw?.how, 2400);
+  const id = slug(raw?.id || name);
+  if (!name || !how || !id) return null;
+  world.rules ||= [];
+  if (world.rules.some((r) => r.id === id)) return null;
+  const rule = {
+    id,
+    name,
+    general: raw.general === true,
+    known: raw.known !== false,
+    status: "active", // active, suspended or retired
+    when: str(raw.when, 500),
+    how,
+    outcomes: list(raw.outcomes).map((o) => str(o, 500)).filter(Boolean).slice(0, 8),
+    uses: list(raw.uses).map((u) => slug(u)).filter(Boolean).slice(0, 12),
+    look: slug(raw.look) || null, // a keyword for how the page may show it
+    origin,
+    history: [],
+  };
+  world.rules.push(rule);
+  return rule;
+}
+
+/** Takes in the way a world is played, as written by the world builder. */
+export function normalizeRules(world, raw) {
+  if (!raw || typeof raw !== "object") throw new ShapeError("Die Antwort ist kein JSON-Objekt.");
+  world.traits = [];
+  world.rules = [];
+  // The values the premise gave the figure stay, as supplies the figure starts with.
+  for (const s of world.premise.stats) addTrait(world, { ...s, form: "vorrat", who: "die Spielfigur" }, "premise");
+  for (const t of list(raw.traits).slice(0, 24)) addTrait(world, t, "rules");
+  for (const r of list(raw.rules || raw.procedures).slice(0, 10)) addRule(world, r, "rules");
+  if (!world.rules.length) throw new ShapeError('"rules" braucht mindestens ein Verfahren mit "name" und "how".');
+  if (!world.rules.some((r) => r.known)) world.rules[0].known = true;
+  return { traits: world.traits.length, rules: world.rules.length };
+}
+
 // ---- Entries, events, roles ------------------------------------------------------------
 
-/** The kind an entry names, by id or by its name. An unknown kind is added to the world. */
-function kindFor(world, value) {
-  const kinds = world.premise.kinds;
+const findKind = (world, value) => {
   const key = slug(value);
-  const found = kinds.find((k) => k.id === key) || kinds.find((k) => slug(k.name) === key || slug(k.plural) === key);
+  return world.premise.kinds.find((k) => k.id === key) || world.premise.kinds.find((k) => slug(k.name) === key || slug(k.plural) === key) || null;
+};
+
+/** Adds a kind of entries to the world, or returns the one that already goes by that name. */
+export function addKind(world, raw) {
+  const kinds = world.premise.kinds;
+  const name = str(raw?.name, 40) || "Sonstiges";
+  const found = findKind(world, raw?.id || name) || findKind(world, name);
   if (found) return found;
   const used = new Set(kinds.map((k) => k.pigment));
+  const form = FORMS[raw?.form] ? raw.form : "lore";
   const kind = {
-    id: uniqueId(kinds, key || "sonstiges"),
-    name: str(value, 40) || "Sonstiges",
-    plural: str(value, 40) || "Sonstiges",
-    form: "lore",
-    icon: FORM_ICON.lore,
+    id: uniqueId(kinds, slug(raw?.id || name) || "sonstiges"),
+    name,
+    plural: str(raw?.plural, 40) || name,
+    form,
+    icon: hasIcon(raw?.icon) ? raw.icon : FORM_ICON[form],
     pigment: Object.keys(PIGMENTS).find((p) => !used.has(p)) || "umbra",
-    text: "",
+    text: str(raw?.text, 300),
     count: 0,
-    added: true, // not planned in the premise, introduced while writing
+    added: true, // not planned in the premise, introduced later
   };
   kinds.push(kind);
   return kind;
 }
 
-function normalizeFacts(rawFacts, entryKnown) {
+/** The kind an entry names, by id or by its name. An unknown kind is added to the world. */
+const kindFor = (world, value) => findKind(world, value) || addKind(world, { name: str(value, 40) });
+
+/** The form (person, place, ...) of an entry, or null for one nobody has written yet. */
+export const formOf = (world, entry) => world.premise.kinds.find((k) => k.id === entry.kind)?.form || null;
+
+export function normalizeFacts(rawFacts, entryKnown) {
   const facts = [];
   for (const f of list(rawFacts).slice(0, 12)) {
     const text = str(typeof f === "string" ? f : f?.text, 700);
@@ -230,14 +316,15 @@ export function addEvent(world, raw) {
 export function addRole(world, raw) {
   const name = str(raw?.name, 100);
   if (!name) return null;
-  const role = { id: uniqueId(world.roles, slug(raw.id || name) || `einstieg-${world.roles.length + 1}`), name, text: str(raw.text, 900), place: slug(raw.place) || null };
+  // "knows" says how much someone in this role would know of the world; the start screen takes it as its suggestion.
+  const role = { id: uniqueId(world.roles, slug(raw.id || name) || `einstieg-${world.roles.length + 1}`), name, text: str(raw.text, 900), place: slug(raw.place) || null, knows: ["little", "some", "much"].includes(raw.knows) ? raw.knows : null };
   world.roles.push(role);
   return role;
 }
 
 // ---- Links -----------------------------------------------------------------------------
 
-function findEntry(world, ref, shown) {
+export function findEntry(world, ref, shown) {
   const key = slug(ref);
   const by = (test) => world.entries.find(test);
   return (
@@ -317,15 +404,70 @@ export function sealedCounts(world) {
     events: world.events.filter((e) => !e.known).length,
     threads: world.threads.filter((t) => !t.known).length,
     secrets: world.truth?.secrets.length || 0,
+    rules: (world.rules || []).filter((r) => !r.known).length,
   };
 }
 
 const stagesView = (world) => Object.fromEntries(Object.entries(world.stages).map(([id, s]) => [id, { state: s.state, ms: s.ms ?? null }]));
 
-/** The world as the player may see it: only what is known at the start. */
-export function playerView(world) {
-  const knownIds = new Set(world.entries.filter((e) => e.known).map((e) => e.id));
+/** The game in progress, as the page shows it. */
+function gameView(world, open) {
+  const g = world.game;
+  if (!g) return null;
+  const { unit } = world.premise.time;
+  return {
+    figure: g.figure,
+    knowledge: g.knowledge,
+    place: g.place,
+    clock: { unit: g.clock.unit, segment: g.clock.segment, segments: SEGMENTS, label: `${unit} ${g.clock.unit}`, horizon: world.premise.time.horizon },
+    turn: g.turn,
+    scene: g.scene.n,
+    items: g.story.slice(-80).map((item) => (item.text ? { ...item, text: open(item.text) } : item)),
+    options: g.options,
+    ask: g.ask ? askView(g.ask) : null,
+    chronicle: g.chronicle.map((c) => ({ scene: c.scene, unit: c.unit, text: open(c.text) })),
+    visited: g.visited,
+    owed: !!g.todo, // a step of the narrator is still outstanding (after an error or a restart)
+    difficulty: g.difficulty,
+    over: g.over ? { kind: g.over.kind, text: open(g.over.text), tally: tally(world) } : null,
+  };
+}
+
+/** What a figure made of its time in the world: how long it lasted and how much it found out. */
+export function tally(world) {
+  const g = world.game;
+  const written = world.entries.filter((e) => !e.unwritten && !e.figure);
+  const facts = written.flatMap((e) => e.facts);
+  return {
+    units: g.clock.unit - (g.started || 1) + 1,
+    turns: g.turn,
+    scenes: g.scene.n,
+    places: g.visited.length,
+    entries: { known: written.filter((e) => e.known).length, of: written.length },
+    facts: { known: facts.filter((f) => f.known).length, of: facts.length },
+    threads: { closed: world.threads.filter((t) => t.closed).length, known: world.threads.filter((t) => t.known).length, of: world.threads.length },
+  };
+}
+
+/** What the page may know of a question the table has put: never what is still hidden. */
+export function askView(ask) {
+  const { hidden, warnings, action, auto, ...shown } = ask;
+  return shown;
+}
+
+/** The name an entry goes by for the player: its own, or what the figure calls it so far. */
+export const shownName = (entry) => entry.seenAs || entry.name;
+
+/** The world as the player may see it: only what is known. */
+export function playerView(world, { common = false } = {}) {
+  // Before a game there is no figure, and so nobody who knows anything yet: the Kodex is
+  // empty. What everyone in this world knows can be asked for on its own (common).
+  const blank = !world.game && !common;
+  const knownIds = new Set(blank ? [] : world.entries.filter((e) => e.known).map((e) => e.id));
   const open = (text) => mapRefs(text, (part) => (knownIds.has(part.ref) ? part : part.text));
+  const figureId = world.game?.figure;
+  const shownValues = (e) => (e.figure || (figureId && e.holder === figureId) ? Object.keys(e.values || {}) : e.shown || []);
+  const usedTraits = new Set(world.entries.filter((e) => knownIds.has(e.id)).flatMap(shownValues));
   return {
     view: "player",
     id: world.id,
@@ -334,23 +476,43 @@ export function playerView(world) {
     createdAt: world.createdAt,
     seed: world.seed,
     stages: stagesView(world),
-    premise: world.premise,
+    // The cover, not the blueprint: what drives this world and how it is told stays with the narrator.
+    premise: world.premise && (({ pressure, tone, naming, stats, ...cover }) => cover)(world.premise),
     entries: world.entries
-      .filter((e) => e.known)
+      .filter((e) => knownIds.has(e.id))
       .map((e) => ({
         id: e.id,
         kind: e.kind,
-        name: e.name,
-        summary: open(e.summary),
+        name: shownName(e),
+        // What everyone says about it shows as soon as the figure knows it by name.
+        summary: !e.seenAs && (e.common !== false || e.summaryKnown) ? open(e.summary) : "",
         icon: e.icon,
         unwritten: !!e.unwritten,
-        facts: e.facts.filter((f) => f.known).map((f) => ({ id: f.id, text: open(f.text), status: f.status })),
+        figure: !!e.figure,
+        facts: e.facts.filter((f) => f.known).map((f) => ({ id: f.id, text: open(f.text), status: f.status, source: f.source && knownIds.has(f.source.from) ? f.source : f.source ? { ...f.source, from: null } : null })),
         sealedFacts: e.facts.filter((f) => !f.known).length,
+        values: shownValues(e)
+          .map((id) => {
+            const t = (world.traits || []).find((x) => x.id === id);
+            const b = e.bounds?.[id];
+            return t && e.values?.[id] != null ? { trait: id, name: t.name, form: t.form, value: e.values[id], min: b?.min ?? t.min, max: b?.max ?? t.max } : null;
+          })
+          .filter(Boolean),
+        props: (e.props || []).map((p) => ({ name: p.name, text: open(p.text) })),
+        states: (e.states || []).map((x) => ({ id: x.id, name: x.name, text: open(x.text), effect: x.effect || "", until: x.until || "", tone: x.tone || "mark", grade: x.grade || 1, since: x.since })),
+        open: e.open || [],
+        holder: e.holder && knownIds.has(e.holder) ? e.holder : null,
+        history: (e.history || []).filter((h) => h.known).map((h) => ({ unit: h.unit, text: open(h.text) })),
       })),
-    events: world.events.filter((e) => e.known).map((e) => ({ id: e.id, when: e.when, title: e.title, text: open(e.text), status: e.status })),
-    threads: world.threads.filter((t) => t.known).map((t) => ({ id: t.id, title: t.title, question: t.question, stakes: t.stakes })),
+    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text }) => ({ id, name, form, min, max, text })),
+    rules: (world.rules || []).filter((r) => r.known && (!blank || r.general)).map((r) => ({ id: r.id, name: r.name, general: r.general, when: r.when, how: r.how, outcomes: r.outcomes, status: r.status, look: r.look || null })),
+    events: world.events.filter((e) => e.known && !blank).map((e) => ({ id: e.id, when: e.when, title: e.title, text: open(e.text), status: e.status, done: e.done ? { unit: e.done.unit } : null })),
+    threads: world.threads.filter((t) => t.known && !blank).map((t) => ({ id: t.id, title: t.title, question: t.question, stakes: t.stakes, closed: t.closed || null })),
     roles: world.roles.map((r) => ({ ...r, text: open(r.text), place: knownIds.has(r.place) ? r.place : null })),
     sealed: sealedCounts(world),
+    game: gameView(world, open),
+    // Earlier figures in this world and what became of them.
+    annals: (world.annals || []).map((a) => ({ name: a.name, from: a.from, until: a.until, kind: a.kind, end: open(a.end), tally: a.tally })),
   };
 }
 
@@ -375,6 +537,12 @@ export function summaryOf(world) {
     statNames: (world.premise?.stats || []).map((s) => s.name),
     ingredients: world.seed.ingredients.map((i) => i.text),
     known: world.entries.filter((e) => e.known && !e.unwritten).length,
+    theme: world.premise?.theme || null,
+    play: world.seed.play || "free",
+    // Runs in this world: how many figures there were, and whether one is under way.
+    runs: (world.annals || []).length + (world.game ? 1 : 0),
+    playing: world.game && !world.game.over ? { figure: world.entries.find((e) => e.id === world.game.figure)?.name || "", unit: world.game.clock.unit, turns: world.game.turn } : null,
+    longest: Math.max(0, ...(world.annals || []).map((a) => a.tally?.units || 0), world.game?.over ? world.game.clock.unit - (world.game.started || 1) + 1 : 0),
     sealed: Object.values(sealedCounts(world)).reduce((a, b) => a + b, 0) - (world.truth?.secrets.length || 0),
   };
 }

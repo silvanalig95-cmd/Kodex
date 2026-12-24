@@ -47,4 +47,5 @@ export const STAGES = [
   { id: "ground", label: "Schauplätze und Dinge", doing: "Orte, Dinge und Wissen entstehen" },
   { id: "people", label: "Leute und Bünde", doing: "Die Welt bevölkert sich" },
   { id: "calendar", label: "Kalender und Einstiege", doing: "Was kommt, wird festgeschrieben" },
+  { id: "rules", label: "Spielweise", doing: "Die Welt bekommt ihre Werte und Verfahren" },
 ];

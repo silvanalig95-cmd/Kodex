@@ -10,6 +10,8 @@
 //   KODEX_SAVES    folder for saved worlds (default: saves/ next to this program)
 //   KODEX_WORLD_MODEL  one model for every stage of writing a world: sonnet, opus or haiku
 //                  (default: opus decides what the world is, sonnet fills it in)
+//   KODEX_PLAY_MODEL   the narrator's model while playing: sonnet (default), opus or haiku
+//   KODEX_PLAY_EFFORT  how long the narrator thinks per turn: low (default), medium or high
 //   KODEX_MODEL    default model of the connection test: sonnet, opus or haiku (default sonnet)
 //   KODEX_EFFORT   default effort of the connection test: low, medium or high (default low)
 //   KODEX_CLAUDE   full path to the claude program, if it is not found by itself
@@ -19,6 +21,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "./app.mjs";
+import { PLAYERS } from "./turn.mjs";
 import { createClaude, EFFORTS, MODELS } from "./claude.mjs";
 import { createStore } from "./store.mjs";
 import { WRITERS } from "./worldgen.mjs";
@@ -32,8 +35,16 @@ const claude = createClaude();
 const store = createStore(path.resolve(process.env.KODEX_SAVES || path.join(ROOT, "saves")));
 const worldModel = pick(process.env.KODEX_WORLD_MODEL, MODELS, null);
 const writers = worldModel ? Object.fromEntries(Object.entries(WRITERS).map(([stage, w]) => [stage, { ...w, model: worldModel }])) : WRITERS;
+const playModel = pick(process.env.KODEX_PLAY_MODEL, MODELS, null);
+const playEffort = pick(process.env.KODEX_PLAY_EFFORT, EFFORTS, null);
+const players = {
+  ...PLAYERS,
+  step: { model: playModel || PLAYERS.step.model, effort: playEffort || PLAYERS.step.effort },
+  opening: { ...PLAYERS.opening, model: playModel || PLAYERS.opening.model },
+};
 const app = createApp({
   writers,
+  players,
   claude,
   store,
   webDir: path.join(ROOT, "web"),

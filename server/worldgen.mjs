@@ -4,8 +4,8 @@
 
 import { plainText } from "../web/js/refs.js";
 import { STAGES } from "../web/js/vocab.js";
-import { calendarPrompt, groundPrompt, peoplePrompt, premisePrompt, repairPrompt, SYSTEM, truthPrompt } from "./prompts.mjs";
-import { addEntry, addEvent, addRole, normalizePremise, normalizeTruth, pendingRefs, sealedCounts, settleLinks, ShapeError } from "./world.mjs";
+import { calendarPrompt, groundPrompt, peoplePrompt, premisePrompt, repairPrompt, rulesPrompt, SYSTEM, truthPrompt } from "./prompts.mjs";
+import { addEntry, addEvent, addRole, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleLinks, ShapeError } from "./world.mjs";
 
 /** Which model writes which stage. The first two decide what the world is; the rest fill it in. */
 export const WRITERS = {
@@ -14,6 +14,7 @@ export const WRITERS = {
   ground: { model: "sonnet", effort: "low" },
   people: { model: "sonnet", effort: "low" },
   calendar: { model: "sonnet", effort: "low" },
+  rules: { model: "opus", effort: "medium" },
 };
 
 // ---- Reading what comes back -----------------------------------------------------------
@@ -209,6 +210,12 @@ const RUN = {
   },
 };
 
+RUN.rules = async (world, ctx) => {
+  const { value, meta } = await askObject(ctx, "rules", rulesPrompt(world), (raw) => normalizeRules(world, raw));
+  ctx.emit({ t: "rules", traits: value.traits, known: world.rules.filter((r) => r.known).map((r) => r.name), sealed: world.rules.filter((r) => !r.known).length });
+  return meta;
+};
+
 function entryTaker(world, ctx, stage) {
   return (obj) => {
     const entry = addEntry(world, obj, stage);
@@ -223,6 +230,7 @@ export function resetStage(world, stage) {
   if (stage === "truth") { world.truth = null; world.threads = []; }
   if (stage === "ground" || stage === "people") world.entries = world.entries.filter((e) => e.stage !== stage);
   if (stage === "calendar") { world.events = []; world.roles = []; }
+  if (stage === "rules") { world.traits = []; world.rules = []; }
   world.stages[stage] = { state: "pending" };
 }
 
@@ -231,8 +239,23 @@ export function resetStage(world, stage) {
  * Claude), `save`, `emit` (news for the page), `others` (earlier worlds to differ from)
  * and optionally `signal` and `writers`.
  */
+/** Brings a world saved by an earlier version up to date: stages added since are still to be written. */
+export function upgradeWorld(world) {
+  let missing = false;
+  for (const { id } of STAGES) {
+    if (!world.stages[id]) { world.stages[id] = { state: "pending" }; missing = true; }
+  }
+  world.traits ||= [];
+  world.rules ||= [];
+  world.seed.play ||= "free";
+  if (missing && world.status === "ready") world.status = "paused";
+  return world;
+}
+
 export async function writeWorld(world, ctx) {
   ctx = { writers: WRITERS, others: [], emit: () => {}, ...ctx };
+  ctx.writers = { ...WRITERS, ...ctx.writers };
+  upgradeWorld(world);
   for (const { id } of STAGES) {
     if (world.stages[id].state === "done") continue;
     resetStage(world, id);
