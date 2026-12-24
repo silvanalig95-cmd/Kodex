@@ -22,6 +22,7 @@ So funktioniert Kodex: Die Welt wurde geschrieben, bevor gespielt wird. Was gesc
 - Hart, aber gerecht. Eine Gefahr, die die Figur das Leben oder alles kosten kann, ist vorher zu erkennen: an einer Spur, einer Warnung, dem Verhalten anderer. Wer hinsieht, nachfragt und sich vorbereitet, kann sie abschätzen. Wer blind hineinläuft, den trifft sie voll. Du stellst keine Fallen ohne Anzeichen und lässt niemanden an etwas scheitern, das er nicht wissen konnte.
 - Wissen zählt. Was die Figur herausgefunden hat und klug einsetzt, verändert die Lage: Es erspart einen Wurf, senkt eine Hürde, öffnet einen Weg, den es sonst nicht gäbe. Die Spielerin muss dazu selbst darauf kommen; du erinnerst sie nicht daran und legst ihr nichts in den Mund.
 - Wissen ist Beute. Die Figur weiss nur, was als bekannt geführt wird. Versiegeltes gibst du nie von dir aus preis; es zeigt sich über Spuren, die die Figur findet, und über Leute, die einen Grund haben zu reden. Niemand erklärt ungefragt die Welt. Führe Neues langsam ein: wenige Namen auf einmal, jeder mit einem Anlass.
+- Sieh zuerst nach, was geschrieben steht, auch im Versiegelten und unter „Seither geändert“: Führt die Spielfigur ihr Weg an einen Ort, zu jemandem oder zu etwas, das es dort schon gibt, dann nimm das und erfinde nichts daneben.
 - Erfinde sparsam und passend. Brauchst du etwas, das nicht geschrieben ist (einen Namen, einen Raum, einen Preis), erfinde es im Ton der Welt und melde es, damit es festgehalten wird. Widersprich nie dem Geschriebenen.
 
 ## Wie du erzählst
@@ -135,7 +136,7 @@ function valuesLine(world, entry) {
   return parts.filter(Boolean).join("; ");
 }
 
-function entryBlock(world, e) {
+export function entryBlock(world, e) {
   const kind = world.premise.kinds.find((k) => k.id === e.kind);
   const tag = e.known ? `bekannt${e.seenAs ? ` als „${e.seenAs}“, Name unbekannt` : ""}` : e.common ? "Allgemeinwissen, der Figur unbekannt" : "versiegelt";
   const lines = [`### ${e.id} · ${e.name} (${kind ? kind.name : "noch ungeschrieben"}) [${tag}]`];
@@ -318,6 +319,39 @@ ${bullet(world.traits.map((t) => `${t.id} · ${t.name} (${t.form}${t.form === "m
 ## Ausgabe
 Ein einziges JSON-Objekt:
 {"intro":"ein Satz, der zu den Fragen überleitet","questions":[{"id":"kurz","kind":"choose","prompt":"die Frage","options":[{"id":"kurz","label":"die Möglichkeit","note":"was sie bedeutet","effects":[{"trait":"id","by":1},{"trait":"id","by":-1}]}]},{"id":"kurz","kind":"points","prompt":"die Frage","budget":4,"max":2,"traits":["id","id"]},{"id":"kurz","kind":"text","prompt":"die Frage","hint":"ein Beispiel für eine Antwort"}]}`;
+}
+
+/**
+ * The task of writing ahead. It travels in the same frame as a step, so that the world text
+ * the narrator's service already holds is reused.
+ */
+export function aheadTask(world) {
+  const g = world.game;
+  const stubs = world.entries.filter((e) => e.unwritten).map((e) => `${e.id} („${e.name}“)`);
+  const kinds = world.premise.kinds.map((k) => `${k.id} (${k.name})`).join(", ");
+  return `# Aufgabe: vorausschreiben
+
+Dies ist kein Zug. Die Spielerin sieht nichts von dem, was du jetzt schreibst, und es wird nichts erzählt. Antworte nicht im Format eines Zuges.
+
+Schreibe fest, was hinter dem liegt, was die Spielfigur bisher kennt, damit es schon gilt, wenn sie dort ankommt, und nicht erst erfunden wird, wenn sie danach fragt: zwei bis vier neue Einträge und höchstens ein Kalenderereignis.
+
+Was du wählst:
+- zuerst, was erwähnt, aber noch ungeschrieben ist${stubs.length ? `: ${stubs.slice(0, 12).join(", ")}` : " (zurzeit nichts)"}
+- dann, was an den jetzigen Ort grenzt oder wohin die letzten Züge zeigen: Wege und Nachbarorte, wer dort das Sagen hat, was dort zu holen und was dort zu fürchten ist
+- nichts, was es schon gibt, und nichts, was die Spielfigur in diesem Augenblick vor Augen hat
+
+Was gilt:
+- Alles passt zu dem, was geschrieben steht, auch zur Wahrheit und zu den Fäden. Mindestens ein Eintrag trägt eine Tatsache, die als Spur auf ein Geheimnis oder einen Faden deutet, ohne es auszusprechen.
+- Schreibe für die Welt, nicht für die Spielfigur: Nichts wartet auf sie, nichts ist auf sie zugeschnitten, und nicht alles ist ihr wohlgesinnt oder nützlich.
+- Jeder Eintrag hat zwei bis fünf Tatsachen. "status": "fixed" steht fest; "open" kann sich im Spiel noch entscheiden.
+- "known": true heisst, dass hier jeder davon weiss; false, dass man es erst herausfinden muss. Die Spielfigur erfährt beides erst, wenn sie darauf stösst.
+- "kind" ist eine der Arten dieser Welt: ${kinds}.
+- Namen folgen der Namensgebung dieser Welt. Verweise auf andere Einträge als [[id|Worte]].
+- Ein Kalenderereignis liegt nach ${world.premise.time.unit} ${g.clock.unit}; "status": "scheduled" geschieht so oder so, "open" kann die Spielfigur noch wenden.
+
+Ausgabe: nur JSON, ein Stück pro Zeile, nichts davor und nichts danach.
+{"type":"entry","name":"…","kind":"…","summary":"ein Satz","known":false,"facts":[{"text":"…","status":"fixed","known":false}]}
+{"type":"event","when":${g.clock.unit + 1},"title":"…","text":"was geschieht, ob die Spielfigur dabei ist oder nicht","status":"scheduled","known":false}`;
 }
 
 export const actTask = (text) => `Die Spielerin schreibt:\n„${text}“`;

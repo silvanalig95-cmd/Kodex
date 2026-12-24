@@ -31,6 +31,7 @@ import path from "node:path";
 import { STAGES } from "../web/js/vocab.js";
 import { EFFORTS, MODELS } from "./claude.mjs";
 import { drawIngredients } from "./ingredients.mjs";
+import { aheadDue } from "./game.mjs";
 import { createPlay, PLAYERS } from "./turn.mjs";
 import { fullView, newWorld, playerView, slug, summaryOf } from "./world.mjs";
 import { resetStage, upgradeWorld, WRITERS, writeWorld } from "./worldgen.mjs";
@@ -62,7 +63,7 @@ function readJson(req) {
  * holds the pages. `port` is the port the server listens on, for telling its own pages
  * from foreign ones.
  */
-export function createApp({ claude, store, webDir, port, model = "sonnet", effort = "low", writers = WRITERS, players = PLAYERS, table }) {
+export function createApp({ claude, store, webDir, port, model = "sonnet", effort = "low", writers = WRITERS, players = PLAYERS, table, ahead = false }) {
   const origins = [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
   /** Only this computer's own browser pages may use the server (and with it, your plan). */
   const fromThisComputer = (req) =>
@@ -135,24 +136,64 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
   const play = createPlay({ claude, save: store.save, players, table, signal: shutdown.signal });
   const playing = new Set();
 
-  async function turn(req, res, world, run) {
+  // ---- Writing ahead ---------------------------------------------------------------------
+  // Between turns, in the background: what lies just beyond what the figure knows is written
+  // and sealed. The request runs beside the game; its answer is taken into the world only
+  // while no turn is under way, and a turn waits the moment that takes.
+
+  const writingAhead = new Set(); // worlds for which a request is under way
+  const settling = new Map(); // world id -> promise, while an answer is being taken in
+
+  function considerAhead(world) {
+    if (!ahead || writingAhead.has(world.id) || !aheadDue(world) || world.game.ask) return;
+    writingAhead.add(world.id);
+    play
+      .ahead(world)
+      .catch((err) => ({ mark: { figure: world.game.figure, turn: world.game.turn, scene: world.game.scene.n, place: world.game.place }, items: [], failed: String(err?.message || err) }))
+      .then((result) => settleAhead(world.id, result))
+      .catch(() => {})
+      .finally(() => writingAhead.delete(world.id));
+  }
+
+  function settleAhead(id, result) {
+    const work = (async () => {
+      while (playing.has(id)) await new Promise((resolve) => setTimeout(resolve, 150));
+      playing.add(id);
+      try {
+        const world = await store.load(id);
+        if (world) await play.settleAhead(world, result);
+      } finally {
+        playing.delete(id);
+      }
+    })();
+    settling.set(id, work);
+    return work.finally(() => { if (settling.get(id) === work) settling.delete(id); });
+  }
+
+  /** Runs one request of the player against the world as it is saved now. */
+  async function turn(req, res, id, run) {
     const input = await body(req, res);
     if (!input) return;
     if (!claude.version()) return json(res, 503, { error: "Claude Code was not found on this computer.", code: "no-cli" });
-    if (playing.has(world.id) || running() === world.id) return json(res, 409, { error: "This world is busy.", code: "busy" });
-    playing.add(world.id);
+    await settling.get(id)?.catch(() => {});
+    if (playing.has(id) || running() === id) return json(res, 409, { error: "This world is busy.", code: "busy" });
+    playing.add(id);
+    const world = await store.load(id).catch(() => null);
+    if (!world) { playing.delete(id); return json(res, 404, { error: "no such world" }); }
+    upgradeWorld(world);
     res.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" });
     let open = true;
     res.on("close", () => { open = false; });
     const emit = (event) => { if (open) res.write(JSON.stringify(event) + "\n"); };
     try {
-      await run(input, emit);
+      await run(world, input, emit);
     } catch (err) {
       emit({ t: "error", code: err?.code || "failed", message: String(err?.message || err).slice(0, 600), limits: err?.limits });
     } finally {
-      playing.delete(world.id);
+      playing.delete(id);
       emit({ t: "state", world: { ...playerView(world), status: stateOf(world) } });
       if (open) res.end();
+      considerAhead(world);
     }
   }
 
@@ -260,10 +301,10 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
       }
     }
     if (action === "game" && req.method === "POST") {
-      if (!sub) return turn(req, res, world, (input, emit) => play.begin(world, input, emit));
-      if (sub === "act") return turn(req, res, world, (input, emit) => play.act(world, input.text, emit));
-      if (sub === "answer") return turn(req, res, world, (input, emit) => play.answer(world, input, emit));
-      if (sub === "continue") return turn(req, res, world, (input, emit) => play.resume(world, emit));
+      if (!sub) return turn(req, res, id, (w, input, emit) => play.begin(w, input, emit));
+      if (sub === "act") return turn(req, res, id, (w, input, emit) => play.act(w, input.text, emit));
+      if (sub === "answer") return turn(req, res, id, (w, input, emit) => play.answer(w, input, emit));
+      if (sub === "continue") return turn(req, res, id, (w, input, emit) => play.resume(w, emit));
     }
     if (action === "events" && req.method === "GET") return streamEvents(req, res, world);
     if (action === "stop" && req.method === "POST") {

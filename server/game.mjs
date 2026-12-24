@@ -265,6 +265,67 @@ function passTime(world, segments, notes) {
   }
 }
 
+// ---- Written ahead -----------------------------------------------------------------------
+
+/** Whether it is time to write ahead of the figure: at the start, in a new scene, at a new place, or after a long stretch. */
+export function aheadDue(world) {
+  const g = world.game;
+  if (!g || g.over) return false;
+  const last = g.ahead;
+  if (!last) return true;
+  if (g.scene.n !== last.scene) return true;
+  if (g.place !== last.place && g.turn - last.turn >= 2) return true;
+  return g.turn - last.turn >= 8;
+}
+
+/**
+ * Takes in what was written ahead of the figure: entries, and at most one calendar event,
+ * that hold from now on and that the figure does not know. Nothing of it is shown; the
+ * narrator finds it in the list of changes. `describe` renders an entry for that list.
+ * Returns how many pieces were taken.
+ */
+export function takeAhead(world, items, describe = (entry) => entry.name) {
+  const g = world.game;
+  let taken = 0;
+  let events = 0;
+  let entries = 0;
+  for (const raw of list(items)) {
+    if (raw?.type === "event") {
+      if (events) continue;
+      const event = addEvent(world, { ...raw, id: null, when: int(raw.when, g.clock.unit + 1, 999, g.clock.unit + 1), text: linkText(world, raw.text), known: false });
+      if (!event) continue;
+      event.common = raw.known === true;
+      event.origin = "ahead";
+      record(world, `Vorausgeschrieben im Kalender, ${world.premise.time.unit} ${event.when} (${event.status === "open" ? "kann die Spielfigur noch wenden" : "geschieht so oder so"}; ${event.common ? "man weiss davon" : "versiegelt"}; id ${event.id}): ${event.title}. ${event.text}`);
+      events += 1;
+      taken += 1;
+      continue;
+    }
+    if (raw?.type !== "entry" || entries >= 4) continue;
+    const name = str(raw.name, 100);
+    if (!name) continue;
+    const common = raw.known === true;
+    const stub = world.entries.find((e) => e.unwritten && [slug(name), slug(raw.id)].includes(e.id));
+    let entry;
+    if (stub) {
+      // Mentioned before, written now. Whether the figure knows of it stays as it was.
+      Object.assign(stub, { kind: addKind(world, { name: str(raw.kind, 40) }).id, name, summary: linkText(world, raw.summary, 400), facts: normalizeFacts(raw.facts, true), unwritten: false, stage: "ahead" });
+      entry = stub;
+    } else {
+      entry = addEntry(world, { ...raw, kind: addKind(world, { name: str(raw.kind, 40) }).id, summary: linkText(world, raw.summary, 400), known: true }, "ahead");
+      if (!entry) continue; // there already: what is written holds
+      entry.known = false;
+    }
+    entry.common = common;
+    list(raw.facts).slice(0, 12).filter((f) => str(typeof f === "string" ? f : f?.text, 700)).forEach((f, i) => { if (entry.facts[i]) entry.facts[i].common = common && f?.known !== false; });
+    for (const f of entry.facts) { f.text = linkText(world, f.text, 700); f.origin = "ahead"; f.common = !!f.common; f.known = false; f.source = null; }
+    record(world, `Vorausgeschrieben (gilt ab jetzt; die Spielfigur weiss nichts davon):\n${describe(entry)}`);
+    entries += 1;
+    taken += 1;
+  }
+  return taken;
+}
+
 // ---- The books ---------------------------------------------------------------------------
 
 /** Writes a change into the log, and into an entry's own history if it concerns one. */

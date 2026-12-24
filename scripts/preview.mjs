@@ -30,7 +30,7 @@ else {
   }
 }
 
-const app = createApp({ claude: createStandin({ replay, pace: Number(arg("pace", 20)) }), store, webDir: path.join(ROOT, "web"), port });
+const app = createApp({ claude: createStandin({ replay, pace: Number(arg("pace", 20)) }), store, webDir: path.join(ROOT, "web"), port, ahead: true });
 http.createServer(app.handle).listen(port, "127.0.0.1", () => {
   console.log(`\n  Kodex-Vorschau: http://localhost:${port}\n  Ersatz-Erzähler, keine Anfragen an Claude.\n  Spielstände: ${store.dir}\n  Neue Welten: ${replay ? `werden aus „${replay.premise?.title}“ nachgespielt` : "nicht möglich (keine fertige Welt zum Nachspielen)"}\n`);
 });

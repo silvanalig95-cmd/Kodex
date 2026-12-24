@@ -91,6 +91,10 @@ Was sonst gilt:
 
 - **Die Welt wartet nicht.** Jede Zeiteinheit der Welt hat sechs Abschnitte. Ist sie um, geschieht,
   was im Kalender fällig war, mit dir oder ohne dich.
+- **Die Welt ist dir voraus.** Zwischen den Zügen schreibt der Erzähler im Hintergrund fest, was
+  hinter dem liegt, was deine Figur kennt: Nachbarorte, Leute, Dinge, gelegentlich ein Ereignis im
+  Kalender. Es gilt von da an und bleibt versiegelt, bis du darauf stösst. Das geschieht nach der
+  Eröffnung, in jeder neuen Szene und an neuen Orten und kostet dich keine Wartezeit.
 - **Neues entsteht im Spiel.** Werte, Arten von Einträgen, Orte und Verfahren können dazukommen,
   sich ändern oder ausser Kraft treten. Fehlt für etwas ein Verfahren, wird es geschrieben (etwa
   eine halbe Minute Pause) und gilt von da an für alle.
@@ -127,7 +131,8 @@ Damit nichts vergessen oder falsch erinnert wird, reist die ganze Welt bei jeder
 ausgeschrieben und dann wortgleich wiederverwendet, dazu alles, was sich seither geändert hat. In
 der Probe kostete ein Zug rund 2 bis 5 US-Cent Listenpreis (über das Abo abgerechnet) und brauchte
 6 bis 12 Sekunden bis zum ersten Wort, weil das Modell erst nachdenkt. Mit
-`KODEX_PLAY_MODEL=haiku` wird es etwa zwanzigmal billiger, aber spürbar ungenauer.
+`KODEX_PLAY_MODEL=haiku` wird es etwa zwanzigmal billiger, aber spürbar ungenauer. Das
+Vorausschreiben kostete in der Probe rund 6 US-Cent je Szene.
 
 Das ist für den eigenen, persönlichen Gebrauch gedacht. Anthropic erlaubt nicht, ein Abo-Login in
 ein Produkt für andere einzubauen.
@@ -143,6 +148,7 @@ ein Produkt für andere einzubauen.
 | `KODEX_WORLD_MODEL` | ein Modell für alle Schritte einer Welt: `sonnet`, `opus` oder `haiku` |
 | `KODEX_PLAY_MODEL` | Modell des Erzählers im Spiel: `sonnet` (Standard), `opus` oder `haiku` |
 | `KODEX_PLAY_EFFORT` | wie gründlich der Erzähler pro Zug nachdenkt: `low` (Standard), `medium`, `high` |
+| `KODEX_AHEAD` | `off` schaltet das Vorausschreiben zwischen den Zügen ab (spart eine Anfrage pro Szene) |
 | `KODEX_MODEL`, `KODEX_EFFORT` | Vorgaben des Verbindungstests |
 | `KODEX_CLAUDE` | Pfad zum Programm `claude`, falls es nicht von selbst gefunden wird |
 

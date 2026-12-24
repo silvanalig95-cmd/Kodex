@@ -12,6 +12,7 @@
 //                  (default: opus decides what the world is, sonnet fills it in)
 //   KODEX_PLAY_MODEL   the narrator's model while playing: sonnet (default), opus or haiku
 //   KODEX_PLAY_EFFORT  how long the narrator thinks per turn: low (default), medium or high
+//   KODEX_AHEAD        "off" stops the narrator from writing ahead of the figure between turns
 //   KODEX_MODEL    default model of the connection test: sonnet, opus or haiku (default sonnet)
 //   KODEX_EFFORT   default effort of the connection test: low, medium or high (default low)
 //   KODEX_CLAUDE   full path to the claude program, if it is not found by itself
@@ -41,10 +42,13 @@ const players = {
   ...PLAYERS,
   step: { model: playModel || PLAYERS.step.model, effort: playEffort || PLAYERS.step.effort },
   opening: { ...PLAYERS.opening, model: playModel || PLAYERS.opening.model },
+  // The same model as the steps, so that the world text it already holds is reused.
+  ahead: { ...PLAYERS.ahead, model: playModel || PLAYERS.ahead.model },
 };
 const app = createApp({
   writers,
   players,
+  ahead: process.env.KODEX_AHEAD !== "off",
   claude,
   store,
   webDir: path.join(ROOT, "web"),

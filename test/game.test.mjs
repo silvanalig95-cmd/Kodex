@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createStepReader } from "../server/narrate.mjs";
 import { createTable, parseDice } from "../server/table.mjs";
+import { aheadDue } from "../server/game.mjs";
 import { createPlay } from "../server/turn.mjs";
 import { addEntry, addEvent, addRole, newWorld, normalizePremise, normalizeRules, normalizeTruth, playerView, settleLinks } from "../server/world.mjs";
 
@@ -380,4 +381,65 @@ test("a step that fails is owed and can be taken up again; a story can end", asy
   assert.equal(again.entries.filter((e) => e.figure).length, 1);
   assert.ok(!again.entries.some((e) => e.id === "turm"));
   assert.ok(t.saves() > 5);
+});
+
+test("what lies ahead is written in the background, sealed, and holds when the figure gets there", async () => {
+  const t = setup();
+  await t.begin();
+  assert.equal(aheadDue(t.world), true, "right after the opening there is something to write ahead");
+
+  // The request changes nothing by itself and travels in the same frame as a step.
+  t.script.push(
+    [
+      "Hier ist, was dahinter liegt:",
+      `{"type":"entry","name":"Die Salzgasse","kind":"orte","summary":"Eine enge Gasse hinter dem [[hafen|Hafen]].","known":true,"facts":[{"text":"Hier wird nachts verladen.","status":"fixed","known":false},{"text":"Die Laternen brennen nicht.","status":"open","known":true}]}`,
+      `{"type":"entry","name":"Hafen","kind":"orte","summary":"Ein anderer Hafen.","facts":[]}`,
+      `{"type":"entry","name":"Der Lotse","kind":"leute","summary":"${SECRET} Er kennt die Untiefen.","known":false,"facts":[{"text":"${SECRET} Er schuldet Anna Geld.","status":"fixed","known":false}]},`,
+      `{"type":"event","when":1,"title":"Ein Schiff läuft ein","text":"Niemand erwartet es.","status":"scheduled","known":false}`,
+      `{"type":"event","when":3,"title":"Noch eines","text":"Zu viel.","status":"scheduled"}`,
+      "kaputt {",
+    ].join("\n"),
+  );
+  const before = JSON.stringify(t.world.entries);
+  const result = await t.play.ahead(t.world);
+  assert.equal(JSON.stringify(t.world.entries), before, "asking changes nothing");
+  assert.match(t.prompts.at(-1).prompt, /# Aufgabe: vorausschreiben/);
+  assert.equal(t.prompts.at(-1).system, t.prompts.at(-2).system, "the world text is the one the steps use");
+  assert.equal(result.items.length, 5);
+
+  // A turn may pass while the answer is on its way; it is then taken into the world as it is.
+  t.script.push(`@ruling {"kind":"plain"}\n@text\nDu wartest.\n@effects\n{"op":"time","segments":1}`);
+  await t.play.act(t.world, "Ich warte.", t.emit);
+  const taken = await t.play.settleAhead(t.world, result);
+  assert.equal(taken, 3, "two new entries and one event; what exists already holds, and one event is enough");
+
+  const gasse = t.world.entries.find((e) => e.id === "die-salzgasse");
+  assert.equal(gasse.known, false);
+  assert.equal(gasse.common, true);
+  assert.deepEqual(gasse.facts.map((f) => [f.known, f.common]), [[false, false], [false, true]]);
+  assert.equal(t.world.entries.find((e) => e.id === "hafen").summary, "Ein kleiner Hafen.");
+  const ship = t.world.events.find((e) => e.title === "Ein Schiff läuft ein");
+  assert.equal(ship.when, 2, "what is written ahead lies in the future");
+  assert.equal(ship.known, false);
+  assert.ok(!t.world.events.some((e) => e.title === "Noch eines"));
+
+  // The player sees nothing of it, the narrator finds it among the changes.
+  assert.ok(!viewText(t.world).includes(SECRET));
+  assert.ok(!viewText(t.world).includes("Salzgasse"));
+  assert.equal(aheadDue(t.world), false, "not again in the same scene and place");
+  t.script.push(`@ruling {"kind":"plain"}\n@text\nHinter den Schuppen öffnet sich [[die-salzgasse|eine enge Gasse]].\n@effects\n{"op":"move","to":"die-salzgasse"}\n{"op":"time","segments":1}`);
+  await t.play.act(t.world, "Ich gehe hinter die Schuppen.", t.emit);
+  assert.match(t.prompts.at(-1).prompt, /Vorausgeschrieben[^\n]*\n### die-salzgasse · Die Salzgasse/);
+  assert.match(t.prompts.at(-1).prompt, /Hier wird nachts verladen\./);
+  assert.equal(gasse.known, true);
+  assert.equal(t.world.game.place, "die-salzgasse");
+  assert.ok(viewText(t.world).includes("Die Salzgasse"), "the figure has found it");
+  assert.ok(!viewText(t.world).includes("Hier wird nachts verladen."), "what is sealed stays sealed until the narration reveals it");
+
+  // A new place, a few turns on: time to write ahead again. A game that has moved on to another figure takes nothing.
+  t.script.push(`@ruling {"kind":"plain"}\n@text\nNichts regt sich.\n@effects\n{"op":"time","segments":0}`);
+  await t.play.act(t.world, "Ich sehe mich um.", t.emit);
+  assert.equal(aheadDue(t.world), true);
+  assert.equal(await t.play.settleAhead(t.world, { mark: { ...result.mark, figure: "jemand-anderes" }, items: [{ type: "entry", name: "Zu spät", kind: "orte" }] }), 0);
+  assert.ok(!t.world.entries.some((e) => e.id === "zu-spaet"));
 });

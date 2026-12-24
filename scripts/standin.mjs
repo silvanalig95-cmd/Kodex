@@ -131,6 +131,17 @@ function sheet(prompt) {
   });
 }
 
+/** What lies beyond: one made-up place per request, numbered so that each is new. */
+function ahead(system, prompt) {
+  const s = situation(system, prompt);
+  const place = s.entries.find((e) => /place|ort|stelle|gelass|parzelle|revier|flecken/i.test(e.kind)) || s.entries[0];
+  const n = (prompt.match(/Vorausgeschrieben \(gilt ab jetzt/g) || []).length + 1;
+  return [
+    line({ type: "entry", name: `Der Seitenweg ${n}`, kind: place?.kind, summary: "Ein Weg, den noch niemand erwähnt hat.", known: false, facts: [{ text: "Er führt weiter, als man von hier aus sieht.", status: "fixed", known: false }, { text: "Wer ihn zuletzt gegangen ist, steht nicht fest.", status: "open", known: false }] }),
+    line({ type: "event", when: 99, title: `Etwas kommt den Seitenweg ${n} herauf`, text: "Niemand hat es bestellt.", status: "scheduled", known: false }),
+  ].join("\n");
+}
+
 const NEW_RULE = line({
   traits: [{ id: "ausdauer", name: "Ausdauer", form: "stufe", min: 0, max: 5, start: 2, who: "alle, die sich messen", text: "Wie lange jemand durchhält." }],
   rule: { id: "kraeftemessen", name: "Kräftemessen", when: "Wenn zwei sich offen messen.", uses: ["ausdauer"], how: "In Runden: Beide würfeln 1W6 und zählen ihr Können dazu; wer höher liegt, gewinnt die Runde. Wer zuerst zwei Runden hat, gewinnt.", outcomes: ["Sieg: Der andere schuldet dir etwas.", "Niederlage: Du schuldest dem anderen etwas."], look: "duell" },
@@ -147,7 +158,8 @@ export function createStandin({ replay = null, pace = 20 } = {}) {
     async ask({ system = "", prompt = "", signal }, onText = () => {}) {
       const task = /^# Aufgabe: (.+)$/m.exec(prompt)?.[1].trim();
       let text;
-      if (task === "Fragen zur Spielfigur") text = sheet(prompt);
+      if (task === "vorausschreiben") text = ahead(system, prompt);
+      else if (task === "Fragen zur Spielfigur") text = sheet(prompt);
       else if (task === "ein neues Verfahren mitten im Spiel") text = NEW_RULE;
       else if (task) {
         const answer = worldAnswers?.[task.replace(/ \(nochmal\)$/, "")];

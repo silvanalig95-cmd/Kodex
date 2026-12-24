@@ -7,8 +7,8 @@
 // stands: there is no rolling again and no telling again.
 
 import { mapRefs } from "../web/js/refs.js";
-import { applyOps, dueEvents, figureOf, KNOWLEDGE, startGame, takeSheet, takeText, tell, valueOf } from "./game.mjs";
-import { actTask, backTask, calendarTask, changesSince, createStepReader, inventPrompt, NARRATOR, openingTask, renderWorld, resultTask, sheetPrompt, stepPrompt } from "./narrate.mjs";
+import { applyOps, dueEvents, figureOf, KNOWLEDGE, startGame, takeAhead, takeSheet, takeText, tell, valueOf } from "./game.mjs";
+import { actTask, aheadTask, backTask, calendarTask, changesSince, createStepReader, entryBlock, inventPrompt, NARRATOR, openingTask, renderWorld, resultTask, sheetPrompt, stepPrompt } from "./narrate.mjs";
 import { SYSTEM as BUILDER } from "./prompts.mjs";
 import { createTable, parseDice } from "./table.mjs";
 import { askView, findEntry, int, list, slug, str } from "./world.mjs";
@@ -20,6 +20,7 @@ export const PLAYERS = {
   step: { model: "sonnet", effort: "low" },
   sheet: { model: "sonnet", effort: "low" },
   invent: { model: "opus", effort: "medium" },
+  ahead: { model: "sonnet", effort: "low" },
 };
 
 const MAX_STEPS = 8; // narrator steps per request of the player
@@ -284,6 +285,41 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
   }
 
   return {
+    /**
+     * Asks for what lies just beyond what the figure knows: places, people and things that
+     * hold from then on, so that the figure finds them instead of having them made up when
+     * the player asks. Changes nothing itself; `settleAhead` takes the answer into a world.
+     */
+    async ahead(world) {
+      const g = ready(world);
+      const mark = { figure: g.figure, turn: g.turn, scene: g.scene.n, place: g.place };
+      const base = g.base?.text || renderWorld(world);
+      const meta = await claude.ask({ system: `${NARRATOR}\n\n${base}`, prompt: stepPrompt(world, aheadTask(world)), model: players.ahead.model, effort: players.ahead.effort, signal });
+      const items = String(meta.text || "")
+        .split("\n")
+        .map((line) => line.trim().replace(/,$/, ""))
+        .filter((line) => line.startsWith("{"))
+        .map((line) => { try { return JSON.parse(line); } catch { return null; } })
+        .filter(Boolean);
+      return { mark, items, meta };
+    },
+
+    /** Takes what `ahead` brought into the world as it is now, unless the game has moved on to another figure. */
+    async settleAhead(world, { mark, items = [], meta = null }) {
+      const g = world.game;
+      if (!g || g.over || g.figure !== mark.figure) return 0;
+      const taken = takeAhead(world, items, (entry) => entryBlock(world, entry));
+      g.ahead = { turn: mark.turn, scene: mark.scene, place: mark.place, taken: (g.ahead?.taken || 0) + taken };
+      if (meta) {
+        const u = (g.usage.ahead ||= { requests: 0, ms: 0, listPriceUsd: 0 });
+        u.requests += 1;
+        u.ms += meta.totalMs || 0;
+        u.listPriceUsd = Math.round((u.listPriceUsd + (meta.listPriceUsd || 0)) * 1e6) / 1e6;
+      }
+      await save(world);
+      return taken;
+    },
+
     /**
      * Writes the questions with which the player may shape the figure, for one world and
      * role. Optional: a game can start without it. The sheet is kept with the world until
