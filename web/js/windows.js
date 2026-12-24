@@ -2,12 +2,14 @@
 // the world's title page, the view settings, and the truth behind the curtain.
 // The story window lives in story.js, the map in mapview.js.
 
-import { entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, searchText, totalCount } from "./book.js";
+import { entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, searchText, spent, totalCount } from "./book.js";
 import { glyph, h, line, LINES, paragraphs, plural, s } from "./dom.js";
-import { clockTip, kindTip, ruleTip, stateTip, traitTip, wordTip } from "./explain.js";
+import { abilityTip, clockTip, kindTip, ruleTip, stateTip, traitTip, wordTip } from "./explain.js";
 import { DIFFICULTY, KNOWLEDGE } from "./game.js";
 import { link, rich } from "./links.js";
+import { api, saveStyle } from "./api.js";
 import { LANDSCAPES } from "./mapview.js";
+import { STYLE_NOTE, styleField } from "./style.js";
 import { hint, term } from "./peek.js";
 import { applySettings, saveSettings, settings, SIZES, themeNow } from "./settings.js";
 import { KODEX_THEMEN } from "./themen.js";
@@ -159,7 +161,7 @@ export function createWindows(ctx) {
     // The window's header names the kind already; under the name stands how things are with it.
     const rank = [e.figure && term("Deine Figur", wordTip("figure")), !e.known && term("versiegelt", wordTip("sealed")), ...e.states.map((x) => term(x.name, stateTip(book, x, e)))].filter(Boolean).flatMap((part, i) => (i ? [" · ", part] : [part]));
     const valueRows = [
-      ...e.values.map((v) => h("div", { class: `zeile ${v.sealed ? "sealed" : ""}` }, h("dt", {}, term(v.name, traitTip(book, v.trait, { value: v, entry: e }))), h("dd", {}, valueShown(v), v.sealed && sealedMark()))),
+      ...[...e.values.filter((v) => v.core), ...e.values.filter((v) => !v.core)].map((v) => h("div", { class: `zeile ${v.sealed ? "sealed" : ""}` }, h("dt", {}, term(v.name, traitTip(book, v.trait, { value: v, entry: e }))), h("dd", {}, valueShown(v), v.sealed && sealedMark()))),
       ...e.props.map((p) => h("div", { class: "zeile" }, h("dt", {}, p.name), h("dd", {}, rich(book, p.text)))),
       holder && h("div", { class: "zeile" }, h("dt", {}, holder.id === book.figure?.id ? "Im Gepäck" : "Bei"), h("dd", {}, link(book, holder))),
       carried.length > 0 && h("div", { class: "zeile" }, h("dt", {}, "Trägt"), h("dd", {}, carried.flatMap((x, i) => (i ? [", ", link(book, x)] : [link(book, x)])))),
@@ -169,6 +171,7 @@ export function createWindows(ctx) {
       : [h("div", { class: "spalten" },
           valueRows.length > 0 && h("dl", {}, valueRows),
           e.states.length > 0 && h("div", {}, h("h3", {}, "Zustand"), e.states.map((x) => stateCard(book, x, e))),
+          e.abilities.length > 0 && h("div", {}, h("h3", {}, "Können"), abilityList(book, e.abilities, e)),
           h("div", {}, h("h3", {}, book.full ? "Was wahr ist" : "Bekannt"),
             facts.length ? facts.map((f) => h("p", { class: `zeile block ${f.known ? "" : "sealed"}` }, rich(book, f.text), " ", sourceOf(book, f),
               f.status === "open" && mark(STATUS.open.label, "open"),
@@ -219,6 +222,23 @@ export function createWindows(ctx) {
   }
 
   /** A condition: what it is called, what it does, and what ends it. */
+  /** What an entry can do, the active before the passive. Without an entry: what this world has to learn. */
+  function abilityList(book, list, e = null) {
+    const card = (a) => {
+      const off = e ? spent(e, a) : "";
+      return h("div", { class: `state ability ${a.mode} ${off ? "spent" : ""}` },
+        h("p", { class: "state-head" }, h("strong", {}, term(a.name, abilityTip(book, a, e))), h("span", { class: "leise" }, [a.mode === "passive" ? "passiv" : "aktiv", off].filter(Boolean).join(", ")),
+          a.uses && a.uses.left != null && [h("span", { class: "pips", "aria-hidden": "true" }, Array.from({ length: Math.min(a.uses.max, 12) }, (_, i) => h("i", { class: i < a.uses.left ? "on" : "" }))), h("span", { class: "leise uses" }, `${a.uses.left} von ${a.uses.max}`)]),
+        a.text && h("p", {}, rich(book, a.text)),
+        a.when && h("p", {}, h("span", { class: "leise" }, "Wann: "), rich(book, a.when)),
+        a.cost && h("p", {}, h("span", { class: "leise" }, "Kostet: "), `${a.cost.amount} `, term(a.cost.name, traitTip(book, a.cost.trait))),
+        a.price && h("p", {}, h("span", { class: "leise" }, "Preis: "), rich(book, a.price)),
+        a.uses && a.uses.per && h("p", {}, h("span", { class: "leise" }, "Einsätze kommen zurück: "), rich(book, a.uses.per)),
+        a.who && h("p", {}, h("span", { class: "leise" }, "Wer es hat: "), rich(book, a.who)));
+    };
+    return [...list.filter((a) => a.mode === "active"), ...list.filter((a) => a.mode !== "active")].map(card);
+  }
+
   function stateCard(book, x, e) {
     return h("div", { class: `state ${x.tone}` },
       h("p", { class: "state-head" }, h("strong", {}, x.name), term(`${TONES[x.tone]}, ${GRADES[x.grade - 1]}`, stateTip(book, x, e), "leise"),
@@ -265,6 +285,28 @@ export function createWindows(ctx) {
 
   // ---- The world's title page ----------------------------------------------------------------
 
+  /** How the world is told from now on: the wish shows and can be changed. */
+  function styleBlock(book) {
+    if (book.full) return null;
+    const field = styleField(`style-${book.id}`, book.world.style || "");
+    const asked = typeof book.world.seed?.style === "string" ? book.world.seed.style.trim() : "";
+    const status = h("span", { class: "leise", role: "status" });
+    const save = async () => {
+      try {
+        const answer = await saveStyle(book.id, field.read());
+        book.world.style = typeof answer?.style === "string" ? answer.style : field.read();
+        status.textContent = book.world.style ? "Übernommen. Gilt ab dem nächsten Zug." : "Übernommen. Es gilt wieder der eigene Ton der Welt.";
+      } catch (err) {
+        status.textContent = err?.code === "busy" || err?.status === 409 ? "Gerade wird erzählt. Versuch es nach diesem Zug noch einmal." : "Das hat nicht geklappt. Der Stil bleibt, wie er war.";
+      }
+    };
+    return [h("h3", {}, "Erzählstil"), h("div", { class: "field style-field" },
+      h("label", { for: field.input.id }, "Wie soll erzählt werden? Leer heisst: im eigenen Ton dieser Welt."), field.input, field.chips,
+      h("div", { class: "reihe" }, h("button", { type: "button", class: "knopf", onclick: save }, "Übernehmen"), status),
+      asked && asked !== (book.world.style || "") && h("p", { class: "leise fine" }, `Beim Schreiben der Welt gewünscht: «${asked}».`),
+      h("p", { class: "leise fine" }, `Gilt ab dem nächsten Zug. Was schon geschrieben ist, bleibt, wie es geschrieben ist. ${STYLE_NOTE}`))];
+  }
+
   function worldView() {
     const book = ctx.book();
     const p = book.premise || {};
@@ -274,19 +316,23 @@ export function createWindows(ctx) {
     const kinds = [...book.kinds.values()].map((k) => ({ k, n: book.entries.filter((e) => e.kind === k.id && e.known).length })).filter((x) => x.n > 0 || book.full);
     const sealed = book.sealed;
     const sealedItem = (n, one, many) => n > 0 && h("span", {}, h("b", {}, String(n)), ` ${n === 1 ? one : many}`);
-    const sealedList = [sealedItem(sealed.secrets, "Geheimnis", "Geheimnisse"), sealedItem(sealed.entries, "Eintrag", "Einträge"), sealedItem(sealed.facts, "Tatsache", "Tatsachen"), sealedItem(sealed.events, "Ereignis", "Ereignisse"), sealedItem(sealed.threads, "Faden", "Fäden"), sealedItem(sealed.rules, "Regel", "Regeln")].filter(Boolean);
+    const sealedList = [sealedItem(sealed.secrets, "Geheimnis", "Geheimnisse"), sealedItem(sealed.entries, "Eintrag", "Einträge"), sealedItem(sealed.facts, "Tatsache", "Tatsachen"), sealedItem(sealed.events, "Ereignis", "Ereignisse"), sealedItem(sealed.threads, "Faden", "Fäden"), sealedItem(sealed.rules, "Regel", "Regeln"), sealedItem(sealed.abilities, "Können", "Können")].filter(Boolean);
     const seed = book.world.seed || {};
     const origins = [seed.text && `«${seed.text}»`, ...(seed.ingredients || []).map((i) => i.text)].filter(Boolean);
     return { nodes: [h("div", { class: "inhalt" }, h("div", { class: "pad eintrag world" },
       h("h1", {}, p.title || "Eine Welt ohne Namen"),
       p.tagline && h("p", { class: "rank" }, p.tagline),
-      paragraphs(p.pitch, (t) => rich(book, t)),
+      p.pitch && (ctx.blurb?.()
+        ? [paragraphs(p.pitch, (t) => rich(book, t)), h("p", {}, h("button", { type: "button", class: "knopf small", onclick: () => ctx.setBlurb(false) }, "Klappentext zuklappen"))]
+        : h("p", { class: "blurb" }, h("button", { type: "button", class: "knopf small", onclick: () => ctx.setBlurb(true) }, "Klappentext lesen"), h("span", { class: "leise" }, " Er verrät mehr über die Welt, als eine fremde Figur am Anfang weiss."))),
       h("dl", {},
         row("Raum", p.scale?.space), row("Zeit", p.scale?.time),
         row("Spielweise", PLAY_WORDS[seed.play] || PLAY_WORDS.free),
         game && row(term("Vorwissen", wordTip("knowledge")), label(KNOWLEDGE, game.knowledge)), game && row(term("Härte", wordTip("difficulty")), label(DIFFICULTY, game.difficulty)),
         // What drives the world is for checking only: the player finds it out by playing.
         book.full && row(p.pressure?.name || "Druck", p.pressure?.text), book.full && row("Ton", typeof p.tone === "string" ? p.tone : null)),
+      styleBlock(book),
+      book.abilities.length > 0 && [h("h3", {}, "Können dieser Welt"), h("p", { class: "leise" }, "Was es in dieser Welt zu können gibt, soweit deine Figur davon weiss."), abilityList(book, book.abilities)],
       book.rules.length > 0 && [h("h3", {}, "Regeln"), book.rules.map((r) => h("div", { class: `rule ${r.known ? "" : "sealed"} ${r.status && r.status !== "active" ? "off" : ""}` },
         h("p", { class: "rule-name" }, h("strong", {}, term(r.name, ruleTip(book, r.id))), r.status === "suspended" && h("span", { class: "mark" }, "ausgesetzt"), r.status === "retired" && h("span", { class: "mark" }, "gilt nicht mehr"), !r.known && sealedMark()),
         r.when && h("p", {}, h("span", { class: "leise" }, "Wann: "), r.when),
@@ -358,7 +404,46 @@ export function createWindows(ctx) {
  * The view settings. Inside a world `ctx` brings the world's own choices (`plan`, `theme`,
  * `landscape`, `curtain`); in the library only text size and the general theme are offered.
  */
+/** What the kinds in the book of what was missing mean. */
+const WISH_KINDS = {
+  op: "Folge, die das Spiel nicht kennt",
+  ask: "Frage an den Tisch, die nicht gestellt werden konnte",
+  refused: "Folge, die abgelehnt wurde",
+  unread: "Zeile, die nicht gelesen werden konnte",
+  show: "Darstellung, die der Seite fehlt",
+  look: "Eigenes Aussehen einer Regel, das fehlt",
+};
+
+/** The book of what was missing: what the narrator reached for and the game did not have. To read and to copy, not to edit. */
+function missingBook() {
+  const body = h("div", { class: "missing" });
+  const say = h("span", { class: "leise", role: "status" });
+  let text = "";
+  const copy = h("button", { type: "button", class: "knopf", hidden: true, onclick: async () => {
+    try { await navigator.clipboard.writeText(`Kodex: Was dem Spiel fehlte\n\n${text}`); say.textContent = "Kopiert. Du kannst die Liste jetzt in einen Chat einfügen."; } catch { say.textContent = "Kopieren ging nicht. Markiere die Liste und kopiere sie von Hand."; }
+  } }, "Liste kopieren");
+  async function load() {
+    body.replaceChildren(h("p", { class: "leise" }, "Wird geladen …"));
+    try {
+      const wishes = (await api("/api/wishes")).wishes || [];
+      const kinds = [...Object.keys(WISH_KINDS), ...new Set(wishes.map((w) => w.kind).filter((k) => !WISH_KINDS[k]))];
+      const groups = kinds.map((kind) => ({ name: WISH_KINDS[kind] || kind, list: wishes.filter((w) => w.kind === kind).sort((a, b) => (b.count || 0) - (a.count || 0)) })).filter((g) => g.list.length);
+      const tail = (w) => `${w.rule ? ` (Regel: ${w.rule})` : ""}${w.text ? `: ${w.text}` : ""}`;
+      text = groups.map((g) => `${g.name}\n${g.list.map((w) => `- ${w.count || 1}× ${w.name}${tail(w)}`).join("\n")}`).join("\n\n");
+      body.replaceChildren(...(groups.length
+        ? groups.map((g) => h("div", {}, h("h4", {}, g.name), h("ul", {}, g.list.map((w) => h("li", {}, h("b", {}, `${w.count || 1}× `), w.name, tail(w) && h("span", { class: "leise" }, tail(w)))))))
+        : [h("p", { class: "leise" }, "Noch nichts. Hier steht später, wonach der Erzähler griff und was das Spiel nicht hatte.")]));
+      copy.hidden = !groups.length;
+    } catch { body.replaceChildren(h("p", { class: "leise" }, "Die Liste konnte nicht geladen werden.")); }
+  }
+  const details = h("details", { class: "knobs missing-book", ontoggle: () => { if (details.open) load(); } },
+    h("summary", {}, h("strong", {}, "Was dem Spiel fehlte"), h("span", { class: "leise" }, " wonach der Erzähler griff und was es noch nicht gibt")),
+    body, h("div", { class: "reihe" }, copy, say));
+  return details;
+}
+
 export function viewSettings(ctx = {}) {
+  const missing = missingBook();
   const box = h("div", { class: "inhalt pad ansicht" });
 
   function draw() {
@@ -390,6 +475,7 @@ export function viewSettings(ctx = {}) {
         h("div", { class: "reihe" },
           h("button", { type: "button", class: "knopf", "aria-pressed": pressed(book.full), onclick: () => ctx.curtain(!book.full) }, line(LINES.eye), book.full ? "Vorhang schliessen" : "Hinter den Vorhang schauen"),
           book.full && h("button", { type: "button", class: "knopf", onclick: () => ctx.open("wahrheit") }, "Die Wahrheit zeigen"))],
+      h("h3", {}, "Für die Weiterentwicklung"), missing,
       h("h3", {}, "Verbindung"),
       h("p", {}, h("a", { class: "knopf", href: "test.html" }, "Verbindung zu Claude prüfen")),
     ].flat(Infinity).filter(Boolean));

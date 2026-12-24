@@ -142,7 +142,7 @@ export function readItem(raw) {
   if (t === "no") item.kind = raw.kind === "not-yours" ? "not-yours" : "impossible";
   if (t === "table") Object.assign(item, { label: text(raw.label), rolls: list(raw.rolls).map(readRoll), target: raw.target ?? null, outcome: text(raw.outcome), choice: text(raw.choice), number: Number.isFinite(raw.number) ? raw.number : null,
     revealed: raw.revealed && Number.isFinite(Number(raw.revealed.value)) ? { label: text(raw.revealed.label) || "Verdeckt", value: Number(raw.revealed.value) } : null, by: raw.by === "world" ? "world" : "figure", show: text(raw.show) || "", look: text(raw.look), rule: text(raw.rule) || null });
-  if (t === "note") Object.assign(item, { kind: text(raw.kind) || "entry", entry: text(raw.entry) || null, rule: text(raw.rule) || null, trait: text(raw.trait) || null });
+  if (t === "note") Object.assign(item, { kind: text(raw.kind) || "entry", entry: text(raw.entry) || null, rule: text(raw.rule) || null, trait: text(raw.trait) || null, ability: text(raw.ability) || null });
   return item;
 }
 

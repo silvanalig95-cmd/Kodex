@@ -73,6 +73,9 @@ function readDesk(raw, world) {
       menus: d.neu?.menus && typeof d.neu.menus === "object" ? Object.fromEntries(Object.entries(d.neu.menus).filter(([, n]) => Number.isFinite(n) && n > 0)) : {},
     },
     thema: isTheme(d.thema) ? d.thema : null,
+    // Whether the long text about the world is open, and whether the counts show while it is written.
+    klappentext: d.klappentext === true,
+    zahlen: d.zahlen === true,
   };
 }
 
@@ -198,6 +201,8 @@ function worldContext() {
       choose: (id) => { session.data.thema = id; queueSave(); applyWorldTheme(); },
     },
     plan,
+    blurb: () => session.data.klappentext === true,
+    setBlurb: (on) => { session.data.klappentext = !!on; queueSave(); desk.refresh(); },
     landscape: () => session.data.karte.art,
     setLandscape: (art) => { session.data.karte = { ...session.data.karte, art, orte: [] }; queueSave(); session.map.redraw(); },
     curtain,

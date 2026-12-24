@@ -2,9 +2,11 @@
 // screen that shows a world being written. Each fills the main window of the desk.
 
 import { KODEX_THEMEN } from "./themen.js";
-import { api, eventsUrl, explain, resumeWorld, send, stopWorld, trashWorld } from "./api.js";
+import { api, eventsUrl, explain, loadDesk, resumeWorld, saveDesk, send, stopWorld, trashWorld } from "./api.js";
 import { confirmDialog, glyph, h, line, LINES, plural } from "./dom.js";
+import { createScribe } from "./scribe.js";
 import { setWorldTheme } from "./settings.js";
+import { STYLE_NOTE, styleField } from "./style.js";
 import { STAGES } from "./vocab.js";
 
 const STATE_WORDS = { writing: "wird geschrieben", paused: "angehalten", failed: "unterbrochen" };
@@ -93,6 +95,7 @@ export async function newPage() {
   const problem = h("div", { class: "hinweis problem", role: "alert", hidden: true });
   const start = h("button", { type: "button", class: "knopf haupt" }, "Welt schreiben lassen");
   const knobs = knobsForm();
+  const style = styleField("style");
 
   // Categories go back to the server as it named them, whatever the page shows.
   const draw = async (count, without) => (await api(`/api/ingredients?count=${count}&without=${encodeURIComponent(without.join("|"))}`)).ingredients;
@@ -113,7 +116,7 @@ export async function newPage() {
     problem.hidden = true;
     try {
       const settings = knobs.read();
-      const { id } = await send("/api/worlds", { text: text.value, ingredients: cards.filter(Boolean), play, ...(settings.length ? { settings } : {}) });
+      const { id } = await send("/api/worlds", { text: text.value, ingredients: cards.filter(Boolean), play, ...(settings.length ? { settings } : {}), ...(style.read() ? { style: style.read() } : {}) });
       location.hash = `#/w/${id}/entstehung`;
     } catch (err) {
       problem.replaceChildren(h("span", {}, explain(err)), err.code === "busy" && err.id && h("a", { class: "knopf", href: `#/w/${err.id}/entstehung` }, "Zur Welt, die gerade entsteht"));
@@ -137,6 +140,8 @@ export async function newPage() {
       h("div", {}, h("h3", {}, "Drei Zutaten vom Zufall"),
         h("p", { class: "leise" }, "Das Programm zieht sie, damit keine Welt der anderen gleicht. Der Weltenbauer muss jede verarbeiten, darf sie aber frei deuten."), deck),
       h("fieldset", { class: "picks row" }, h("legend", {}, "Spielweise"), PLAY.map(pick)),
+      h("div", { class: "field style-field" }, h("label", { for: "style" }, "Erzählstil (freiwillig)"), style.input, style.chips,
+        h("p", { class: "leise fine" }, `Wie die Welt geschrieben und später erzählt wird. Leer heisst: Die Welt findet ihren eigenen Ton. ${STYLE_NOTE}`)),
       knobs.el,
       h("div", { class: "reihe" }, start,
         h("button", { type: "button", class: "knopf", onclick: async () => { cards = await draw(3, []); deal(); } }, "Alle neu ziehen"),
@@ -150,36 +155,63 @@ export async function newPage() {
 
 export function genesisPage(id) {
   const g = { status: "writing", premise: null, stages: {}, chars: {}, entries: [], sealed: {}, threads: 0, events: 0, roles: 0, traits: 0, rules: 0, error: null, written: null, fresh: [] };
+  const scribe = createScribe(id);
+  const toggle = h("button", { type: "button", class: "knopf", "aria-pressed": "false", onclick: () => setNumbers(!numbers, true) }, "Zahlen zeigen");
   const els = {
     stages: h("ol", { class: "stages" }),
     head: h("header", {}),
-    tally: h("p", { class: "tally-line", "aria-live": "polite" }),
+    time: h("p", { class: "genesis-time" }),
+    tally: h("p", { class: "tally-line" }),
     kinds: h("div", { class: "kinds" }),
     actions: h("div", { class: "reihe" }),
     note: h("p", { class: "leise" }),
   };
+  els.numbers = h("div", { class: "genesis-numbers", hidden: true }, els.tally, els.kinds);
   let source = null;
+  let desk = {};
+  let numbers = false; // counts are shown only on request: who wants to know little sees none
+  let ticker = null;
+  // When the running step began, as far as this page knows. Joined halfway, it knows only a lower bound.
+  const clock = { started: null, exact: true };
+
+  const current = () => STAGES.find((stage) => g.stages[stage.id]?.state !== "done") || null;
 
   function drawStages() {
     els.stages.replaceChildren(...STAGES.map((stage) => {
       const st = g.stages[stage.id] || {};
       const writing = st.state === "writing" && g.status === "writing";
-      const detail = st.state === "done" ? (st.ms ? `fertig nach ${seconds(st.ms)}` : "fertig") : writing ? `${stage.doing} …${g.chars[stage.id] ? ` ${g.chars[stage.id].toLocaleString("de-CH")} Zeichen` : ""}` : "steht noch aus";
+      const chars = numbers && g.chars[stage.id] ? ` ${g.chars[stage.id].toLocaleString("de-CH")} Zeichen` : "";
+      const detail = st.state === "done" ? (st.ms ? `fertig nach ${seconds(st.ms)}` : "fertig") : writing ? `${stage.doing} …${chars}` : "steht noch aus";
       return h("li", { class: `stage ${st.state === "done" ? "done" : writing ? "writing" : ""}` },
         line(st.state === "done" ? LINES.check : writing ? LINES.quill : LINES.ring), h("div", {}, h("b", {}, stage.label), h("small", { class: "leise" }, detail)));
     }));
   }
 
+  // Of the world itself only its title shows here, once it has one: the spine of the book.
   function drawHead() {
-    const p = g.premise;
-    els.head.replaceChildren(
-      h("p", { class: "leise kicker" }, g.status === "ready" ? "Geschrieben" : "Eine Welt entsteht"),
-      h("h1", {}, p?.title || "Noch ohne Namen"),
-      h("p", { class: "lead" }, p?.tagline || "Zuerst wird festgelegt, was für eine Welt das ist. Das dauert etwa eine Minute."));
+    const st = g.status;
+    els.head.replaceChildren(...[
+      h("p", { class: "leise kicker" }, st === "ready" ? "Geschrieben" : st === "paused" ? "Angehalten" : st === "failed" ? "Unterbrochen" : "Eine Welt entsteht"),
+      h("h1", {}, g.premise?.title || "Noch ohne Namen"),
+      !g.premise?.title && h("p", { class: "lead" }, "Zuerst wird festgelegt, was für eine Welt das ist. Ihren Namen siehst du, sobald er feststeht."),
+    ].filter(Boolean));
   }
 
-  // The names of what is written stay in the book: here only the counts are shown, so a
-  // player can still enter the world knowing next to nothing.
+  function drawTime() {
+    const span = (ms) => { const all = Math.round(ms / 1000); return `${Math.floor(all / 60)}:${String(all % 60).padStart(2, "0")}`; };
+    const done = STAGES.reduce((ms, stage) => ms + (g.stages[stage.id]?.state === "done" ? Number(g.stages[stage.id].ms) || 0 : 0), 0);
+    const running = g.status === "writing" && clock.started != null ? Date.now() - clock.started : 0;
+    const step = STAGES.indexOf(current()) + 1;
+    const text = g.status === "ready" || !step
+      ? `Alle ${STAGES.length} Schritte sind geschrieben${done ? `, in ${span(done)} Minuten` : ""}.`
+      : `Schritt ${step} von ${STAGES.length}${done + running > 0 ? `, Schreibzeit bisher ${clock.exact || g.status !== "writing" ? "" : "mehr als "}${span(done + running)}` : ""}.`;
+    if (els.time.textContent !== text) els.time.textContent = text;
+    clearInterval(ticker);
+    ticker = g.status === "writing" ? setInterval(drawTime, 1000) : null;
+  }
+
+  // The names of what is written stay in the book. Even the counts stay out of sight unless
+  // asked for, so a player can enter the world knowing next to nothing.
   function drawKinds() {
     const kinds = g.premise?.kinds || [];
     els.kinds.replaceChildren(...kinds.map((kind) => {
@@ -206,16 +238,25 @@ export function genesisPage(id) {
       item(g.traits, "Wert", "Werte"),
       item(g.rules, "Regel bekannt", "Regeln bekannt"),
       item(sealed.rules, "Regel versiegelt", "Regeln versiegelt"),
+      item(sealed.abilities, "Können versiegelt", "Können versiegelt"),
     ].filter(Boolean);
-    els.tally.replaceChildren(...parts.map((part) => h("span", {}, part)));
+    els.tally.replaceChildren(...(parts.length ? parts.map((part) => h("span", {}, part)) : [h("span", { class: "leise" }, "Noch ist nichts gezählt.")]));
+  }
+
+  function setNumbers(on, save) {
+    numbers = on;
+    toggle.setAttribute("aria-pressed", String(on));
+    els.numbers.hidden = !on;
+    drawStages();
+    if (save) { desk = { ...desk, zahlen: on }; saveDesk(id, desk).catch(() => {}); }
   }
 
   function drawActions() {
-    const again = async () => { try { await resumeWorld(id); g.status = "writing"; g.error = null; redraw(); listen(); } catch (err) { g.error = err; g.status = "failed"; drawActions(); } };
+    const again = async () => { try { await resumeWorld(id); g.status = "writing"; g.error = null; redraw(); listen(); } catch (err) { g.error = err; g.status = "failed"; drawHead(); drawActions(); } };
     const bin = async () => { if (await trashAfterAsking(id)) location.hash = "#/"; };
     const st = g.status;
     els.actions.replaceChildren(...[
-      st === "ready" && h("a", { class: "knopf haupt", href: `#/w/${id}` }, "Welt betreten"),
+      st === "ready" && h("a", { class: "knopf haupt", href: `#/w/${id}` }, "Zur Welt"),
       st === "writing" && h("button", { type: "button", class: "knopf", onclick: () => stopWorld(id).catch(() => {}) }, "Anhalten"),
       (st === "paused" || st === "failed") && h("button", { type: "button", class: "knopf haupt", onclick: again }, "Weiterschreiben"),
       (st === "paused" || st === "failed") && h("button", { type: "button", class: "knopf", onclick: bin }, "Weglegen"),
@@ -224,27 +265,57 @@ export function genesisPage(id) {
     els.note.append(h("span", {},
       st === "ready" ? "Was geschrieben ist, gilt. Versiegeltes kommt erst im Spiel ans Licht." :
       st === "failed" ? explain(g.error) :
-      st === "paused" ? "Angehalten. Fertige Abschnitte bleiben erhalten; der angefangene wird neu geschrieben." :
+      st === "paused" ? "Angehalten. Fertige Schritte bleiben erhalten; der angefangene wird neu geschrieben." :
       "Du kannst die Seite verlassen. Geschrieben wird weiter, solange Kodex läuft."));
   }
 
-  function redraw() { drawStages(); drawHead(); drawKinds(); drawTally(); drawActions(); }
+  function redraw() { drawStages(); drawHead(); drawTime(); drawKinds(); drawTally(); drawActions(); }
+
+  /** Writing has stopped before the end, by wish or by failure. */
+  function halt(status, error = null) {
+    g.status = status;
+    if (error) g.error = error;
+    source?.close();
+    scribe.pause(current()?.label);
+    drawStages(); drawHead(); drawTime(); drawActions();
+  }
 
   function apply(ev) {
     if (ev.t === "snapshot") {
       const w = ev.world;
       Object.assign(g, {
-        status: w.status, premise: w.premise, stages: w.stages || {}, error: w.error,
+        status: w.status, premise: w.premise, stages: w.stages || {}, error: w.error, chars: {},
         entries: (w.entries || []).filter((e) => !e.unwritten && e.known !== false),
         threads: (w.threads || []).length, events: (w.events || []).length, roles: (w.roles || []).length,
         traits: (w.traits || []).length, rules: (w.rules || []).length, sealed: { ...w.sealed },
         written: w.written?.kinds && typeof w.written.kinds === "object" ? w.written.kinds : null, fresh: [],
       });
       if (w.premise?.theme) setWorldTheme(w.premise.theme);
+      const running = STAGES.find((stage) => g.stages[stage.id]?.state === "writing");
+      if (g.status === "ready") scribe.finish("Geschrieben");
+      else if (g.status !== "writing") scribe.pause(current()?.label);
+      else {
+        // A step already under way was begun before this page looked: its time and its text so far are not known here.
+        clock.started = running ? Date.now() : null;
+        clock.exact = !running;
+        scribe.begin((running || current())?.label || "", !!running);
+      }
       return redraw();
     }
-    if (ev.t === "stage") { g.stages[ev.stage] = { state: ev.state === "start" ? "writing" : "done", ms: ev.ms }; return drawStages(); }
-    if (ev.t === "tick") { g.chars[ev.stage] = ev.chars; return drawStages(); }
+    if (ev.t === "stage") {
+      const start = ev.state === "start";
+      g.stages[ev.stage] = { state: start ? "writing" : "done", ms: ev.ms };
+      const stage = STAGES.find((x) => x.id === ev.stage);
+      if (start) { g.chars[ev.stage] = 0; clock.started = Date.now(); clock.exact = true; scribe.begin(stage?.label || ""); } else { clock.started = null; scribe.seal(); }
+      drawStages();
+      return drawTime();
+    }
+    if (ev.t === "tick") {
+      const before = g.chars[ev.stage];
+      g.chars[ev.stage] = ev.chars;
+      if (before != null) scribe.write(ev.chars - before);
+      return numbers ? drawStages() : undefined;
+    }
     if (ev.t === "premise") { g.premise = ev.premise; if (ev.premise?.theme) setWorldTheme(ev.premise.theme); drawHead(); return drawKinds(); }
     const more = (key) => { g.sealed[key] = (g.sealed[key] || 0) + 1; };
     if (ev.t === "truth") g.sealed.secrets = ev.secrets;
@@ -253,9 +324,9 @@ export function genesisPage(id) {
     else if (ev.t === "event") { if (ev.known) g.events++; else more("events"); }
     else if (ev.t === "role") g.roles++;
     else if (ev.t === "rules") { g.traits = Number(ev.traits) || 0; g.rules = Array.isArray(ev.known) ? ev.known.length : Number(ev.known) || 0; g.sealed.rules = Number(ev.sealed) || 0; }
-    else if (ev.t === "done") { g.status = "ready"; g.sealed = { ...g.sealed, ...ev.sealed }; source?.close(); return redraw(); }
-    else if (ev.t === "failed") { g.status = "failed"; g.error = ev; source?.close(); drawStages(); return drawActions(); }
-    else if (ev.t === "stopped") { g.status = "paused"; source?.close(); drawStages(); return drawActions(); }
+    else if (ev.t === "done") { g.status = "ready"; g.sealed = { ...g.sealed, ...ev.sealed }; source?.close(); scribe.finish("Geschrieben"); return redraw(); }
+    else if (ev.t === "failed") return halt("failed", ev);
+    else if (ev.t === "stopped") return halt("paused");
     else if (ev.t === "idle") { source?.close(); return; }
     drawTally();
   }
@@ -264,18 +335,20 @@ export function genesisPage(id) {
     source?.close();
     source = new EventSource(eventsUrl(id));
     source.onmessage = (msg) => { try { apply(JSON.parse(msg.data)); } catch { /* a line that cannot be read is skipped */ } };
-    source.onerror = () => { if (source.readyState === EventSource.CLOSED) return; source.close(); if (g.status === "writing") { g.status = "paused"; drawStages(); drawActions(); } };
+    source.onerror = () => { if (source.readyState === EventSource.CLOSED) return; if (g.status === "writing") halt("paused"); else source.close(); };
   }
 
   redraw();
   listen();
+  loadDesk(id).then((saved) => { desk = saved && typeof saved === "object" ? saved : {}; if (desk.zahlen === true) setNumbers(true, false); });
   return {
     title: "Eine Welt entsteht",
     view: {
       nodes: [h("div", { class: "inhalt", tabindex: "-1" }, h("div", { class: "genesis" },
-        h("aside", { class: "genesis-side", "aria-label": "Fortschritt" }, els.stages, els.actions, els.note),
-        h("div", { class: "genesis-main" }, els.head, els.tally, els.kinds)))],
-      leave: () => source?.close(),
+        h("aside", { class: "genesis-side", "aria-label": "Fortschritt" }, els.stages, els.time, els.actions, els.note,
+          h("div", { class: "genesis-switch" }, toggle, h("p", { class: "leise fine" }, "Zeigt, wie viel schon geschrieben ist, nie was. Wer wenig wissen will, lässt es aus."))),
+        h("div", { class: "genesis-main" }, els.head, scribe.el, els.numbers)))],
+      leave: () => { source?.close(); clearInterval(ticker); scribe.stop(); },
     },
   };
 }

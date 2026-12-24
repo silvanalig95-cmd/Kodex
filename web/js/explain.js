@@ -77,6 +77,33 @@ export function stateTip(book, x, entry = null) {
   };
 }
 
+const MODES = {
+  active: ["Aktives Können", "Es wirkt, wenn du es einsetzt. Sag in deinen Worten, was du damit tust: Es darf auch anders gebraucht werden, als es gedacht ist."],
+  passive: ["Passives Können", "Es wirkt von selbst, wann immer es passt. Einsetzen musst du es nicht."],
+};
+
+/** Something an entry can do. `entry` is who has it; without one it is an ability of the world. */
+export function abilityTip(book, a, entry = null) {
+  return () => {
+    const mode = MODES[a.mode] || MODES.active;
+    const rule = a.rule && book.rules.find((r) => r.id === a.rule && (r.known || book.full));
+    const uses = a.uses && (a.uses.left != null ? `noch ${a.uses.left} von ${a.uses.max}` : `${a.uses.max} Mal`);
+    return [
+      ...head(a.name, entry ? `${mode[0]} von ${entry.name}` : mode[0]),
+      a.text && para(rich(book, a.text)),
+      a.when && lead("Wann", rich(book, a.when)),
+      a.cost && lead("Kostet", `${a.cost.amount} `, term(a.cost.name, traitTip(book, a.cost.trait)), ". Das Programm zieht es ab, wenn du es einsetzt."),
+      a.price && lead("Preis", rich(book, a.price)),
+      uses && lead("Einsätze", uses, a.uses.per ? [". Sie kommen zurück: ", rich(book, a.uses.per)] : "."),
+      rule && lead("Läuft nach", term(rule.name, ruleTip(book, rule.id))),
+      a.who && lead("Wer es hat", rich(book, a.who)),
+      a.since != null && a.since !== "" && lead("Seit", typeof a.since === "number" ? `${unitOf(book)} ${a.since}` : String(a.since)),
+      a.source && lead("Woher", rich(book, a.source)),
+      para(h("span", { class: "leise" }, mode[1])),
+    ];
+  };
+}
+
 /** A rule of this world: when it applies, how it runs, how it can end. */
 export function ruleTip(book, id) {
   return () => {

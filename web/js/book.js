@@ -11,6 +11,13 @@ export const FORM_CLASS = { person: "p", place: "o", group: "f", thing: "g", bei
 
 export const LEVELS = ["Randvermerk", "Abschnitt", "Kapitel"];
 
+/** Something an entry can do: active or passive, with what it costs and how often it works. */
+function readAbility(x) {
+  const uses = x?.uses && Number(x.uses.max) > 0 ? { max: Number(x.uses.max), left: x.uses.left == null ? null : Math.max(0, Number(x.uses.left) || 0), per: x.uses.per || "" } : null;
+  const cost = x?.cost && x.cost.trait ? { trait: x.cost.trait, name: x.cost.name || x.cost.trait, amount: Number(x.cost.amount) || 0 } : null;
+  return { id: x.id, name: x.name || x.id || "", text: x.text || "", mode: x.mode === "passive" ? "passive" : "active", when: x.when || "", cost, price: x.price || "", uses, rule: x.rule || null, since: x.since ?? null, source: x.source || "", who: x.who || "" };
+}
+
 function readEntry(raw, world) {
   const traits = list(world.traits);
   const hidden = list(raw.hidden);
@@ -20,7 +27,7 @@ function readEntry(raw, world) {
     : Object.entries(raw.values || {}).map(([id, value]) => {
         const t = traits.find((x) => x.id === id);
         const b = raw.bounds?.[id];
-        return t ? { trait: id, name: t.name, form: t.form, value, min: b?.min ?? t.min, max: b?.max ?? t.max, sealed: hidden.includes(id) } : null;
+        return t ? { trait: id, name: t.name, form: t.form, value, min: b?.min ?? t.min, max: b?.max ?? t.max, sealed: hidden.includes(id), core: !!t.core } : null;
       }).filter(Boolean);
   const facts = list(raw.facts).map((f) => ({ id: f.id, text: f.text || "", status: f.status === "open" ? "open" : "fixed", source: f.source || null, known: f.known !== false }));
   return {
@@ -38,6 +45,7 @@ function readEntry(raw, world) {
     props: list(raw.props).map((p) => ({ name: p.name || "", text: p.text || "" })),
     states: list(raw.states).map((x) => ({ id: x.id, name: x.name || "", text: x.text || "", effect: x.effect || "", until: x.until || "",
       tone: ["harm", "help", "mark"].includes(x.tone) ? x.tone : "mark", grade: Math.min(3, Math.max(1, Math.round(Number(x.grade)) || 1)), since: x.since ?? null })),
+    abilities: list(raw.abilities).map(readAbility),
     open: list(raw.open).map(String).filter(Boolean),
     holder: raw.holder || null,
     history: list(raw.history).map((x) => ({ unit: x.unit ?? null, text: x.text || "", known: x.known !== false })),
@@ -64,6 +72,7 @@ export function readBook(world) {
     threads: list(world.threads).map((t) => ({ ...t, known: t.known !== false })),
     roles: list(world.roles),
     annals: list(world.annals),
+    abilities: list(world.abilities).map(readAbility),
     written: world.written && typeof world.written === "object" ? world.written : null,
     sealed: world.sealed || {},
     truth: world.truth || null,
@@ -90,6 +99,7 @@ export function partsOf(e) {
   return [
     ["Werte", e.values.length + e.props.length],
     ["Zustand", e.states.length],
+    ["Können", e.abilities.length],
     ["Bekannt", knownCount(e)],
     ["Offene Fragen", e.open.length],
     ["Verlauf", e.history.length],
@@ -107,6 +117,14 @@ export function levelOf(e) {
   return known >= 3 ? 1 : 0;
 }
 
+/** Why an ability cannot be used right now, in a word or two; "" if it can. Its uses are spent, or its holder lacks the supply it costs. */
+export function spent(e, a) {
+  if (a.uses && a.uses.left != null && a.uses.left <= 0) return "verbraucht";
+  if (!a.cost || !e) return "";
+  const have = e.values.find((v) => v.trait === a.cost.trait);
+  return have && typeof have.value === "number" && have.value < a.cost.amount ? `zu wenig ${a.cost.name}` : "";
+}
+
 export const entriesOfForm = (book, form) => book.entries.filter((e) => formOf(book, e) === form);
 
 /** What the figure carries: things whose holder is the figure. */
@@ -120,7 +138,7 @@ export const searchText = (e) => `${e.name} ${plainText(e.summary)}`.toLowerCase
 
 // ---- What changed between two states of a world --------------------------------------------
 
-const weight = (e) => e.facts.length + e.values.length + e.props.length + e.states.length + e.history.length + (e.unwritten ? 0 : 1);
+const weight = (e) => e.facts.length + e.values.length + e.props.length + e.states.length + e.abilities.length + e.history.length + (e.unwritten ? 0 : 1);
 
 /**
  * Compares the world before and after a turn: `{ entries: [ids that are new or grew], menus: { kodex: 2, ... } }`.

@@ -4,9 +4,9 @@
 // Nothing here can take a step back: there is no undo, no second try and no second roll.
 
 import { explain } from "./api.js";
-import { ruleTip, stateTip, traitByName, traitTip, wordTip } from "./explain.js";
+import { abilityTip, ruleTip, stateTip, traitByName, traitTip, wordTip } from "./explain.js";
 import { hint, term } from "./peek.js";
-import { formClass, formOf, iconOf, linkedEntries } from "./book.js";
+import { formClass, formOf, iconOf, linkedEntries, spent } from "./book.js";
 import { glyph, h, paragraphs, plural, swiss } from "./dom.js";
 import { act, answer, continueGame, DIFFICULTY, KNOWLEDGE, loadSheet, startGame } from "./game.js";
 import { rich } from "./links.js";
@@ -119,7 +119,11 @@ export function createStory(ctx) {
         p.tagline && h("p", { class: "lead" }, p.tagline)), true),
       again
         ? once("cover-again", () => h("p", { class: "tx" }, "Die Welt bleibt, wie deine frühere Figur sie zurückgelassen hat, und ihre Zeit läuft weiter. Der Kodex beginnt neu mit dem, was die neue Figur weiss."), true)
-        : once("cover-pitch", () => h("div", { class: "tell" }, paragraphs(p.pitch, (t) => rich(book, t)))),
+        // The long text names more than a newcomer knows: it opens only on request, and the world remembers that.
+        : once(`cover-pitch:${!!ctx.blurb?.()}`, () => (!p.pitch ? h("div", { hidden: true })
+          : ctx.blurb?.()
+            ? h("div", { class: "tell blurb" }, paragraphs(p.pitch, (t) => rich(book, t)), h("p", {}, h("button", { type: "button", class: "knopf small", onclick: () => ctx.setBlurb(false) }, "Klappentext zuklappen")))
+            : h("p", { class: "blurb" }, h("button", { type: "button", class: "knopf small", onclick: () => ctx.setBlurb(true) }, "Klappentext lesen"), h("span", { class: "leise" }, " Er verrät mehr über die Welt, als eine fremde Figur am Anfang weiss.")))),
       once("cover-roles", () => h("fieldset", { class: "picks" },
         h("legend", {}, "Wer bist du?"),
         book.roles.map((r) => choice("role", r.id, start.role === r.id, pickRole, h("strong", {}, r.name), h("span", { class: "pick-text" }, plainText(r.text)))),
@@ -257,6 +261,7 @@ export function createStory(ctx) {
     event: () => ["Chronik zeigen", () => ctx.open("chronik")],
     thread: () => ["Aufgaben zeigen", () => ctx.open("aufgaben")],
     state: (id) => ["Eintrag zeigen", () => ctx.open(`eintrag:${id}`)],
+    ability: (id) => ["Eintrag zeigen", () => ctx.open(`eintrag:${id}`)],
   };
 
   function itemEl(book, item, live) {
@@ -264,7 +269,7 @@ export function createStory(ctx) {
     if (item.t === "no") return h("div", { class: "nein" }, h("b", {}, item.kind === "not-yours" ? "Das liegt nicht in deiner Hand." : "Das geht nicht."), h("span", {}, rich(book, item.text)));
     if (item.t === "table") return showTable(item, { ...showCtx(book), live });
     if (item.t === "note") {
-      const needsEntry = ["place", "entry", "value", "state"].includes(item.kind);
+      const needsEntry = ["place", "entry", "value", "state", "ability"].includes(item.kind);
       // The map only for what lies on it: anything else called a place opens as an entry.
       const noted = book.byId.get(item.entry);
       const carried = noted && book.figure && noted.holder === book.figure.id;
@@ -274,7 +279,8 @@ export function createStory(ctx) {
       const rule = item.kind === "rule" && (knownRule(book, item.rule) || book.rules.find((r) => (r.known || book.full) && item.text.endsWith(r.name)));
       const trait = item.kind === "value" && (book.traits.find((t) => t.id === item.trait) || book.traits.find((t) => item.text.includes(t.name)));
       const state = item.kind === "state" && noted?.states.find((x) => item.text.endsWith(x.name));
-      const about = rule ? ruleTip(book, rule.id) : trait ? traitTip(book, trait.id) : state ? stateTip(book, state, noted) : null;
+      const can = item.kind === "ability" && noted?.abilities.find((a) => a.id === item.ability || item.text.includes(a.name));
+      const about = rule ? ruleTip(book, rule.id) : trait ? traitTip(book, trait.id) : state ? stateTip(book, state, noted) : can ? abilityTip(book, can, noted) : null;
       const words = h("span", {}, rich(book, item.text));
       return h("div", { class: "hinweis" }, h("span", {}, item.kind === "state" && h("span", { class: "leise" }, "Zustand: "), about ? hint(words, about) : words), target && h("button", { type: "button", class: "knopf", onclick: target[1] }, target[0]));
     }
@@ -328,16 +334,34 @@ export function createStory(ctx) {
 
   // ---- What the player can do next -----------------------------------------------------------
 
+  /** An ability goes into the field as the start of a sentence. It is never sent by itself. */
+  function useAbility(a) {
+    if (field.disabled) return;
+    field.value = `Ich setze ${a.name} ein: `;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  }
+
   /** How the figure stands, in one line above the field. */
   function standing(book) {
     const f = book.figure;
     if (!f) return null;
     // Numbers fit in a line; what a value says in words stands in the figure's own entry.
     const amount = (v) => (v.form === "stufe" || v.max == null ? String(v.value) : `${v.value}/${v.max}`);
+    // A figure may have dozens of values. The line shows the world's few own ones; the rest stands in the entry.
+    const open = f.values.filter((v) => !v.sealed);
+    const numbers = open.filter((v) => typeof v.value === "number");
+    const core = numbers.filter((v) => v.core);
+    const shown = core.length ? core : numbers.length > 6 ? numbers.slice(0, 5) : numbers;
+    const more = open.length - shown.length;
     return h("div", { class: "stand" },
       h("button", { type: "button", class: `name ${formClass(book, f)}`, "data-e": f.id, title: "Deine Figur" }, h("strong", {}, f.name)),
-      f.values.filter((v) => !v.sealed && typeof v.value === "number").map((v) => hint(h("span", { class: "stand-value" }, h("span", { class: "leise" }, `${v.name} `), h("b", {}, amount(v))), traitTip(book, v.trait, { value: v, entry: f }))),
-      f.states.map((x) => hint(h("span", { class: `stand-state ${x.tone}` }, x.name), stateTip(book, x, f))));
+      shown.map((v) => hint(h("span", { class: "stand-value" }, h("span", { class: "leise" }, `${v.name} `), h("b", {}, amount(v))), traitTip(book, v.trait, { value: v, entry: f }))),
+      f.states.map((x) => hint(h("span", { class: `stand-state ${x.tone}` }, x.name), stateTip(book, x, f))),
+      // What the figure can do by its own will, ready to be put into words: the player finishes the sentence.
+      f.abilities.filter((a) => a.mode === "active").slice(0, 3).map((a) => hint(h("button", { type: "button", class: `stand-can ${spent(f, a) ? "spent" : ""}`, onclick: () => useAbility(a) },
+        a.name, a.uses && a.uses.left != null && h("span", { class: "leise" }, ` ${a.uses.left}/${a.uses.max}`)), abilityTip(book, a, f))),
+      more > 0 && h("button", { type: "button", class: "stand-more", "data-e": f.id, "aria-label": `${plural(more, "weiterer Wert", "weitere Werte")}: Eintrag der Figur öffnen` }, `+ ${plural(more, "Wert", "Werte")}`));
   }
 
   function askPanel(book, ask) {

@@ -20,6 +20,7 @@ const worldPath = (id) => `/api/worlds/${encodeURIComponent(id)}`;
 export const loadWorld = (id, full = false) => api(`${worldPath(id)}${full ? "?view=full" : ""}`);
 export const loadDesk = (id) => api(`${worldPath(id)}/desk`).catch(() => ({}));
 export const saveDesk = (id, desk) => send(`${worldPath(id)}/desk`, desk, "PUT");
+export const saveStyle = (id, style) => send(`${worldPath(id)}/style`, { style }, "PUT");
 export const trashWorld = (id) => api(worldPath(id), { method: "DELETE" });
 export const resumeWorld = (id) => send(`${worldPath(id)}/resume`);
 export const stopWorld = (id) => send(`${worldPath(id)}/stop`);

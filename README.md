@@ -42,6 +42,12 @@ wird. Wählbar ist ausserdem die Regelbasis:
   Fertigkeiten, Proben mit einem zwanzigseitigen Würfel, Kampf in Runden, Rast, Aufstieg), in den
   Worten der Welt und um ihre eigenen Verfahren ergänzt.
 
+Und der **Erzählstil** (freiwillig): ein paar Worte dazu, wie die Welt erzählt sein soll, etwa
+„nüchtern und knapp", „altertümlich, wie eine Chronik" oder „im Stil von …" mit einem Autor. Bei
+einem Autor wird die Art zu erzählen getroffen, übernommen wird nichts. Der Stil prägt den Ton, in
+dem die Welt geschrieben wird, und lässt sich später ändern; er gilt dann ab dem nächsten Zug, und
+was schon geschrieben ist, bleibt, wie es ist.
+
 Geschrieben wird in sechs Schritten:
 
 1. **Prämisse:** Was für eine Welt das ist, wie gross, in welcher Zeit, was Abwarten kostet. Hier
@@ -53,10 +59,12 @@ Geschrieben wird in sechs Schritten:
    entweder bekannt oder versiegelt sind und entweder feststehen oder sich im Spiel ändern können.
 5. **Kalender und Einstiege:** was in der ersten Zeit geschieht, ob du dabei bist oder nicht, und
    drei Vorschläge, wer du sein könntest: ein Fremder, jemand Ortskundiges, jemand von hier.
-6. **Spielweise:** die Werte dieser Welt und die Verfahren, nach denen sich entscheidet, was
-   ungewiss oder umkämpft ist.
+6. **Spielweise:** die Werte dieser Welt, die Verfahren, nach denen sich entscheidet, was
+   ungewiss oder umkämpft ist, und, wenn es in dieser Welt so etwas gibt, das Können, das man in
+   ihr lernen oder bekommen kann.
 
-Versiegeltes wird beim Schreiben nur gezählt, nicht gezeigt. In den Proben brauchten die ersten
+Während geschrieben wird, zeigt die Seite nur, dass und woran geschrieben wird; Zahlen zum Stand
+gibt es auf Wunsch. Inhalte erreichen die Seite beim Schreiben nicht. In den Proben brauchten die ersten
 fünf Schritte gut fünf bis knapp sechs Minuten, die Spielweise weitere zwei. Anhalten und später weiterschreiben geht; fertige Schritte bleiben. Welten aus
 einer älteren Fassung bekommen ihre Spielweise mit „Weiterschreiben".
 
@@ -98,13 +106,26 @@ Was sonst gilt:
 - **Neues entsteht im Spiel.** Werte, Arten von Einträgen, Orte und Verfahren können dazukommen,
   sich ändern oder ausser Kraft treten. Fehlt für etwas ein Verfahren, wird es geschrieben (etwa
   eine halbe Minute Pause) und gilt von da an für alle.
+- **Können.** Was jemand Besonderes kann (Zauber, Gaben, Kniffe eines Handwerks, Eingriffe am
+  Körper), steht auf seinem Blatt: aktiv oder passiv, mit dem, was es bewirkt, was es kostet und
+  wie oft es geht. Ob es so etwas gibt und wie man dazu kommt, bestimmt die Welt; manche hat
+  keines. Können wird gelernt, verändert sich und geht verloren. Einsetzen darfst du es frei und
+  einfallsreich; das Programm zieht die Kosten ab und zählt die Einsätze, und wenn sie nicht
+  reichen, geht es nicht. Was andere können, erfährst du erst im Spiel.
+- **Alles erklärt sich.** Werte, Zustände, Können, Verfahren und die Zeichen des Programms zeigen
+  beim Überfahren, beim Antippen und mit der Tastatur, was sie bedeuten und was sie bewirken.
 - **Enden.** Eine Geschichte endet, wenn die Welt es hergibt: Tod, Scheitern, Abschied, oder weil
   ihre Fäden zu Ende gebracht sind. Danach zeigt eine Bilanz, wie lange die Figur durchgehalten und
   wie viel sie herausgefunden hat. Die Welt bleibt, wie sie nun ist, und eine neue Figur kann in
   ihr beginnen. Sie weiss nichts von dem, was die frühere erfahren hat.
 - **Darstellung am Spieltisch.** Würfel, Ziehungen, Wahlen, Gebote und Vergleiche haben eine eigene
   Darstellung. Verfahren tragen ein Stichwort für ihr Aussehen; fehlt dafür eine Darstellung, zeigt
-  die Seite das Ergebnis schlicht und merkt den Wunsch in `saves/wishes.json` vor.
+  die Seite das Ergebnis schlicht und merkt den Wunsch vor.
+- **Das Buch der fehlenden Bausteine.** `saves/wishes.json` hält fest, was im Spiel gefehlt hat:
+  Darstellungen, die die Seite nicht hatte, und alles, wonach der Erzähler gegriffen hat, ohne dass
+  das Programm es kannte oder annahm (eine unbekannte Folge, eine Frage an den Spieltisch, die es
+  nicht stellen konnte, eine abgelehnte Folge), jeweils mit einem Beispiel und wie oft. Aus dieser
+  Liste wird das Programm erweitert.
 
 ## Spielstände
 
