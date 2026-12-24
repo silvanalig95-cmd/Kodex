@@ -33,7 +33,9 @@ export function premisePrompt({ seed, others }) {
     ? `Das Programm hat diese Zutaten ausgelost. Verarbeite jede so, dass sie die Welt trägt und nicht bloß schmückt. Du darfst sie frei deuten und verwandeln, aber keine weglassen.${seed.text ? " Im Zweifel geht der Anstoß vor." : ""}\n${seed.ingredients.map((i) => `- ${i.category}: ${i.text}`).join("\n")}`
     : "Keine. Du hast freie Hand.";
   const existing = others.length
-    ? `Die neue Welt muss sich von ihnen deutlich unterscheiden: in Schauplatz, Maßstab, Art des Drucks, Ton und in den Arten ihrer Einträge.\n${others.map((o) => `- ${o.title}: ${o.tagline} (Raum: ${o.scale?.space || "?"}; Zeit: ${o.scale?.time || "?"}; Druck: ${o.pressure || "?"})`).join("\n")}`
+    ? `Die neue Welt muss sich von ihnen deutlich unterscheiden: in Schauplatz, Maßstab, Art des Drucks und Ton. Auch ihr Vokabular ist verbraucht: Keine Art und kein Wert der neuen Welt trägt einen Namen, der unten schon vorkommt, und wo es geht, misst die neue Welt etwas anderes.\n${others
+        .map((o) => `- ${o.title}: ${o.tagline} (Raum: ${o.scale?.space || "?"}; Zeit: ${o.scale?.time || "?"}; Druck: ${o.pressure || "?"}; Arten: ${(o.kindNames || []).join(", ") || "?"}; Werte: ${(o.statNames || []).join(", ") || "?"})`)
+        .join("\n")}`
     : "Noch keine.";
 
   return `# Aufgabe: die Prämisse

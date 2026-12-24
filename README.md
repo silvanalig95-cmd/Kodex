@@ -45,7 +45,7 @@ wird in fünf Schritten:
    drei Vorschläge, wer du sein könntest.
 
 Du kannst dabei zusehen. Versiegeltes wird nur gezählt, nicht gezeigt. Das Schreiben dauerte in
-drei Proben 5½ bis 6 Minuten. Anhalten und später weiterschreiben geht; fertige Schritte bleiben.
+drei Proben zwischen gut fünf und knapp sechs Minuten. Anhalten und später weiterschreiben geht; fertige Schritte bleiben.
 
 Im Kodex siehst du, was zu Beginn bekannt ist. „Hinter den Vorhang schauen" zeigt alles, auch die
 Wahrheit. Das ist zum Prüfen gedacht, nicht zum Spielen.

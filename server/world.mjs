@@ -362,6 +362,8 @@ export function summaryOf(world) {
     scale: world.premise?.scale || null,
     pressure: world.premise?.pressure?.name || null,
     sigils: (world.premise?.kinds || []).map((k) => ({ icon: k.icon, pigment: k.pigment })),
+    kindNames: (world.premise?.kinds || []).map((k) => k.plural),
+    statNames: (world.premise?.stats || []).map((s) => s.name),
     ingredients: world.seed.ingredients.map((i) => i.text),
     known: world.entries.filter((e) => e.known && !e.unwritten).length,
     sealed: Object.values(sealedCounts(world)).reduce((a, b) => a + b, 0) - (world.truth?.secrets.length || 0),
