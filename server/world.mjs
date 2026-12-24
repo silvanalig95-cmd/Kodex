@@ -34,7 +34,6 @@ const int = (value, min, max, fallback) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 const list = (value) => (Array.isArray(value) ? value : []);
-const titled = (id) => id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 
 /** What the world builder got wrong, in words it can act on when asked again. */
 export class ShapeError extends Error {}
@@ -262,7 +261,16 @@ function* texts(world) {
   for (const role of world.roles) yield { known: true, get: () => role.text, set: (v) => { role.text = v; } };
 }
 
-/** Entries that texts link to but nobody has written yet: `[{ id, name, known }]`. */
+/** A readable name for an id, spelled as the texts that mention it spell its words. */
+function nameFromId(id, mentions) {
+  const words = new Map(mentions.flatMap((m) => m.split(/[^\p{L}\p{N}]+/u)).filter(Boolean).map((word) => [slug(word), word]));
+  return id.split("-").map((token) => words.get(token) || token).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+}
+
+/**
+ * Entries that texts link to but nobody has written yet: `[{ id, name, known, mentions }]`.
+ * `mentions` are the words the texts use for them; `name` is only a stand-in made from the id.
+ */
 export function pendingRefs(world) {
   const pending = new Map();
   for (const t of texts(world)) {
@@ -270,12 +278,13 @@ export function pendingRefs(world) {
       if (!part.ref || findEntry(world, part.ref, part.text)) continue;
       const id = slug(part.ref);
       if (!id) continue;
-      const item = pending.get(id) || { id, name: slug(part.text) === id ? part.text : titled(id), known: false };
+      const item = pending.get(id) || { id, known: false, mentions: [] };
       item.known ||= t.known;
+      if (part.text !== part.ref && !item.mentions.includes(part.text)) item.mentions.push(part.text);
       pending.set(id, item);
     }
   }
-  return [...pending.values()];
+  return [...pending.values()].map((item) => ({ ...item, name: nameFromId(item.id, item.mentions) }));
 }
 
 /**

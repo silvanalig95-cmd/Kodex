@@ -150,7 +150,9 @@ Nur die Zeilen, eine pro Eintrag.`;
 
 export function peoplePrompt(world, kinds, pending) {
   const owed = pending.length
-    ? `\n## Schon erwähnt, noch ungeschrieben\nAuf diese Einträge wird bereits verwiesen. Schreibe jeden, der zu deinen Arten gehört, mit genau dieser id:\n${pending.map((p) => `- ${p.id} („${p.name}“)`).join("\n")}\n`
+    ? `\n## Schon erwähnt, noch ungeschrieben\nAuf diese Einträge wird bereits verwiesen. Schreibe jeden, der zu deinen Arten gehört, mit genau dieser id und gib ihm einen richtigen Namen nach den Namensregeln. In Klammern steht, wie die Texte ihn bisher nennen.\n${pending
+        .map((p) => `- ${p.id}${p.mentions.length ? ` (${p.mentions.slice(0, 4).map((m) => `„${m}“`).join(", ")})` : ""}`)
+        .join("\n")}\n`
     : "";
   return `# Aufgabe: Leute und Bünde
 

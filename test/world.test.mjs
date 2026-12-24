@@ -155,7 +155,9 @@ test("a world is written, and the player sees only what is known", async () => {
   assert.equal(house.sealedFacts, 1);
   assert.equal(house.facts[1].text, "Vom Dach sieht man etwas.", "a link to a sealed entry is shown as plain words");
   assert.equal(world.entries.find((e) => e.id === "anna-vogt").facts[0].text, "Sie wohnt im [[das-rote-haus|roten Haus]].", "links follow the entry to its new id");
-  assert.ok(world.entries.find((e) => e.id === "der-alte-brunnen").unwritten, "a link nobody answered becomes an unwritten entry");
+  const well = world.entries.find((e) => e.id === "der-alte-brunnen");
+  assert.ok(well.unwritten, "a link nobody answered becomes an unwritten entry");
+  assert.equal(well.name, "Der Alte Brunnen");
 
   assert.deepEqual(world.events.map((e) => e.title), ["Die Flut kommt"]);
   assert.deepEqual(world.threads.map((t) => t.title), ["Die Flut"]);
