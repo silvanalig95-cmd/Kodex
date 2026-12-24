@@ -220,7 +220,7 @@ Nur die Zeilen: erst die Ereignisse, dann die Einstiege.`;
 // ---- How the world is played -------------------------------------------------------------
 
 const CLASSIC_PREMISE = `## Regelbasis: vertraut
-Gespielt wird auf einem vertrauten Gerüst, wie man es von Rollenspielen am Tisch kennt: Eigenschaften, Fertigkeiten, Proben mit einem zwanzigseitigen Würfel, Kampf in Runden, Erfahrung. Baue die Welt so, dass Wagnis, Erkundung und Auseinandersetzung darin Platz haben. Unter den Werten der Spielfigur ist einer, der körperlichen Schaden aufnimmt (in den Worten der Welt, von 0 bis höchstens 20, bei 0 ist die Figur ausser Gefecht). Eigenschaften und Fertigkeiten kommen später dazu und gehören hier nicht hinein.
+Gespielt wird auf einem vertrauten Gerüst, wie man es von Rollenspielen am Tisch kennt: Eigenschaften, Fertigkeiten, Proben mit einem zwanzigseitigen Würfel, Kampf in Runden, Erfahrung. Baue die Welt so, dass Wagnis, Erkundung und Auseinandersetzung darin Platz haben. Unter den Werten der Spielfigur ist einer, der körperlichen Schaden aufnimmt (in den Worten der Welt, von 0 bis höchstens 20). Bei 0 liegt die Figur am Boden und kann nichts mehr tun; der Text dieses Wertes sagt, wann das ihr Tod ist (allein an einem tödlichen Ort, vor einem Gegner, der töten will) und wann sie davonkommt (jemand holt sie heraus, der Gegner will sie lebend). Eine Rettung, die immer greift, gibt es nicht. Eigenschaften und Fertigkeiten kommen später dazu und gehören hier nicht hinein.
 
 `;
 
@@ -245,7 +245,7 @@ Diese Welt wird auf einem vertrauten Gerüst gespielt. Übernimm es vollständig
 - Stufe der Figur: eine Stufe von 1 bis 10, Start 1. Erfahrung: eine Leiste von 0 bis 10, Start 0.
 - Abwehr: eine Stufe von 8 bis 18, die jede Figur und jedes Wesen hat, das kämpfen kann; Start 11.
 - Verfahren „Probe" (allgemein, bekannt): 1W20 + Eigenschaft + passende Fertigkeit gegen eine Schwierigkeit: 8 leicht, 12 mittel, 16 schwer, 20 kaum zu schaffen. Bei Vorteil werden zwei W20 geworfen und der höhere zählt, bei Nachteil der niedrigere. Eine gewürfelte 1 misslingt immer und kostet etwas, eine gewürfelte 20 gelingt immer und bringt etwas dazu.
-- Verfahren „Kampf" (allgemein, bekannt): in Runden. Wer zuerst handelt, entscheidet 1W20 + Gewandtheit. Angriff: 1W20 + Eigenschaft + Fertigkeit gegen die Abwehr des Ziels. Ein Treffer kostet das Ziel Schadenswürfel nach Waffe (1W4 bis 1W12, dazu die Körperkraft bei Hieb und Stoss) von dem Wert, der Schaden aufnimmt. Bei 0 ist eine Figur ausser Gefecht. Vor jeder Runde kann die Spielfigur aufgeben oder fliehen.
+- Verfahren „Kampf" (allgemein, bekannt): in Runden. Wer zuerst handelt, entscheidet 1W20 + Gewandtheit. Angriff: 1W20 + Eigenschaft + Fertigkeit gegen die Abwehr des Ziels. Ein Treffer kostet das Ziel Schadenswürfel nach Waffe (1W4 bis 1W12, dazu die Körperkraft bei Hieb und Stoss) von dem Wert, der Schaden aufnimmt. Bei 0 liegt eine Figur am Boden; was dann geschieht, steht unter den Ausgängen, und einer davon ist der Tod der Spielfigur. Vor jeder Runde kann die Spielfigur aufgeben oder fliehen.
 - Verfahren „Rast" (allgemein, bekannt): was eine kurze und was eine lange Rast zurückgibt und was sie in dieser Welt kostet (Zeit, Vorräte, Sicherheit).
 - Verfahren „Aufstieg" (allgemein, bekannt): wofür es Erfahrung gibt; bei voller Leiste steigt die Stufe, die Leiste fällt auf 0, und eine Fertigkeit oder der Schadenswert wächst.
 Diese vier sind die Spielregeln selbst und tragen alle "general": true; wer spielt, kennt sie von Anfang an.
@@ -292,6 +292,7 @@ ${world.entries.filter((e) => !e.unwritten).map((e) => `${e.name} (${e.kind})`).
 ## Regeln für Verfahren
 - Jedes nennt, wann es gilt, den genauen Ablauf und jeden möglichen Ausgang mit seinen Folgen für Werte, Zeit oder Lage.
 - Jeder Ausgang verändert etwas. „Nichts geschieht" ist kein Ausgang.
+- Diese Welt kann eine Spielfigur töten oder ihre Geschichte anders beenden. Wo ein Verfahren oder ein Wert das kann, steht es als eigener Ausgang ausdrücklich da („… und die Geschichte dieser Figur endet"), mit der Bedingung, unter der es so kommt. Kein Verfahren fängt jeden Sturz auf: Wer am Boden liegt, wird nur gerettet, wenn in der Lage jemand oder etwas da ist, das ihn rettet, und das hat seinen Preis.
 - Wo die Spielfigur vor einem Wagnis zurücktreten kann, steht das im Ablauf.
 - "known": true heisst, dass in dieser Welt jeder weiss, wie das geht. false heisst, dass die Spielfigur es erst erleben oder erfahren muss; höchstens zwei Verfahren sind versiegelt, und nur, wenn sie zu einem Geheimnis gehören.
 - Namen in den Worten der Welt, nicht „Probe" oder „Kampf", wenn die Welt eigene Wörter hat.

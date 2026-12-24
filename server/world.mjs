@@ -408,6 +408,13 @@ export function sealedCounts(world) {
   };
 }
 
+/** How much is written at all, known or not: numbers only, for watching a world being written. */
+export function writtenCounts(world) {
+  const kinds = {};
+  for (const e of world.entries) if (!e.unwritten && !e.figure && e.kind) kinds[e.kind] = (kinds[e.kind] || 0) + 1;
+  return { kinds, entries: Object.values(kinds).reduce((a, n) => a + n, 0), events: world.events.length, threads: world.threads.length, rules: (world.rules || []).length, traits: (world.traits || []).length };
+}
+
 const stagesView = (world) => Object.fromEntries(Object.entries(world.stages).map(([id, s]) => [id, { state: s.state, ms: s.ms ?? null }]));
 
 /** The game in progress, as the page shows it. */
@@ -504,12 +511,13 @@ export function playerView(world, { common = false } = {}) {
         holder: e.holder && knownIds.has(e.holder) ? e.holder : null,
         history: (e.history || []).filter((h) => h.known).map((h) => ({ unit: h.unit, text: open(h.text) })),
       })),
-    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text }) => ({ id, name, form, min, max, text })),
-    rules: (world.rules || []).filter((r) => r.known && (!blank || r.general)).map((r) => ({ id: r.id, name: r.name, general: r.general, when: r.when, how: r.how, outcomes: r.outcomes, status: r.status, look: r.look || null })),
+    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text, who }) => ({ id, name, form, min, max, text, who: who || "" })),
+    rules: (world.rules || []).filter((r) => r.known && (!blank || r.general)).map((r) => ({ id: r.id, name: r.name, general: r.general, when: r.when, uses: r.uses || [], how: r.how, outcomes: r.outcomes, status: r.status, look: r.look || null })),
     events: world.events.filter((e) => e.known && !blank).map((e) => ({ id: e.id, when: e.when, title: e.title, text: open(e.text), status: e.status, done: e.done ? { unit: e.done.unit } : null })),
     threads: world.threads.filter((t) => t.known && !blank).map((t) => ({ id: t.id, title: t.title, question: t.question, stakes: t.stakes, closed: t.closed || null })),
     roles: world.roles.map((r) => ({ ...r, text: open(r.text), place: knownIds.has(r.place) ? r.place : null })),
     sealed: sealedCounts(world),
+    written: writtenCounts(world),
     game: gameView(world, open),
     // Earlier figures in this world and what became of them.
     annals: (world.annals || []).map((a) => ({ name: a.name, from: a.from, until: a.until, kind: a.kind, end: open(a.end), tally: a.tally })),

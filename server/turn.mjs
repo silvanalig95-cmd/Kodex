@@ -24,7 +24,11 @@ export const PLAYERS = {
 };
 
 const MAX_STEPS = 8; // narrator steps per request of the player
-const FRESH_AFTER = 24000; // characters of changes after which the world is written out anew
+// Characters of changes after which the world is written out anew. Every step sends the
+// changes afresh, while writing the world out anew costs once about as much as ten steps
+// carrying them. Estimated from one real game, the two balance at ten to fifteen thousand
+// characters; the saving against a far higher mark is small.
+const FRESH_AFTER = 12000;
 
 export class PlayError extends Error {
   constructor(code, message) {
