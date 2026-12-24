@@ -6,7 +6,7 @@
 // is used: an ANTHROPIC_API_KEY in the environment is deliberately not passed on, so a
 // request can never be billed to an API account by accident.
 //
-// Start:  node server/kodex-server.mjs      (or: npm start)
+// Start:  node server/kodex-server.mjs      (or: npm start; add --open to open the browser)
 // Options (environment variables):
 //   PORT           port to listen on (default 5633)
 //   KODEX_MODEL    default model: sonnet, opus or haiku (default sonnet)
@@ -251,7 +251,14 @@ server.on("error", (err) => {
   process.exit(1);
 });
 
+/** Opens the page in the default browser. If that fails, you open it yourself. */
+function openBrowser(url) {
+  const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+  spawn(cmd, args, { stdio: "ignore", detached: true, windowsHide: true }).on("error", () => {}).unref();
+}
+
 server.listen(PORT, HOST, () => {
+  if (process.argv.includes("--open")) openBrowser(`http://localhost:${PORT}`);
   console.log(`\n  Kodex läuft:  http://localhost:${PORT}\n`);
   console.log(cli ? `  Erzähler:     ${cli.version}, Modell ${MODEL}, über dein Claude-Konto` : "  Erzähler:     Claude Code wurde nicht gefunden. Installiere es und melde dich mit `claude` an.");
   console.log("  Beenden:      Strg+C\n");
