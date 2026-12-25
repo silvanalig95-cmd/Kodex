@@ -6,7 +6,7 @@
 import { explain } from "./api.js";
 import { abilityTip, ruleTip, stateTip, traitByName, traitTip, wordTip } from "./explain.js";
 import { hint, term } from "./peek.js";
-import { formClass, formOf, iconOf, linkedEntries, signOf, spent } from "./book.js";
+import { formClass, formOf, iconOf, linkedEntries, signOf, spent, trailOf } from "./book.js";
 import { glyph, h, paragraphs, plural } from "./dom.js";
 import { act, answer, continueGame, DIFFICULTY, KNOWLEDGE, loadSheet, startGame } from "./game.js";
 import { rich } from "./links.js";
@@ -407,14 +407,22 @@ export function createStory(ctx) {
     const core = numbers.filter((v) => v.core);
     const shown = core.length ? core : numbers.length > 6 ? numbers.slice(0, 5) : numbers;
     const more = open.length - shown.length;
+    // What sinks or rises by itself says so with a small arrow.
+    const flowing = (v) => v.flow && h("span", { class: "fluss", role: "img", "aria-label": v.flow.by < 0 ? "sinkt von selbst" : "steigt von selbst" }, v.flow.by < 0 ? "↓" : "↑");
+    // The stores of the place the figure is in, and of the places around it: the air of a ship, the grain of a camp.
+    const here = book.game?.place ? book.byId.get(book.game.place) : null;
+    const stores = (here ? [here, ...trailOf(book, here)] : []).map((x) => ({ x, values: x.values.filter((v) => !v.sealed && typeof v.value === "number").slice(0, 3) })).filter((s) => s.values.length).slice(0, 2);
     return h("div", { class: "stand" },
       h("button", { type: "button", class: `name ${formClass(book, f)}`, "data-e": f.id, title: "Deine Figur" }, h("strong", {}, f.name)),
-      shown.map((v) => { const n = signOf({ icon: traitOf(v)?.icon, name: v.name, text: traitOf(v)?.text }); return hint(h("span", { class: "stand-value" }, n && glyph(n, "klein zeichen"), h("span", { class: "leise" }, `${v.name} `), h("b", {}, amount(v))), traitTip(book, v.trait, { value: v, entry: f })); }),
+      shown.map((v) => { const n = signOf({ icon: traitOf(v)?.icon, name: v.name, text: traitOf(v)?.text }); return hint(h("span", { class: "stand-value" }, n && glyph(n, "klein zeichen"), h("span", { class: "leise" }, `${v.name} `), h("b", {}, amount(v)), flowing(v)), traitTip(book, v.trait, { value: v, entry: f })); }),
       f.states.map((x) => hint(h("span", { class: `stand-state ${x.tone}` }, signOf(x) && glyph(signOf(x), "klein zeichen"), x.name), stateTip(book, x, f))),
       // What the figure can do by its own will, ready to be put into words: the player finishes the sentence.
       f.abilities.filter((a) => a.mode === "active").slice(0, 3).map((a) => hint(h("button", { type: "button", class: `stand-can ${spent(f, a) ? "spent" : ""}`, onclick: () => useAbility(a) },
         a.name, a.uses && a.uses.left != null && h("span", { class: "leise" }, ` ${a.uses.left}/${a.uses.max}`)), abilityTip(book, a, f))),
-      more > 0 && h("button", { type: "button", class: "stand-more", "data-e": f.id, "aria-label": `${plural(more, "weiterer Wert", "weitere Werte")}: Eintrag der Figur öffnen` }, `+ ${plural(more, "Wert", "Werte")}`));
+      more > 0 && h("button", { type: "button", class: "stand-more", "data-e": f.id, "aria-label": `${plural(more, "weiterer Wert", "weitere Werte")}: Eintrag der Figur öffnen` }, `+ ${plural(more, "Wert", "Werte")}`),
+      stores.map(({ x, values }) => h("span", { class: "stand-ort" },
+        h("button", { type: "button", class: `name ${formClass(book, x)}`, "data-e": x.id, title: "Vorräte am Ort" }, x.name),
+        values.map((v) => hint(h("span", { class: "stand-value" }, h("span", { class: "leise" }, `${v.name} `), h("b", {}, amount(v)), flowing(v)), traitTip(book, v.trait, { value: v, entry: x }))))));
   }
 
   /** Whether the figure may leave a question at the table and do something else instead. */
@@ -440,7 +448,7 @@ export function createStory(ctx) {
       return h("div", { class: "option" }, h("button", { type: "button", class: "knopf", disabled: !!o.off, "aria-describedby": more ? more.id : null, onclick: () => reply({ option: o.id }) }, inside), more);
     };
     return h("div", { class: "ask partie-frage" },
-      h("h3", {}, c.tip("rule", ask.label, ask), h("span", { class: "runde" }, ` · Runde ${ask.round}`)),
+      h("h3", {}, c.tip("rule", ask.label, ask), h("span", { class: "t-runde" }, ` · Runde ${ask.round}`)),
       ask.round === 1 && ask.stakes && h("p", {}, term("Es geht um", wordTip("stakes"), "leise"), h("span", { class: "leise" }, ": "), ask.stakes),
       ask.round === 1 && ask.price && h("p", {}, term("Es kostet", wordTip("price"), "leise"), h("span", { class: "leise" }, ": "), ask.price),
       FINAL[ask.final] && h("p", { class: "final" }, term(FINAL[ask.final][0], wordTip(FINAL[ask.final][1]))),

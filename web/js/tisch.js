@@ -46,8 +46,8 @@ function clock(n, full, changed) {
     return `${(20 + r * Math.cos(a)).toFixed(2)} ${(20 + r * Math.sin(a)).toFixed(2)}`;
   };
   const wedge = (i) => (n === 1 ? "M20 3a17 17 0 1 0 .01 0z" : `M20 20L${at(i, 17)}A17 17 0 0 1 ${at(i + 1, 17)}z`);
-  return s("svg", { class: "uhr", viewBox: "0 0 40 40", "aria-hidden": "true" },
-    Array.from({ length: n }, (_, i) => s("path", { class: `keil ${i < full ? "voll" : ""} ${changed(i) ? "neu" : ""}`, d: wedge(i) })));
+  return s("svg", { class: "t-uhr", viewBox: "0 0 40 40", "aria-hidden": "true" },
+    Array.from({ length: n }, (_, i) => s("path", { class: `t-keil ${i < full ? "voll" : ""} ${changed(i) ? "neu" : ""}`, d: wedge(i) })));
 }
 
 /**
@@ -63,14 +63,14 @@ export function trackEl(t, { from = null, look = "" } = {}) {
   const shape = shapeOf(t, look);
   let figure;
   if (shape === "uhr") figure = clock(n, full, changed);
-  else if (shape === "leiste") figure = h("span", { class: "spur", "aria-hidden": "true" }, Array.from({ length: n }, (_, i) => h("i", { class: `${i < full ? "voll" : ""} ${changed(i) ? "neu" : ""}` })));
-  else if (shape === "strecke") figure = h("span", { class: "strecke", "aria-hidden": "true" }, Array.from({ length: n + 1 }, (_, i) => h("i", { class: `${i < full ? "voll" : ""} ${i === full ? "hier" : ""} ${changed(i) ? "neu" : ""}` })));
-  else if (shape === "balken") figure = h("span", { class: "balken", "aria-hidden": "true" }, h("i", { style: `width:${Math.max(0, Math.min(100, (full / n) * 100)).toFixed(1)}%` }));
+  else if (shape === "leiste") figure = h("span", { class: "t-spur", "aria-hidden": "true" }, Array.from({ length: n }, (_, i) => h("i", { class: `${i < full ? "voll" : ""} ${changed(i) ? "neu" : ""}` })));
+  else if (shape === "strecke") figure = h("span", { class: "t-strecke", "aria-hidden": "true" }, Array.from({ length: n + 1 }, (_, i) => h("i", { class: `${i < full ? "voll" : ""} ${i === full ? "hier" : ""} ${changed(i) ? "neu" : ""}` })));
+  else if (shape === "balken") figure = h("span", { class: "t-balken", "aria-hidden": "true" }, h("i", { style: `width:${Math.max(0, Math.min(100, (full / n) * 100)).toFixed(1)}%` }));
   const moved = from != null && from !== t.value;
   return h("div", { class: `zaehler form-${shape} ${t.by === "world" ? "welt" : ""} ${moved ? "bewegt" : ""}`, role: "group", "aria-label": `${t.name}: ${t.value}${t.max != null ? ` von ${t.max}` : ""}${moved ? `, vorher ${from}` : ""}` },
     h("span", { class: "zaehler-name" }, t.name),
     figure,
-    h("b", { class: "zaehler-zahl" }, moved && h("span", { class: "vorher" }, `${from} → `), shape === "zahl" ? String(t.value) : amountOf(t)));
+    h("b", { class: "zaehler-zahl" }, moved && h("span", { class: "t-vorher" }, `${from} → `), shape === "zahl" ? String(t.value) : amountOf(t)));
 }
 
 /** A balance of two counters: the heavier pan sinks. */
@@ -83,22 +83,22 @@ function scaleEl(left, right, fromOf) {
   const rx = 100 + R * Math.cos(tilt);
   const ry = 24 - R * Math.sin(tilt);
   const pan = (x, y, value) => [
-    s("path", { class: "seil", d: `M${x.toFixed(1)} ${y.toFixed(1)}l-17 26M${x.toFixed(1)} ${y.toFixed(1)}l17 26` }),
-    s("path", { class: "schale", d: `M${(x - 22).toFixed(1)} ${(y + 26).toFixed(1)}h44a22 13 0 0 1-44 0z` }),
+    s("path", { class: "t-seil", d: `M${x.toFixed(1)} ${y.toFixed(1)}l-17 26M${x.toFixed(1)} ${y.toFixed(1)}l17 26` }),
+    s("path", { class: "t-schale", d: `M${(x - 22).toFixed(1)} ${(y + 26).toFixed(1)}h44a22 13 0 0 1-44 0z` }),
     s("text", { x: x.toFixed(1), y: (y + 22).toFixed(1), "text-anchor": "middle" }, String(value)),
   ];
   const side = (t, cls) => {
     const from = fromOf(t);
-    return h("span", { class: `waage-seite ${cls}` }, h("span", { class: "zaehler-name" }, t.name), from != null && from !== t.value && h("span", { class: "vorher" }, ` ${from} → ${t.value}`));
+    return h("span", { class: `t-waage-seite ${cls}` }, h("span", { class: "zaehler-name" }, t.name), from != null && from !== t.value && h("span", { class: "t-vorher" }, ` ${from} → ${t.value}`));
   };
   const words = diff === 0 ? "im Gleichgewicht" : `${(diff > 0 ? left : right).name} wiegt schwerer`;
-  return h("div", { class: "waage", role: "group", "aria-label": `${left.name}: ${left.value}. ${right.name}: ${right.value}. ${words}.` },
+  return h("div", { class: "t-waage", role: "group", "aria-label": `${left.name}: ${left.value}. ${right.name}: ${right.value}. ${words}.` },
     s("svg", { viewBox: "0 0 200 86", "aria-hidden": "true" },
-      s("path", { class: "staender", d: "M100 22v52M78 78h44" }),
-      s("path", { class: "balken-arm", d: `M${lx.toFixed(1)} ${ly.toFixed(1)}L${rx.toFixed(1)} ${ry.toFixed(1)}` }),
-      s("circle", { class: "achse", cx: 100, cy: 24, r: 3.4 }),
+      s("path", { class: "t-staender", d: "M100 22v52M78 78h44" }),
+      s("path", { class: "t-balken-arm", d: `M${lx.toFixed(1)} ${ly.toFixed(1)}L${rx.toFixed(1)} ${ry.toFixed(1)}` }),
+      s("circle", { class: "t-achse", cx: 100, cy: 24, r: 3.4 }),
       pan(lx, ly, left.value), pan(rx, ry, right.value)),
-    h("div", { class: "waage-namen" }, side(left, "links"), h("span", { class: "waage-stand" }, words), side(right, "rechts")));
+    h("div", { class: "t-waage-namen" }, side(left, "links"), h("span", { class: "t-waage-stand" }, words), side(right, "rechts")));
 }
 
 /**
@@ -116,7 +116,7 @@ export function tracksEl(tracks, { look = "", changes = [] } = {}) {
     const right = theirs[0] || tracks.find((t) => t !== left);
     return h("div", { class: "zaehlerfeld" }, scaleEl(left, right, fromOf), tracks.filter((t) => t !== left && t !== right).map(one));
   }
-  if (look === "duell" && ours.length && theirs.length) return h("div", { class: "zaehlerfeld seiten" }, h("div", { class: "seite" }, ours.map(one)), h("div", { class: "seite welt" }, theirs.map(one)));
+  if (look === "duell" && ours.length && theirs.length) return h("div", { class: "zaehlerfeld t-seiten" }, h("div", { class: "t-seite" }, ours.map(one)), h("div", { class: "t-seite welt" }, theirs.map(one)));
   return h("div", { class: "zaehlerfeld" }, tracks.map(one));
 }
 
@@ -128,14 +128,14 @@ const RANKS = { Bube: "B", Dame: "D", König: "K", Ass: "A" };
 /** The face of a card: a playing card shows suit and rank, anything else its name. */
 function face(name) {
   const m = /^(Kreuz|Pik|Herz|Karo) (.+)$/.exec(name);
-  return m ? [h("span", { class: "karte-farbe" }, SUITS[m[1]]), h("span", { class: "karte-rang" }, RANKS[m[2]] || m[2])] : name;
+  return m ? [h("span", { class: "t-karte-farbe" }, SUITS[m[1]]), h("span", { class: "t-karte-rang" }, RANKS[m[2]] || m[2])] : name;
 }
 
 /** What was drawn, laid out as cards. A hidden draw lies face down. */
 export function cardsEl(roll, { live = false, delay = 0 } = {}) {
   const names = roll.hidden ? Array.from({ length: Math.min(roll.count || 1, 8) }, () => null) : roll.drawn || [];
-  return h("span", { class: "karten", role: "img", "aria-label": roll.hidden ? `${names.length === 1 ? "eine Karte" : `${names.length} Karten`}, verdeckt` : names.join(", ") },
-    names.map((name, i) => h("span", { class: `karte ${name == null ? "verdeckt" : ""} ${name != null && /^(Kreuz|Pik|Herz|Karo) /.test(name) ? "spielkarte" : ""} ${live ? "kommt" : ""}`, title: name, style: live ? `animation-delay:${delay + i * 110}ms` : null, "aria-hidden": "true" }, name == null ? "" : face(name))));
+  return h("span", { class: "t-karten", role: "img", "aria-label": roll.hidden ? `${names.length === 1 ? "eine Karte" : `${names.length} Karten`}, verdeckt` : names.join(", ") },
+    names.map((name, i) => h("span", { class: `t-karte ${name == null ? "verdeckt" : ""} ${name != null && /^(Kreuz|Pik|Herz|Karo) /.test(name) ? "spielkarte" : ""} ${live ? "kommt" : ""}`, title: name, style: live ? `animation-delay:${delay + i * 110}ms` : null, "aria-hidden": "true" }, name == null ? "" : face(name))));
 }
 
 // ---- Rolls of a round ----------------------------------------------------------------------
@@ -145,7 +145,7 @@ const hasGoal = (r) => r.target != null || r.beat != null;
 /** What is said after a draw: its sum if it has one, what it was measured against, and how that went. */
 function drawTail(roll) {
   if (roll.total == null) return null;
-  return h("span", { class: "roll-sum" }, h("b", { class: "roll-total" }, `= ${roll.total}`),
+  return h("span", { class: "roll-sum" }, h("b", { class: "roll-total" }, roll.reads || `= ${roll.total}`),
     hasGoal(roll) && h("span", { class: "roll-add" }, `gegen ${roll.target ?? roll.beat}`), roll.outcome && h("b", { class: "roll-out" }, roll.outcome));
 }
 
@@ -180,8 +180,8 @@ function rollsBlock(rolls, ctx, kit, { live, sides = false }) {
   }
   if (!left.length && !right.length) return { el: null, last: 0 };
   const el = sides && left.length && right.length
-    ? h("div", { class: "seiten wuerfe" }, h("div", { class: "seite" }, left), h("div", { class: "seite welt" }, right))
-    : h("div", { class: "wuerfe" }, left, right);
+    ? h("div", { class: "t-seiten t-wuerfe" }, h("div", { class: "t-seite" }, left), h("div", { class: "t-seite welt" }, right))
+    : h("div", { class: "t-wuerfe" }, left, right);
   return { el, last };
 }
 
@@ -201,7 +201,7 @@ export function matchTable(item, ctx, kit) {
   const values = (item.changes || []).filter((c) => c.trait);
   if (live) ctx.rest?.(last + 500);
   return h("div", { class: `check dice-check partie look-${look || "wuerfel"} ${live ? "rolled" : ""}`, style: kit.nameWidth(item.rolls || []) },
-    h("div", { class: "check-label" }, kit.told(ctx, "rule", item.label, item), h("span", { class: "runde" }, ` · Runde ${item.round}`)),
+    h("div", { class: "check-label" }, kit.told(ctx, "rule", item.label, item), h("span", { class: "t-runde" }, ` · Runde ${item.round}`)),
     h("div", { class: "check-choice" }, "Gewählt: ", h("b", {}, item.choice), item.number != null && ` (${item.number})`),
     rolls,
     after(item.lines?.length ? h("div", { class: "partie-sagt" }, item.lines.map((line) => h("p", {}, line))) : null, live, last),
@@ -261,7 +261,7 @@ export function lookAsk(look, ask, ctx, kit) {
   if (!tracks && !sides) return null;
   const plan = (rolls) => (rolls.length ? kit.diceAsk({ ...ask, rolls }, ctx) || kit.plainRollAsk({ ...ask, rolls }) : null);
   const rolls = !ask.rolls?.length ? null
-    : sides ? h("div", { class: "seiten wuerfe" }, h("div", { class: "seite" }, plan(ask.rolls.filter((r) => r.by !== "world"))), h("div", { class: "seite welt" }, plan(ask.rolls.filter((r) => r.by === "world"))))
+    : sides ? h("div", { class: "t-seiten t-wuerfe" }, h("div", { class: "t-seite" }, plan(ask.rolls.filter((r) => r.by !== "world"))), h("div", { class: "t-seite welt" }, plan(ask.rolls.filter((r) => r.by === "world"))))
     : plan(ask.rolls);
   return h("div", { class: `tischlage look-${look}` }, tracks, rolls);
 }

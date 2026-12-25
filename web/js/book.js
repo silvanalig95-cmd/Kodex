@@ -17,7 +17,7 @@ export const LEVELS = ["Randvermerk", "Abschnitt", "Kapitel"];
 function readAbility(x) {
   const uses = x?.uses && Number(x.uses.max) > 0 ? { max: Number(x.uses.max), left: x.uses.left == null ? null : Math.max(0, Number(x.uses.left) || 0), per: x.uses.per || "" } : null;
   const cost = x?.cost && x.cost.trait ? { trait: x.cost.trait, name: x.cost.name || x.cost.trait, amount: Number(x.cost.amount) || 0 } : null;
-  return { id: x.id, name: x.name || x.id || "", text: x.text || "", mode: x.mode === "passive" ? "passive" : "active", when: x.when || "", cost, price: x.price || "", uses, rule: x.rule || null, since: x.since ?? null, source: x.source || "", who: x.who || "", craft: x.craft || null, icon: x.icon || null, known: x.known !== false };
+  return { id: x.id, name: x.name || x.id || "", text: x.text || "", mode: x.mode === "passive" ? "passive" : "active", when: x.when || "", cost, price: x.price || "", uses, rule: x.rule || null, since: x.since ?? null, source: x.source || "", who: x.who || "", craft: x.craft || null, icon: x.icon || null, needs: list(x.needs).map((n) => String(n)).filter(Boolean), known: x.known !== false };
 }
 
 function readEntry(raw, world) {
@@ -29,9 +29,10 @@ function readEntry(raw, world) {
     : Object.entries(raw.values || {}).map(([id, value]) => {
         const t = traits.find((x) => x.id === id);
         const b = raw.bounds?.[id];
-        return t ? { trait: id, name: t.name, form: t.form, value, min: b?.min ?? t.min, max: b?.max ?? t.max, sealed: hidden.includes(id), core: !!t.core } : null;
+        const f = list(raw.flows).find((x) => x.trait === id);
+        return t ? { trait: id, name: t.name, form: t.form, value, min: b?.min ?? t.min, max: b?.max ?? t.max, sealed: hidden.includes(id), core: !!t.core, ...(f ? { flow: { by: f.by, every: f.every } } : {}) } : null;
       }).filter(Boolean);
-  const facts = list(raw.facts).map((f) => ({ id: f.id, text: f.text || "", status: f.status === "open" ? "open" : "fixed", source: f.source || null, known: f.known !== false }));
+  const facts = list(raw.facts).map((f) => ({ id: f.id, text: f.text || "", status: f.status === "open" ? "open" : "fixed", source: f.source || null, known: f.known !== false, holds: f.holds || "" }));
   return {
     id: raw.id,
     kind: raw.kind || null,
@@ -85,11 +86,14 @@ export function readBook(world) {
     traits: list(world.traits),
     rules: list(world.rules).map((r) => ({ ...r, known: r.known !== false, outcomes: list(r.outcomes) })),
     events: list(world.events).map((e) => ({ ...e, known: world.view === "full" ? e.known === true : true })),
-    threads: list(world.threads).map((t) => ({ ...t, known: t.known !== false })),
+    threads: list(world.threads).map((t) => ({ ...t, known: t.known !== false, clues: list(t.clues).map((c) => ({ id: c.id, text: c.text || "", known: c.known !== false })) })),
     roles: list(world.roles),
     annals: list(world.annals),
     // How entries hang together. Behind the curtain all of it shows, marked where the figure does not know.
-    ties: list(world.ties).filter((t) => !t.ended && byId.has(t.a) && byId.has(t.b)).map((t) => ({ id: t.id, a: t.a, b: t.b, sort: TIE_SORTS[t.sort] ? t.sort : "other", word: t.word || "", back: t.back || "", role: t.role || "", text: t.text || "", level: typeof t.level === "number" ? t.level : null, minutes: Number(t.minutes) || 0, along: t.along !== false, known: t.known !== false })),
+    ties: list(world.ties).filter((t) => !t.ended && byId.has(t.a) && byId.has(t.b)).map((t) => ({ id: t.id, a: t.a, b: t.b, sort: TIE_SORTS[t.sort] ? t.sort : "other", word: t.word || "", back: t.back || "", role: t.role || "", text: t.text || "", level: typeof t.level === "number" ? t.level : null, minutes: Number(t.minutes) || 0, along: t.along !== false, known: t.known !== false,
+      // A debt or an offer: how much, in what, and how long a deadline still runs (negative: it is past).
+      amount: typeof t.amount === "number" ? t.amount : null, unit: t.unit || "", trait: t.trait || null, price: t.price || "", stock: typeof t.stock === "number" ? t.stock : null,
+      left: typeof t.left === "number" ? t.left : typeof t.until === "number" && typeof world.now === "number" ? t.until - world.now : null })),
     works: list(world.works).filter((w) => !w.dropped).map((w) => ({ id: w.id, name: w.name || "", text: w.text || "", kind: w.kind === "threat" ? "threat" : "work", at: Number(w.at) || 0, of: Math.max(1, Number(w.of) || 1), by: w.by || null, about: w.about || null, done: !!w.done, moves: !!(w.moves || w.every), known: w.known !== false })),
     conditions: list(world.conditions).map((x) => ({ id: x.id, name: x.name || "", text: x.text || "", effect: x.effect || "", until: x.until || "", tone: ["harm", "help", "mark"].includes(x.tone) ? x.tone : "mark", grade: Math.min(3, Math.max(1, Math.round(Number(x.grade)) || 1)), since: x.since ?? null, icon: x.icon || null })),
     abilities: list(world.abilities).map(readAbility),

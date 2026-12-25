@@ -129,7 +129,9 @@ function readRoll(raw) {
     by: raw?.by === "world" ? "world" : "figure", when, target: number(raw?.target), mode: raw?.mode === "under" ? "under" : "meet",
     skipped: raw?.skipped === true, met: typeof raw?.met === "boolean" ? raw.met : null, outcome: text(raw?.outcome),
     // In a match: measured against another roll, lying face down until the choice is made, a goal that rises round by round.
-    beat: number(raw?.beat), hidden: raw?.hidden === true, rise: Number(raw?.rise) || 0 };
+    beat: number(raw?.beat), hidden: raw?.hidden === true, rise: Number(raw?.rise) || 0,
+    // What a hand of cards is called where equal cards beat a sum ("Paar 10").
+    reads: text(raw?.reads) };
 }
 
 /** A counter of a question or of a round: how something stands that is decided at the table. */

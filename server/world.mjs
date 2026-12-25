@@ -60,6 +60,14 @@ export function settleClock(world) {
   delete c.part;
 }
 
+/** Minutes since the first unit of this world began: the moment deadlines and what moves by itself are counted from. */
+export function nowMinutes(world) {
+  const g = world.game;
+  if (!g?.clock) return 0;
+  settleClock(world);
+  return Math.max(0, (g.clock.unit - 1) * unitSpan(world).minutes + (g.clock.at || 0));
+}
+
 /** How much time has passed since this story began, in minutes. */
 export function elapsed(world) {
   const g = world.game;
@@ -320,6 +328,8 @@ export function shapeAbility(world, raw, taken = []) {
     price: str(raw.price, 160), // a cost that is no number: time, a risk, a material
     uses: max ? { max, left: int(raw.uses.left, 0, max, max), per: str(raw.uses.per, 80) } : null,
     rule: find(world.rules, raw.rule)?.id || null,
+    // What it takes to use it at all: a material, a tool, a rank, a place, another ability.
+    ...(list(raw.needs).map((n) => str(n, 100)).filter(Boolean).length ? { needs: list(raw.needs).map((n) => str(n, 100)).filter(Boolean).slice(0, 6) } : {}),
     // The teaching it belongs to (an entry), and a symbol of its own, where the world gave one.
     ...(raw.craft ? { craft: slug(raw.craft) } : {}),
     ...(hasIcon(raw.icon) ? { icon: raw.icon } : {}),
@@ -336,6 +346,7 @@ export function abilityLine(world, a) {
     a.price ? `Preis: ${a.price}.` : "",
     a.uses ? `Einsätze: ${a.uses.left} von ${a.uses.max}${a.uses.per ? `, ${a.uses.per}` : ""}.` : "",
     a.rule ? `Verfahren: ${a.rule}.` : "",
+    a.needs?.length ? `Braucht: ${a.needs.join("; ")}.` : "",
     a.craft ? `Lehre: ${a.craft}.` : "",
   ].filter(Boolean).join(" ");
 }
@@ -410,7 +421,8 @@ export function normalizeFacts(rawFacts, entryKnown) {
   for (const f of list(rawFacts).slice(0, 12)) {
     const text = str(typeof f === "string" ? f : f?.text, 700);
     if (!text) continue;
-    facts.push({ id: `f${facts.length + 1}`, text, status: f?.status === "open" ? "open" : "fixed", known: entryKnown && f?.known !== false });
+    const holds = f?.holds === true ? "gilt" : str(f?.holds, 24);
+    facts.push({ id: `f${facts.length + 1}`, text, status: f?.status === "open" ? "open" : "fixed", known: entryKnown && f?.known !== false, ...(holds ? { holds } : {}) });
   }
   return facts;
 }
@@ -695,7 +707,7 @@ export const shownName = (entry) => entry.seenAs || entry.name;
 /** An ability as the page shows it. */
 function abilityView(world, a) {
   const trait = a.cost && (world.traits || []).find((t) => t.id === a.cost.trait);
-  return { id: a.id, name: a.name, text: a.text, mode: a.mode, when: a.when, cost: trait ? { trait: trait.id, name: trait.name, amount: a.cost.amount } : null, price: a.price, uses: a.uses ? { ...a.uses } : null, rule: a.rule, craft: a.craft || null, icon: a.icon || null };
+  return { id: a.id, name: a.name, text: a.text, mode: a.mode, when: a.when, cost: trait ? { trait: trait.id, name: trait.name, amount: a.cost.amount } : null, price: a.price, uses: a.uses ? { ...a.uses } : null, rule: a.rule, craft: a.craft || null, icon: a.icon || null, needs: a.needs || [] };
 }
 
 export function playerView(world, { common = false } = {}) {
@@ -740,13 +752,14 @@ export function playerView(world, { common = false } = {}) {
         icon: e.icon,
         unwritten: !!e.unwritten,
         figure: !!e.figure,
-        facts: e.facts.filter((f) => f.known).map((f) => ({ id: f.id, text: open(f.text), status: f.status, source: f.source && knownIds.has(f.source.from) ? f.source : f.source ? { ...f.source, from: null } : null })),
+        facts: e.facts.filter((f) => f.known).map((f) => ({ id: f.id, text: open(f.text), status: f.status, holds: f.holds || "", source: f.source && knownIds.has(f.source.from) ? f.source : f.source ? { ...f.source, from: null } : null })),
         sealedFacts: e.facts.filter((f) => !f.known).length,
         values: shownValues(e)
           .map((id) => {
             const t = (world.traits || []).find((x) => x.id === id);
             const b = e.bounds?.[id];
-            return t && e.values?.[id] != null ? { trait: id, name: t.name, form: t.form, value: e.values[id], min: b?.min ?? t.min, max: b?.max ?? t.max, core: t.core === true || t.origin === "premise" } : null;
+            const f = (e.flows || []).find((x) => x.trait === id);
+            return t && e.values?.[id] != null ? { trait: id, name: t.name, form: t.form, value: e.values[id], min: b?.min ?? t.min, max: b?.max ?? t.max, core: t.core === true || t.origin === "premise", ...(f ? { flow: { by: f.by, every: f.every } } : {}) } : null;
           })
           .filter(Boolean),
         props: (e.props || []).filter((p) => p.known !== false).map((p) => ({ name: p.name, text: open(p.text) })),
@@ -779,11 +792,13 @@ export function playerView(world, { common = false } = {}) {
       if (t.ended || blank) return false;
       const a = world.entries.find((e) => e.id === t.a), b = world.entries.find((e) => e.id === t.b);
       return !!a && !!b && t.known && knownIds.has(a.id) && knownIds.has(b.id);
-    }).map((t) => ({ id: t.id, a: t.a, b: t.b, sort: t.sort, word: t.word || "", back: t.back || "", role: t.role || "", text: open(t.text || ""), level: t.level ?? null, minutes: t.minutes || 0, along: t.along !== false })),
+    }).map((t) => ({ id: t.id, a: t.a, b: t.b, sort: t.sort, word: t.word || "", back: t.back || "", role: t.role || "", text: open(t.text || ""), level: t.level ?? null, minutes: t.minutes || 0, along: t.along !== false,
+      // A debt or an offer: how much, in what, and how long a deadline still runs (negative: it is past).
+      amount: t.amount ?? null, unit: t.unit || "", trait: t.trait || null, price: t.price || "", stock: t.stock ?? null, left: t.until != null ? t.until - nowMinutes(world) : null })),
     works: (world.works || []).filter((w) => w.known && !w.dropped && !blank).map((w) => ({ id: w.id, name: w.name, text: open(w.text || ""), kind: w.kind, at: w.at, of: w.of, by: w.by && knownIds.has(w.by) ? w.by : null, about: w.about && knownIds.has(w.about) ? w.about : null, done: !!w.done, moves: !!w.every })),
     conditions: blank ? [] : (world.conditions || []).map((x) => ({ id: x.id, name: x.name, text: open(x.text), effect: x.effect || "", until: x.until || "", tone: x.tone || "mark", grade: x.grade || 1, since: x.since })),
     events: world.events.filter((e) => e.known && !blank).map((e) => ({ id: e.id, when: e.when, title: e.title, text: open(e.text), status: e.status, done: e.done ? { unit: e.done.unit } : null })),
-    threads: world.threads.filter((t) => t.known && !blank).map((t) => ({ id: t.id, title: t.title, question: t.question, stakes: t.stakes, closed: t.closed || null })),
+    threads: world.threads.filter((t) => t.known && !blank).map((t) => ({ id: t.id, title: t.title, question: t.question, stakes: t.stakes, closed: t.closed || null, clues: (t.clues || []).filter((c) => c.known).map((c) => ({ id: c.id, text: open(c.text), unit: c.unit })) })),
     roles: world.roles.map((r) => ({ ...r, text: open(r.text), place: knownIds.has(r.place) ? r.place : null })),
     sealed: sealedCounts(world),
     written: writtenCounts(world),
@@ -799,7 +814,7 @@ export function playerView(world, { common = false } = {}) {
 export function fullView(world) {
   // A kind nothing was written for is not part of this world.
   const premise = world.premise && { ...world.premise, kinds: world.premise.kinds.filter((k) => world.entries.some((e) => e.kind === k.id)) };
-  return { ...world, premise, view: "full", sealed: sealedCounts(world), usage: usageView(world), upgradable: upgradable(world), upgrades: upgradesView(world) };
+  return { ...world, premise, view: "full", now: nowMinutes(world), sealed: sealedCounts(world), usage: usageView(world), upgradable: upgradable(world), upgrades: upgradesView(world) };
 }
 
 /** One line for the library. */

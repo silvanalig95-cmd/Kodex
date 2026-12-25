@@ -3,7 +3,7 @@
 // The story window lives in story.js, the map in mapview.js.
 
 import { abilitiesOfCraft, counted, entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, pastOf, searchText, signOf, spent, totalCount, trailOf } from "./book.js";
-import { hereSections, tieCount, tieSections, whenLine, whereLine, wordingSection, workCard } from "./gefuege.js";
+import { hereSections, normsSection, sumParts, tieCount, tieSections, whenLine, whereLine, wordingSection, workCard } from "./gefuege.js";
 import { agoWords } from "./zeit.js";
 import { glyph, h, line, LINES, paragraphs, plural, s } from "./dom.js";
 import { abilityTip, clockTip, kindTip, ruleTip, stateTip, traitTip, wordTip } from "./explain.js";
@@ -189,7 +189,9 @@ export function createWindows(ctx) {
     const cls = formClass(book, e);
     const holder = e.holder && book.byId.get(e.holder);
     const carried = book.entries.filter((x) => x.holder === e.id);
-    const facts = e.facts.filter((f) => f.known || book.full);
+    // What holds here stands in a section of its own, together with what holds in the places around.
+    const facts = e.facts.filter((f) => (f.known || book.full) && !f.holds);
+    const norms = e.unwritten ? null : normsSection(book, e);
     // The window's header names the kind already; under the name stands how things are with it.
     const rank = [e.figure && term("Deine Figur", wordTip("figure")), !e.known && term("versiegelt", wordTip("sealed")), ...e.states.map((x) => term(x.name, stateTip(book, x, e)))].filter(Boolean).flatMap((part, i) => (i ? [" · ", part] : [part]));
     // Values the world gave headings stand as a sheet; without headings they stay a plain list.
@@ -204,6 +206,7 @@ export function createWindows(ctx) {
     // What belongs to a teaching: what one can do with it, as far as the figure knows.
     const taught = formOf(book, e) === "craft" ? abilitiesOfCraft(book, e).filter((a) => a.known || book.full) : [];
     const fabric = [
+      norms,
       wordingSection(book, e),
       ...hereSections(book, e),
       ...tieSections(book, e),
@@ -218,7 +221,7 @@ export function createWindows(ctx) {
           valueRows.length > 0 && h("dl", {}, valueRows),
           !sheet && e.states.length > 0 && h("div", {}, h("h3", {}, "Zustand"), e.states.map((x) => stateCard(book, x, e))),
           !sheet && e.abilities.length > 0 && h("div", {}, h("h3", {}, "Können"), abilityList(book, e.abilities, e)),
-          h("div", {}, h("h3", {}, book.full ? "Was wahr ist" : "Bekannt"),
+          (facts.length > 0 || e.open.length > 0 || !norms) && h("div", {}, h("h3", {}, book.full ? "Was wahr ist" : "Bekannt"),
             facts.length ? facts.map((f) => h("p", { class: `zeile block ${f.known ? "" : "sealed"}` }, rich(book, f.text), " ", sourceOf(book, f),
               f.status === "open" && mark(STATUS.open.label, "open"),
               !f.known && sealedMark())) : h("p", { class: "zeile block leise" }, "Noch nichts Sicheres."),
@@ -259,13 +262,27 @@ export function createWindows(ctx) {
     const threats = open.filter((w) => w.kind === "threat"), plans = open.filter((w) => w.kind !== "threat");
     if (threats.length) out.push(h("h3", {}, term("Es spitzt sich zu", wordTip("threat"))), ...threats.map((w) => workCard(book, w)));
     if (plans.length) out.push(h("h3", {}, term("Im Gang", wordTip("work"))), ...plans.map((w) => workCard(book, w)));
-    if (works.length && threads.length) out.push(h("h3", {}, "Offene Fragen dieser Geschichte"));
+    // What the figure owes and what it is owed, with the deadlines that run.
+    const dues = book.figure ? book.ties.filter((t) => t.sort === "due" && (t.known || book.full) && (t.a === book.figure.id || t.b === book.figure.id)) : [];
+    if (dues.length) {
+      out.push(h("h3", {}, term("Schulden und Versprechen", wordTip("tie-due"))));
+      for (const t of dues.sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity))) {
+        const mine = t.a === book.figure.id, other = book.byId.get(mine ? t.b : t.a);
+        if (!other) continue;
+        out.push(h("p", { class: `zeile band schuld ${t.known ? "" : "sealed"}` },
+          h("span", { class: "wer" }, h("span", { class: "leise" }, mine ? `Du: ${t.word || "schuldest"} ` : ""), glyph(iconOf(book, other), `klein ${formClass(book, other)}`), link(book, other), !mine && h("span", { class: "leise" }, ` ${t.word || "schuldet"} dir`)),
+          h("span", { class: "was" }, [...sumParts(book, t), t.text && h("span", { class: "plain" }, rich(book, t.text)), !t.known && sealedMark()].filter(Boolean).flatMap((part, i) => (i ? [" ", part] : [part])))));
+      }
+    }
+    if ((works.length || dues.length) && threads.length) out.push(h("h3", {}, "Offene Fragen dieser Geschichte"));
     for (const t of threads) {
       out.push(h("div", { class: `thread ${t.known ? "" : "sealed"} ${t.closed ? "closed" : ""}` },
         h("h3", {}, line(t.closed ? LINES.check : LINES.ring, t.closed ? "w" : "leise"), h("span", {}, t.title), news.threads.includes(t.id) && freshMark(), !t.known && sealedMark(), t.closed && h("span", { class: "mark" }, "abgeschlossen")),
         t.question && h("p", { class: "question" }, t.question),
         t.stakes && h("p", { class: "tx" }, rich(book, t.stakes)),
         typeof t.closed === "object" && t.closed?.text && h("p", { class: "tx" }, rich(book, t.closed.text)),
+        t.clues.filter((c) => c.known || book.full).length > 0 && h("div", { class: "spuren" }, h("h4", {}, term("Spuren", wordTip("clues"))),
+          h("ul", {}, t.clues.filter((c) => c.known || book.full).map((c) => h("li", { class: c.known ? "" : "sealed" }, rich(book, c.text), !c.known && [" ", sealedMark()])))),
         Array.isArray(t.ends) && t.ends.length > 0 && h("ol", { class: "ends" }, t.ends.map((end) => h("li", {}, end)))));
     }
     if (questions.length) {
@@ -290,6 +307,7 @@ export function createWindows(ctx) {
         a.when && h("p", {}, h("span", { class: "leise" }, "Wann: "), rich(book, a.when)),
         a.cost && h("p", {}, h("span", { class: "leise" }, "Kostet: "), `${a.cost.amount} `, term(a.cost.name, traitTip(book, a.cost.trait))),
         a.price && h("p", {}, h("span", { class: "leise" }, "Preis: "), rich(book, a.price)),
+        a.needs.length > 0 && h("p", {}, term("Braucht", wordTip("needs"), "leise"), h("span", { class: "leise" }, ": "), a.needs.flatMap((n, i) => (i ? ["; ", rich(book, n)] : [rich(book, n)]))),
         a.uses && a.uses.per && h("p", {}, h("span", { class: "leise" }, "Einsätze kommen zurück: "), rich(book, a.uses.per)),
         a.who && h("p", {}, h("span", { class: "leise" }, "Wer es hat: "), rich(book, a.who)));
     };

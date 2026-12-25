@@ -2,6 +2,7 @@
 // Every function here returns a builder for `hint` (peek.js): called when the card is needed,
 // it returns the card's nodes, or null when there is nothing to say. Text only, never markup.
 
+import { spanWords } from "./zeit.js";
 import { formClass } from "./book.js";
 import { h, plural } from "./dom.js";
 import { DIFFICULTY, KNOWLEDGE } from "./game.js";
@@ -50,6 +51,7 @@ export function traitTip(book, id, at = null) {
       v && v.value != null && v.value !== "" ? lead(whose, String(v.value), range && typeof v.value === "number" && `, möglich ist ${range}`) : range && lead("Möglich ist", range),
       t?.who && lead("Wer das hat", rich(book, t.who)),
       rules.length > 0 && lead("Zählt bei", listed(rules, (r) => term(r.name, ruleTip(book, r.id)))),
+      v?.flow && lead("Von selbst", `${v.flow.by < 0 ? "sinkt" : "steigt"} um ${Math.abs(v.flow.by)} je ${spanWords(v.flow.every)}, solange es anhält`),
     ];
   };
 }
@@ -194,6 +196,13 @@ const WORDS = {
   "tie-company": ["Gefolge", "Wer mit jemandem zieht oder für ihn arbeitet. Wer dabei ist, kommt von selbst mit, wenn deine Figur den Ort wechselt; wer zurückbleibt, bleibt, wo er ist. Gefolge hat eigene Köpfe: Es kann sich weigern, gehen oder sterben."],
   "tie-way": ["Wege", "Die Wege zwischen Orten, mit der gewöhnlichen Dauer. Ein Weg zeigt sich, sobald deine Figur von ihm erfährt oder ihn gegangen ist. Unterwegs vergeht die Zeit entsprechend."],
   "tie-other": ["Weitere Verbindungen", "Was sonst zwei Einträge verbindet, in den Worten dieser Welt."],
+  "tie-due": ["Schuld und Versprechen", "Was jemand einem anderen schuldet oder zugesagt hat: Geld, einen Gefallen, einen Eid. Hat es eine Frist, zählt das Programm sie mit der Zeit der Welt herunter. Was nach Ablauf geschieht, entscheidet die Geschichte. Deine eigenen Schulden und Guthaben stehen auch unter Aufgaben."],
+  "tie-offer": ["Angebot", "Was jemand zum Kauf oder Tausch anbietet, mit Preis und, wo es zählt, mit dem Bestand. Gekauft wird im Spiel: Sag, was deine Figur nimmt. Preise können sich ändern, und nicht jeder verkauft jedem."],
+  norms: ["Was hier gilt", "Gesetze, Sitten, Verbote und Hausregeln dieses Ortes oder dieser Gruppe, soweit deine Figur sie kennt. Was in einem grösseren Ort gilt, gilt auch in allem, was darin liegt. Der Erzähler rechnet damit: Wer dagegen verstösst, muss mit Folgen rechnen."],
+  clues: ["Spuren", "Was deine Figur zu dieser Frage gefunden, gehört oder bemerkt hat. Die Spuren sammeln sich hier, damit du sie beisammen hast; welche zählt und was daraus folgt, musst du selbst schliessen."],
+  needs: ["Braucht", "Was es braucht, um dieses Können überhaupt einzusetzen: einen Stoff, ein Werkzeug, einen Rang, einen Ort, ein anderes Können. Fehlt es, geht es nicht."],
+  flow: ["Ändert sich von selbst", "Dieser Wert sinkt oder steigt mit der Zeit der Welt, auch wenn deine Figur gerade etwas anderes tut. Das Programm zählt mit."],
+  stores: ["Vorräte am Ort", "Werte des Ortes, an dem deine Figur gerade ist, oder eines Ortes, in dem er liegt: die Luft eines Schiffs, das Korn eines Lagers. Sie stehen hier, solange deine Figur dort ist und davon weiss."],
   size: ["Grösse eines Ortes", "Orte liegen ineinander: der Raum im Gebäude, das Gebäude im Ort, der Ort in der Gegend, die Gegend im Land. Die Zeile zeigt, worin dieser Ort liegt. In der Liste der Orte steht jeder unter dem, in dem er liegt."],
   inside: ["Darin", "Die Orte, die in diesem liegen, soweit deine Figur sie kennt."],
   whereabouts: ["Aufenthalt", "Wo jemand oder etwas zuletzt war, soweit deine Figur es weiss. Leute bleiben nicht stehen: Der Stand kann veraltet sein."],

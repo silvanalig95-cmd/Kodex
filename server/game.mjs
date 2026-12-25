@@ -10,8 +10,8 @@
 import { hasIcon } from "../web/js/icons.js";
 import { mapRefs } from "../web/js/refs.js";
 import { FORMS, TIE_SORTS } from "../web/js/vocab.js";
-import { DAY, dayTime, minutesOf } from "../web/js/zeit.js";
-import { addTie, addWork, advanceWorks, companions, findTie, findWork, isWorldRef, setWhere, stepWork, tieLine, tiePlain, tieStory, workLine, worldHolder } from "./fabric.mjs";
+import { DAY, dayTime, minutesOf, spanWords } from "../web/js/zeit.js";
+import { addTie, addWork, advanceWorks, companions, findTie, findWork, isWorldRef, lapsedTies, setWhere, settleUnit, stepWork, tieLine, tiePlain, tieStory, workLine, worldHolder } from "./fabric.mjs";
 import { abilityLine, addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, settleBases, settleClock, shapeAbility, shapeExtras, shownName, slug, str, tally, uniqueId, unitSpan } from "./world.mjs";
 
 export const KNOWLEDGE = ["little", "some", "much"];
@@ -318,6 +318,8 @@ function anchor(world, op) {
   g.startedAt = at;
   // Setting the hour is no time that passed: what moves by itself counts from here.
   for (const w of world.works || []) if (w.every) w.last = (w.last || 0) + at;
+  for (const t of world.ties || []) if (t.until != null) t.until += at;
+  for (const e of world.entries) for (const f of e.flows || []) f.last = (f.last || 0) + at;
 }
 
 function passTime(world, minutes, notes, now) {
@@ -346,6 +348,38 @@ function passTime(world, minutes, notes, now) {
       ? `${w.kind === "threat" ? "Die Bedrohung" : "Das Vorhaben"} „${w.name}“ ist voll (${w.of} von ${w.of}), von selbst mit der Zeit.${w.ends ? ` ${w.ends}` : ""} Erzähle, was daraus wird.`
       : `„${w.name}“ ist von selbst vorgerückt: ${w.at} von ${w.of}.`);
     if (w.known) notes.push(workNote(w, m.full));
+  }
+  advanceFlows(world, worldMinutes(world), notes);
+  for (const t of lapsedTies(world, worldMinutes(world))) {
+    const a = findEntry(world, t.a), b = findEntry(world, t.b);
+    record(world, `Eine Frist ist abgelaufen: ${tieLine(world, t)}. Erzähle, was daraus wird, sobald es in der Geschichte zählt.`);
+    if (t.known && a?.known && b?.known) notes.push({ kind: "tie", entry: (a.figure ? b : a).id, tie: t.id, text: `Frist abgelaufen: ${tiePlain(t, shownName(a), shownName(b))}` });
+  }
+}
+
+/**
+ * Lets what is used up or grows by itself catch up with the time: air in a tank, oil in a
+ * lamp, hunger. A value that reaches its bound stays there, and the narrator is told.
+ */
+function advanceFlows(world, now, notes) {
+  const figure = world.game.figure;
+  for (const entry of world.entries) {
+    for (const f of entry.flows || []) {
+      const steps = Math.floor((now - (f.last || 0)) / f.every);
+      if (steps <= 0) continue;
+      f.last = (f.last || 0) + steps * f.every;
+      const trait = world.traits.find((t) => t.id === f.trait);
+      if (!trait || trait.form === "merkmal") continue;
+      const old = valueOf(world, entry, trait);
+      const { min, max } = boundsOf(entry, trait);
+      const next = Math.min(max, Math.max(min, old + steps * f.by));
+      if (next === old) continue;
+      (entry.values ||= {})[trait.id] = next;
+      const visible = !!entry.figure || entry.holder === figure || (entry.shown || []).includes(trait.id);
+      const limit = next === min ? " [Untergrenze erreicht: Erzähle, was daraus wird.]" : next === max ? " [Obergrenze erreicht: Erzähle, was daraus wird.]" : "";
+      record(world, `${entry.name}: ${trait.name} ${old} → ${next}, von selbst mit der Zeit${limit}`, { entry, known: visible });
+      if (visible && entry.known) notes.push({ kind: "value", entry: entry.id, trait: trait.id, from: old, to: next, text: `${trait.name} ${old} → ${next}` });
+    }
   }
 }
 
@@ -566,6 +600,9 @@ const OPS = {
     if (!text) refuse('"text" fehlt.');
     const known = op.known !== false;
     const fact = { id: uniqueId(entry.facts, `f${entry.facts.length + 1}`), text, status: op.status === "open" ? "open" : "fixed", known, common: op.common === true, origin: "play", source: known ? sourceOf(world, op) : null };
+    // A law, a custom, a ban: it holds here and in every place that lies in this one.
+    const holds = op.holds === true ? "gilt" : str(op.holds, 24);
+    if (holds) fact.holds = holds;
     entry.facts.push(fact);
     if (known) notes.push(...know(world, entry, {}));
     record(world, `Neu über ${entry.name}: ${text}${known ? "" : " (versiegelt)"}`, { entry, known });
@@ -755,7 +792,7 @@ const OPS = {
     const written = (world.abilities || []).find(same);
     // What the world has written about an ability holds; the narrator fills in only what is missing.
     // An ability the figure already has is changed by what the narrator names, and by nothing else.
-    const given = Object.fromEntries(["name", "text", "mode", "when", "cost", "price", "rule", "craft", "icon"].filter((k) => op[k] != null).map((k) => [k, op[k]]));
+    const given = Object.fromEntries(["name", "text", "mode", "when", "cost", "price", "rule", "craft", "icon", "needs"].filter((k) => op[k] != null).map((k) => [k, op[k]]));
     const uses = op.uses || have?.uses || written?.uses ? { ...(written?.uses || {}), ...(have?.uses || {}), ...(op.uses || {}) } : null;
     const raw = have ? { ...have, ...given, uses } : written ? { ...given, ...written, uses: written.uses ? { ...written.uses, left: op.uses?.left } : uses } : { ...given, uses };
     const shaped = shapeAbility(world, { ...raw, id: have?.id || written?.id || op.id }, entry.abilities.filter((a) => a !== have)) || refuse('"name" fehlt.');
@@ -876,6 +913,43 @@ const OPS = {
     if (t.known) notes.push({ kind: "thread", entry: null, text: `Neue Frage: ${title}` });
   },
 
+  /** Something that bears on an open question: a trace, a piece of evidence, a statement. It stands with the question. */
+  clue(world, op, notes) {
+    const t = world.threads.find((x) => x.id === slug(op.thread ?? op.id)) || world.threads.find((x) => slug(x.title) === slug(op.thread ?? op.id)) || refuse(`Es gibt keinen Faden „${op.thread ?? op.id ?? ""}“.`);
+    const text = linkText(world, op.text, 300) || refuse('"text" fehlt.');
+    t.clues ||= [];
+    if (t.clues.length >= 24) refuse("An dieser Frage hängen schon 24 Spuren.");
+    const known = op.known !== false;
+    t.clues.push({ id: `s${t.clues.length + 1}`, text, known, unit: world.game.clock.unit });
+    record(world, `Spur zu „${t.title}“: ${text}${known ? "" : " (der Figur unbekannt)"}`);
+    if (known && t.known) notes.push({ kind: "thread", entry: null, thread: t.id, text: `Neue Spur: ${t.title}` });
+  },
+
+  /** A value is used up or grows by itself as time passes; the program counts along. `by` 0 or `end` stops it. */
+  flow(world, op, notes) {
+    const entry = entryOf(world, op.entry, true);
+    const trait = traitOf(world, op.trait);
+    if (trait.form === "merkmal") refuse("Ein Merkmal steigt und sinkt nicht von selbst.");
+    const had = (entry.flows || []).find((f) => f.trait === trait.id);
+    entry.flows = (entry.flows || []).filter((f) => f !== had);
+    const by = int(op.by, -1000, 1000, 0);
+    const visible = !!entry.figure || op.known === true || entry.holder === world.game.figure || (entry.shown || []).includes(trait.id);
+    if (op.end === true || by === 0) {
+      if (!entry.flows.length) delete entry.flows;
+      if (!had) return;
+      record(world, `${entry.name}: ${trait.name} ändert sich nicht mehr von selbst${because(op)}.`, { entry, known: visible });
+      return;
+    }
+    const every = Math.round(minutesOf(op.every));
+    if (!(every > 0)) refuse('"every" fehlt: in welchen Abständen, etwa "1 Stunde".');
+    (entry.values ||= {})[trait.id] ??= valueOf(world, entry, trait);
+    if (op.known === true && !entry.figure) entry.shown = [...new Set([...(entry.shown || []), trait.id])];
+    entry.flows.push({ trait: trait.id, by, every, last: worldMinutes(world), why: str(op.why, 160) });
+    const words = `${trait.name} ${by < 0 ? "sinkt" : "steigt"} von selbst um ${Math.abs(by)} je ${spanWords(every)}`;
+    record(world, `${entry.name}: ${words}${because(op)}.`, { entry, known: visible });
+    if (visible && entry.known) notes.push({ kind: "value", entry: entry.id, trait: trait.id, text: words });
+  },
+
   event(world, op, notes) {
     if (op.id) {
       const e = world.events.find((x) => x.id === slug(op.id)) || refuse(`Es gibt kein Ereignis „${op.id}“.`);
@@ -918,14 +992,18 @@ const OPS = {
   /** Two entries hang together, or the way they do changes. */
   tie(world, op, notes) {
     if (op.sort && !TIE_SORTS[op.sort]) refuse(`Die Sorte „${op.sort}“ gibt es nicht. Möglich: ${Object.keys(TIE_SORTS).join(", ")}.`);
+    // With "tie" a tie that exists is changed: a debt is paid down, a price rises, a deadline moves.
+    const named = op.tie ? findTie(world, op.tie) : null;
+    if (op.tie && (!named || named.ended)) refuse("Diese Verbindung gibt es nicht (mehr).");
+    if (named) op = { ...op, sort: named.sort, a: named.a, b: named.b, word: op.word ?? named.word };
     const a = entryOf(world, op.a ?? op.from, true), b = entryOf(world, op.b ?? op.to, true);
     if (a === b) refuse("Eine Verbindung braucht zwei verschiedene Einträge.");
     if (op.sort === "way" && (formOf(world, a) !== "place" || formOf(world, b) !== "place")) refuse("Ein Weg verbindet zwei Orte.");
     const count = (world.ties || []).length;
-    const tie = addTie(world, { ...op, a: a.id, b: b.id, text: op.text === undefined ? undefined : linkText(world, op.text, 300) });
+    const tie = settleUnit(world, addTie(world, { ...op, a: a.id, b: b.id, text: op.text === undefined ? undefined : linkText(world, op.text, 300) }, "play", { now: worldMinutes(world) }));
     if (op.known !== false) tie.known = true;
     const fresh = world.ties.length > count ? "Neue Verbindung" : "Verbindung geändert";
-    record(world, `${fresh}: ${tieLine(world, tie)}${because(op)}.`);
+    record(world, `${fresh}: ${tieLine(world, tie, worldMinutes(world))}${because(op)}.`);
     // On the pages of both ends the names stand as links: the player reads each as the figure knows it.
     for (const e of [a, b]) (e.history ||= []).push({ unit: world.game.clock.unit, turn: world.game.turn, text: `${fresh === "Neue Verbindung" ? "Neu" : "Geändert"}: ${tieStory(world, tie)}${because(op)}.`, known: tie.known && a.known && b.known });
     // A companion who is along is where the figure is.

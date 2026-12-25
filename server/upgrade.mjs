@@ -13,7 +13,7 @@ import { addTie, setWhere, settleFabric } from "./fabric.mjs";
 import { figureOf } from "./game.mjs";
 import { renderWorld } from "./narrate.mjs";
 import { repairPrompt, SHEET_HELP, SYSTEM } from "./prompts.mjs";
-import { addEntry, findEntry, formOf, LEVEL, list, normalizeProps, settleKinds, settleLinks, slug, str } from "./world.mjs";
+import { addEntry, findEntry, formOf, LEVEL, list, normalizeProps, nowMinutes, settleKinds, settleLinks, slug, str } from "./world.mjs";
 import { createLineReader } from "./worldgen.mjs";
 
 export const levelOf = (world) => Number(world.level) || 1;
@@ -121,7 +121,7 @@ export function takeUpgradeLine(world, obj) {
     if (!a || !b || a === b) return null;
     if (obj.sort === "way" && (formOf(world, a) !== "place" || formOf(world, b) !== "place")) return null;
     const before = world.ties.length;
-    const tie = addTie(world, { ...obj, a: a.id, b: b.id, known: undefined }, "upgrade");
+    const tie = addTie(world, { ...obj, a: a.id, b: b.id, known: undefined }, "upgrade", { now: nowMinutes(world) });
     if (world.ties.length === before) return null; // the world already has this tie
     tie.common = obj.common != null ? obj.common === true : obj.known !== false;
     // In a world that is being played, only what the figure knows shows; a new figure gets what everyone knows.

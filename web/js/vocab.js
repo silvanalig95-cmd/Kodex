@@ -32,6 +32,8 @@ export const TIE_SORTS = {
   rule: { label: "Herrschaft und Besitz", word: "verfügt über", back: "untersteht", hint: "wer über einen Ort, eine Gruppe oder ein Ding verfügt: regiert, besitzt, führt, bewacht" },
   company: { label: "Gefolge", word: "begleitet", back: "wird begleitet von", hint: "wer mit jemandem zieht oder für ihn arbeitet; \"along\": false, wenn er gerade nicht dabei ist; \"role\" nennt, als was" },
   way: { label: "Wege", word: "Weg nach", back: "Weg nach", hint: "ein Weg zwischen zwei Orten; \"lasts\" nennt die Dauer, \"text\" Art und Gefahr" },
+  due: { label: "Schuld und Versprechen", word: "schuldet", back: "hat zugut bei", hint: "a schuldet b etwas oder hat b etwas zugesagt: Geld, einen Gefallen, einen Eid; \"word\" sagt was für eine Schuld (schuldet, hat versprochen, hat geschworen), \"text\" worum es geht, \"amount\" und \"trait\" eine Zahl in einem Wert, \"within\" die Frist als Dauer" },
+  offer: { label: "Angebot", word: "bietet an", back: "angeboten von", hint: "a (Händlerin, Laden, Markt, Gruppe) bietet b an (ein Ding, ein Können, einen Dienst als Eintrag): \"price\" in Worten, oder \"amount\" und \"trait\" als Zahl in einem Wert; \"stock\": wie viele da sind" },
   other: { label: "Weiteres", word: "verbunden mit", back: "", hint: "alles andere, in eigenen Worten: erschuf, verehrt, fürchtet, stammt aus, spricht" },
 };
 

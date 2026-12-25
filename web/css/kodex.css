@@ -393,34 +393,34 @@ p.blurb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}p.blurb .lei
 .stand-value .zeichen,.stand-state .zeichen{width:16px;height:16px;margin-right:4px}.stand-value .zeichen svg,.stand-state .zeichen svg{width:16px;height:16px}
 /* ---- Spieltisch: Zähler, Karten, zwei Seiten gegenüber, Partie ---- */
 .check{--grund:var(--aktbg)}.ask{--grund:var(--blatt2)}
-.wuerfe{display:flex;flex-direction:column;gap:8px}.tischlage{display:flex;flex-direction:column;gap:10px}
+.t-wuerfe{display:flex;flex-direction:column;gap:8px}.tischlage{display:flex;flex-direction:column;gap:10px}
 .zaehlerfeld{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center}
-.zaehlerfeld.seiten,.seiten.wuerfe{display:grid;grid-template-columns:minmax(0,1fr);gap:10px 22px;align-items:start}
-.seite{display:flex;flex-direction:column;gap:8px;min-width:0}
-@container (min-width:560px){.zaehlerfeld.seiten,.seiten.wuerfe{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.seite.welt{padding-left:20px;border-left:1.5px solid;border-left-color:color-mix(in srgb,currentColor 40%,transparent)}}
+.zaehlerfeld.t-seiten,.t-seiten.t-wuerfe{display:grid;grid-template-columns:minmax(0,1fr);gap:10px 22px;align-items:start}
+.t-seite{display:flex;flex-direction:column;gap:8px;min-width:0}
+@container (min-width:560px){.zaehlerfeld.t-seiten,.t-seiten.t-wuerfe{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.t-seite.welt{padding-left:20px;border-left:1.5px solid;border-left-color:color-mix(in srgb,currentColor 40%,transparent)}}
 .zaehler{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}.zaehler-name{font-weight:600}.zaehler-zahl{font-variant-numeric:tabular-nums}
-.vorher{font-weight:400;opacity:.8}.zaehler.form-zahl .zaehler-zahl{font-size:1.45em;line-height:1}
-.spur{display:inline-flex;flex-wrap:wrap;gap:3px}.spur i{box-sizing:border-box;width:15px;height:15px;border:1.5px solid currentColor}.spur i.voll{background:currentColor}
-.spur i.neu,.strecke i.neu{outline:2px solid currentColor;outline-offset:2px}.zaehler.welt .spur i{border-radius:50%}
-.uhr{flex:none;width:44px;height:44px;overflow:visible}.uhr .keil{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
-.uhr .keil.voll{fill:currentColor;stroke:var(--grund,transparent);stroke-width:1.6}.uhr .keil.neu{stroke:currentColor;stroke-width:3.2}
-.strecke{display:inline-flex;align-items:center;flex-wrap:wrap;row-gap:6px}
-.strecke i{position:relative;box-sizing:border-box;width:12px;height:12px;margin-right:12px;border:1.5px solid currentColor;border-radius:50%}.strecke i:last-child{margin-right:0}
-.strecke i:not(:last-child)::after{content:"";position:absolute;left:calc(100% + 1.5px);top:50%;width:12px;border-top:1.5px solid currentColor}
-.strecke i.voll{background:currentColor}.strecke i.hier{width:18px;height:18px;border-width:4px}
-.balken{display:inline-block;box-sizing:border-box;width:min(180px,40vw);height:13px;border:1.5px solid currentColor}.balken i{display:block;height:100%;background:currentColor}
-.waage{flex:1 1 240px;max-width:340px}.waage svg{display:block;width:100%;height:auto;overflow:visible}
-.waage .staender,.waage .balken-arm,.waage .seil{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.waage .seil{stroke-width:1.2}
-.waage .schale{fill:var(--grund,transparent);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}.waage .achse{fill:currentColor}
-.waage text{fill:currentColor;font:700 15px/1 var(--ui)}
-.waage-namen{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:start;font-size:.95em}.waage-seite.rechts{text-align:right}.waage-stand{font-style:italic;text-align:center}
-.karten{display:inline-flex;flex-wrap:wrap;gap:5px}
-.karte{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:42px;min-height:56px;max-width:116px;padding:4px 7px;border:1.5px solid var(--die);border-radius:5px;background:var(--die);color:var(--die-ink);font:700 14px/1.15 var(--ui);text-align:center;overflow-wrap:anywhere}
-.karte.verdeckt{background:repeating-linear-gradient(45deg,var(--die) 0 5px,transparent 5px 10px)}
-.karte.kommt{animation:karte-kommt .42s cubic-bezier(.2,.7,.3,1) both}
+.t-vorher{font-weight:400;opacity:.8}.zaehler.form-zahl .zaehler-zahl{font-size:1.45em;line-height:1}
+.t-spur{display:inline-flex;flex-wrap:wrap;gap:3px}.t-spur i{box-sizing:border-box;width:15px;height:15px;border:1.5px solid currentColor}.t-spur i.voll{background:currentColor}
+.t-spur i.neu,.t-strecke i.neu{outline:2px solid currentColor;outline-offset:2px}.zaehler.welt .t-spur i{border-radius:50%}
+.t-uhr{flex:none;width:44px;height:44px;overflow:visible}.t-uhr .t-keil{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
+.t-uhr .t-keil.voll{fill:currentColor;stroke:var(--grund,transparent);stroke-width:1.6}.t-uhr .t-keil.neu{stroke:currentColor;stroke-width:3.2}
+.t-strecke{display:inline-flex;align-items:center;flex-wrap:wrap;row-gap:6px}
+.t-strecke i{position:relative;box-sizing:border-box;width:12px;height:12px;margin-right:12px;border:1.5px solid currentColor;border-radius:50%}.t-strecke i:last-child{margin-right:0}
+.t-strecke i:not(:last-child)::after{content:"";position:absolute;left:calc(100% + 1.5px);top:50%;width:12px;border-top:1.5px solid currentColor}
+.t-strecke i.voll{background:currentColor}.t-strecke i.hier{width:18px;height:18px;border-width:4px}
+.t-balken{display:inline-block;box-sizing:border-box;width:min(180px,40vw);height:13px;border:1.5px solid currentColor}.t-balken i{display:block;height:100%;background:currentColor}
+.t-waage{flex:1 1 240px;max-width:340px}.t-waage svg{display:block;width:100%;height:auto;overflow:visible}
+.t-waage .t-staender,.t-waage .t-balken-arm,.t-waage .t-seil{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.t-waage .t-seil{stroke-width:1.2}
+.t-waage .t-schale{fill:var(--grund,transparent);stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}.t-waage .t-achse{fill:currentColor}
+.t-waage text{fill:currentColor;font:700 15px/1 var(--ui)}
+.t-waage-namen{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:start;font-size:.95em}.t-waage-seite.rechts{text-align:right}.t-waage-stand{font-style:italic;text-align:center}
+.t-karten{display:inline-flex;flex-wrap:wrap;gap:5px}
+.t-karte{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:42px;min-height:56px;max-width:116px;padding:4px 7px;border:1.5px solid var(--die);border-radius:5px;background:var(--die);color:var(--die-ink);font:700 14px/1.15 var(--ui);text-align:center;overflow-wrap:anywhere}
+.t-karte.verdeckt{background:repeating-linear-gradient(45deg,var(--die) 0 5px,transparent 5px 10px)}
+.t-karte.kommt{animation:karte-kommt .42s cubic-bezier(.2,.7,.3,1) both}
 @keyframes karte-kommt{0%{transform:translate(-26px,-14px) rotate(-14deg) scale(.8);opacity:0}100%{transform:none;opacity:1}}
-@media(prefers-reduced-motion:reduce){.karte.kommt{animation:none}}
-.runde{font-weight:400;opacity:.85}.partie-sagt{font-style:italic}.partie-sagt p{margin:0}
+@media(prefers-reduced-motion:reduce){.t-karte.kommt{animation:none}}
+.t-runde{font-weight:400;opacity:.85}.partie-sagt{font-style:italic}.partie-sagt p{margin:0}
 .partie-werte{display:flex;flex-wrap:wrap;gap:2px 18px;margin:0}.check .aufgedeckt{margin-left:12px}.leise-hell{opacity:.85}
 .partie-sagt,.zaehlerfeld,.partie-werte{transition:opacity .25s}
 .text>.partie+.partie{margin-top:-11px}
@@ -428,6 +428,14 @@ p.blurb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}p.blurb .lei
 .option .knopf:disabled{border-style:dashed}
 /* The story scrolls only when the program or the player moves it: the browser must not shift it by itself when the table changes below. */
 .geschichte .inhalt{overflow-anchor:none}
-.karte.spielkarte{flex-direction:column;gap:1px;min-width:40px;padding:4px 5px}.karte-farbe{font-size:19px;line-height:1}.karte-rang{font-size:16px;line-height:1}
+.t-karte.spielkarte{flex-direction:column;gap:1px;min-width:40px;padding:4px 5px}.t-karte-farbe{font-size:19px;line-height:1}.t-karte-rang{font-size:16px;line-height:1}
 .option-more.danach{margin-top:2px}
-.check .waage{max-width:250px}
+.check .t-waage{max-width:250px}
+/* ---- Schulden, Angebote, was hier gilt, Spuren, Vorräte am Ort ---- */
+.frist{display:inline-block;padding:0 7px;border:1.5px solid var(--linie);font:600 13px/1.5 var(--ui);white-space:nowrap}.frist.um{border-color:var(--knopf);border-left-width:4px}
+.gilt-art{display:inline-block;margin-right:8px;padding:0 7px;border:1.5px solid currentColor;color:var(--leise);font:600 13px/1.5 var(--ui);white-space:nowrap;vertical-align:1px}
+.zeile.band.schuld{align-items:baseline}
+.spuren{margin:6px 0 2px}.spuren h4{margin:0 0 2px;font:600 13px/1.5 var(--ui);letter-spacing:.04em;text-transform:uppercase;color:var(--leise)}
+.spuren ul{margin:0;padding-left:20px}.spuren li{margin:2px 0}.spuren li.sealed{opacity:.75}
+.fluss{margin-left:3px;font:700 13px/1 var(--ui)}
+.stand-ort{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;padding-left:14px;border-left:1.5px solid var(--linie)}.stand-ort .name{display:inline;width:auto;font-weight:600}

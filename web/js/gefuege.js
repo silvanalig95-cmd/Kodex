@@ -23,10 +23,34 @@ const HEADINGS = {
   rule: ["Verfügt über", "Untersteht"],
   company: ["Begleitet", "Gefolge"],
   way: ["Wege", "Wege"],
+  due: ["Schuldet und hat zugesagt", "Hat zugut"],
+  offer: ["Bietet an", "Wird angeboten"],
   other: ["Weitere Verbindungen", "Weitere Verbindungen"],
 };
 const HEADING_TIPS = { "Gehört zu": "tie-member", Mitglieder: "tie-member", "Verwandtschaft und Nähe": "tie-kin", "Haltung zu anderen": "tie-stance", "Ansehen bei anderen": "tie-standing", "Verfügt über": "tie-rule", Untersteht: "tie-rule", Begleitet: "tie-company", Gefolge: "tie-company", Wege: "tie-way", "Weitere Verbindungen": "tie-other" };
-const ORDER = ["Gefolge", "Begleitet", "Gehört zu", "Mitglieder", "Verfügt über", "Untersteht", "Verwandtschaft und Nähe", "Ansehen bei anderen", "Haltung zu anderen", "Wege", "Weitere Verbindungen"];
+const ORDER = ["Gefolge", "Begleitet", "Bietet an", "Wird angeboten", "Schuldet und hat zugesagt", "Hat zugut", "Gehört zu", "Mitglieder", "Verfügt über", "Untersteht", "Verwandtschaft und Nähe", "Ansehen bei anderen", "Haltung zu anderen", "Wege", "Weitere Verbindungen"];
+Object.assign(HEADING_TIPS, { "Schuldet und hat zugesagt": "tie-due", "Hat zugut": "tie-due", "Bietet an": "tie-offer", "Wird angeboten": "tie-offer" });
+
+/** How long a deadline still runs, or that it is past. */
+export const deadline = (left) => h("span", { class: `frist ${left <= 0 ? "um" : ""}` }, left > 0 ? `noch ${spanWords(left)}` : left === 0 ? "jetzt fällig" : `Frist abgelaufen seit ${spanWords(-left)}`);
+
+/** What a debt or an offer is about: how much, in what, how many are left, how long the deadline runs. */
+export function sumParts(book, t) {
+  const sum = t.amount != null ? `${t.amount}${t.unit ? ` ${t.unit}` : ""}` : "";
+  const parts = [];
+  if (t.sort === "offer") {
+    if (t.price) parts.push(h("span", { class: "rang" }, t.price));
+    if (sum) parts.push(h("span", { class: "rang" }, t.price ? `(${sum})` : `für ${sum}`));
+    if (t.stock != null) parts.push(h("span", { class: "leise" }, t.stock > 0 ? `noch ${t.stock} da` : "ausverkauft"));
+    // Where the price is counted in a value the figure has, the page says how much of it there is.
+    const have = sum && t.trait && book.game ? book.figure?.values.find((v) => v.trait === t.trait && !v.sealed && typeof v.value === "number") : null;
+    if (have) parts.push(h("span", { class: "leise" }, `du hast ${have.value}`));
+  } else if (t.sort === "due") {
+    if (sum) parts.push(h("span", { class: "rang" }, sum));
+    if (t.left != null) parts.push(deadline(t.left));
+  }
+  return parts;
+}
 
 /** How one stands to another, as a scale of seven steps with its word. */
 export function stanceScale(level) {
@@ -56,7 +80,7 @@ function tieLine(book, e, t) {
     // Without words for the way back, the tie is said from its other end.
     if (!forth && !words) return h("p", { class: `zeile band ${t.known ? "" : "sealed"}` }, h("span", { class: "wer" }, who), h("span", { class: "was" }, h("span", { class: "leise" }, `${t.word || sort.word} `), e.name, tail));
     lead = h("span", { class: "leise" }, `${words} `);
-    rest = [t.role && h("span", { class: "rang" }, t.role)];
+    rest = [t.role && h("span", { class: "rang" }, t.role), ...sumParts(book, t)];
   }
   return h("p", { class: `zeile band ${t.known ? "" : "sealed"}` }, h("span", { class: "wer" }, lead, who), h("span", { class: "was" }, joined([...rest, ...tail], " ")));
 }
@@ -73,6 +97,20 @@ export function tieSections(book, e) {
   }
   return [...groups.entries()].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])).map(([name, rows]) =>
     h("div", { class: "bande" }, h("h3", {}, term(name, wordTip(HEADING_TIPS[name]))), rows));
+}
+
+/**
+ * What holds here: the laws, customs and bans of this entry, and for a place also those of
+ * the places it lies in, the nearest first.
+ */
+export function normsSection(book, e) {
+  const seen = (x) => x.facts.filter((f) => f.holds && (f.known || book.full));
+  const rows = [...seen(e).map((f) => ({ f, from: null })), ...(formOf(book, e) === "place" ? trailOf(book, e).flatMap((x) => seen(x).map((f) => ({ f, from: x }))) : [])];
+  if (!rows.length) return null;
+  return h("div", { class: "bande" }, h("h3", {}, term("Was hier gilt", wordTip("norms"))),
+    rows.map(({ f, from }) => h("p", { class: `zeile block gilt ${f.known ? "" : "sealed"}` },
+      f.holds !== "gilt" && h("span", { class: "gilt-art" }, f.holds), rich(book, f.text),
+      from && h("span", { class: "leise" }, " Gilt in ", link(book, from), "."), !f.known && [" ", sealedMark()])));
 }
 
 /** How many ties an entry has, for the list of its parts. */

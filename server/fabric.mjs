@@ -11,25 +11,28 @@ import { findEntry, formOf, int, list, slug, str, uniqueId } from "./world.mjs";
 
 /** Sorts in which a pair counts once, whichever way round it is told. */
 const UNORDERED = new Set(["kin", "way"]);
+/** Sorts of which a pair may have several, told apart by their wording: two debts are two ties. */
+const WORDED = new Set(["other", "due"]);
 const SIZES = PLACE_SIZES.map(([id]) => id);
 
 const sameTie = (t, a, b, sort, word) =>
   t.sort === sort && !t.ended &&
   ((t.a === a && t.b === b) || (UNORDERED.has(sort) && t.a === b && t.b === a)) &&
-  (sort !== "other" || slug(t.word) === slug(word));
+  (!WORDED.has(sort) || slug(t.word) === slug(word));
 
 /**
  * Adds a tie between two entries, or changes the one that is there: a pair has one tie of
  * each sort (of the free sort, one per wording). The ends are kept as written; `settleFabric`
  * turns them into entry ids once everything is written. Returns the tie, or null.
  */
-export function addTie(world, raw, origin = "play") {
+export function addTie(world, raw, origin = "play", { now = 0 } = {}) {
   const a = slug(raw?.a ?? raw?.from), b = slug(raw?.b ?? raw?.to);
   if (!a || !b || a === b) return null;
   const sort = TIE_SORTS[raw.sort] ? raw.sort : "other";
   const word = str(raw.word, 60);
   world.ties ||= [];
-  const old = world.ties.find((t) => sameTie(t, a, b, sort, word));
+  const named = raw.tie ? world.ties.find((t) => t.id === String(raw.tie).trim().toLowerCase() && !t.ended && t.sort === sort) : null;
+  const old = named || world.ties.find((t) => sameTie(t, a, b, sort, word));
   const turned = old && old.a !== a;
   // Written with the world, a tie is common knowledge unless it says otherwise; in play the narrator says who knows.
   const tie = old || { id: `t${(world.tieCount = (world.tieCount || 0) + 1)}`, sort, origin, common: origin !== "play" && raw.known !== false, known: origin !== "play" && raw.known !== false };
@@ -41,6 +44,20 @@ export function addTie(world, raw, origin = "play") {
   if (sort === "stance") tie.level = int(raw.level, -3, 3, old?.level ?? 0);
   if (sort === "way") tie.minutes = Math.round(minutesOf(raw.lasts)) || old?.minutes || 0;
   if (sort === "company") tie.along = raw.along === undefined ? old?.along ?? true : raw.along !== false;
+  if (sort === "due" || sort === "offer") {
+    // How much, and in which of the world's values. The value's name is looked up once all is written.
+    if (raw.amount !== undefined) { if (raw.amount == null) delete tie.amount; else tie.amount = int(raw.amount, 0, 10000000, 0); }
+    if (raw.trait !== undefined) { const unit = str(raw.trait, 30); if (unit) Object.assign(tie, { trait: slug(unit), unit }); else { delete tie.trait; delete tie.unit; } }
+  }
+  if (sort === "offer") {
+    if (raw.price !== undefined) tie.price = str(raw.price, 80);
+    if (raw.stock !== undefined) { if (raw.stock == null) delete tie.stock; else tie.stock = int(raw.stock, 0, 9999, 0); }
+  }
+  if (sort === "due" && raw.within !== undefined) {
+    // A deadline is kept as a moment on the world's clock, so that it comes nearer by itself.
+    const span = Math.round(minutesOf(raw.within));
+    if (span > 0) { tie.until = now + span; delete tie.lapsed; } else delete tie.until;
+  }
   if (!old) world.ties.push(tie);
   return tie;
 }
@@ -55,7 +72,7 @@ export function tieWords(tie, from, name) {
   const sort = TIE_SORTS[tie.sort] || TIE_SORTS.other;
   const forth = tie.a === from;
   const verb = forth ? tie.word || sort.word : tie.back || (UNORDERED.has(tie.sort) ? tie.word || sort.back : sort.back || `(${tie.word || sort.word})`);
-  const extra = [tie.role, tie.sort === "stance" ? `Stufe ${tie.level > 0 ? "+" : ""}${tie.level}` : "", tie.sort === "way" && tie.minutes ? spanWords(tie.minutes) : "", tie.sort === "company" && tie.along === false ? "gerade nicht dabei" : ""].filter(Boolean).join(", ");
+  const extra = [tie.role, amountWords(tie), tie.sort === "stance" ? `Stufe ${tie.level > 0 ? "+" : ""}${tie.level}` : "", tie.sort === "way" && tie.minutes ? spanWords(tie.minutes) : "", tie.sort === "company" && tie.along === false ? "gerade nicht dabei" : ""].filter(Boolean).join(", ");
   return `${verb} ${name}${extra ? ` (${extra})` : ""}`;
 }
 
@@ -75,14 +92,57 @@ export function tieStory(world, tie) {
  */
 export function tiePlain(tie, aName, bName) {
   const sort = TIE_SORTS[tie.sort] || TIE_SORTS.other;
-  const detail = [tie.sort === "stance" ? STANCE_WORDS[tie.level] : "", tie.word, tie.role, tie.sort === "way" && tie.minutes ? spanWords(tie.minutes) : "", tie.sort === "company" && tie.along === false ? "gerade nicht dabei" : ""].filter(Boolean).join(", ");
+  const detail = [tie.sort === "stance" ? STANCE_WORDS[tie.level] : "", tie.word, tie.role, amountWords(tie), tie.sort === "way" && tie.minutes ? spanWords(tie.minutes) : "", tie.sort === "company" && tie.along === false ? "gerade nicht dabei" : ""].filter(Boolean).join(", ");
   return `${sort.label}: ${aName} ${UNORDERED.has(tie.sort) ? "–" : "→"} ${bName}${detail ? `: ${detail}` : ""}`;
 }
 
-/** One line about a tie for the log and for the narrator. */
-export function tieLine(world, tie) {
+/** How much a debt or an offer is about: "30 Geld", "für drei Silber, noch 2 da". Empty for other ties. */
+export function amountWords(tie) {
+  const sum = tie.amount != null ? `${tie.amount}${tie.unit ? ` ${tie.unit}` : ""}` : "";
+  if (tie.sort === "offer") return [tie.price || (sum && `für ${sum}`), tie.price && sum ? `(${sum})` : "", tie.stock != null ? (tie.stock > 0 ? `noch ${tie.stock} da` : "ausverkauft") : ""].filter(Boolean).join(" ");
+  return tie.sort === "due" ? sum : "";
+}
+
+/**
+ * What a debt or a price is counted in: one of the world's values, if the writer named one
+ * (then the program can compare it with what someone has), else the word as it was written.
+ */
+export function settleUnit(world, tie) {
+  if (!tie.trait) return tie;
+  const trait = (world.traits || []).find((x) => x.form !== "merkmal" && (x.id === tie.trait || slug(x.name) === tie.trait));
+  if (trait) Object.assign(tie, { trait: trait.id, unit: trait.name }); else delete tie.trait;
+  return tie;
+}
+
+/** How long a deadline still runs, or since when it is past, at the moment `now`. Empty without a deadline. */
+export function deadlineWords(tie, now) {
+  if (tie.until == null || now == null) return "";
+  const left = tie.until - now;
+  return left > 0 ? `Frist: noch ${spanWords(left)}` : left === 0 ? "Frist: jetzt" : `Frist abgelaufen seit ${spanWords(-left)}`;
+}
+
+/** One line about a tie for the log and for the narrator. With `now`, a deadline is said as the time left. */
+export function tieLine(world, tie, now = null) {
   const a = findEntry(world, tie.a), b = findEntry(world, tie.b);
-  return `${a?.name || tie.a} ${tieWords(tie, tie.a, b?.name || tie.b)}${tie.text ? `: ${tie.text}` : ""}`;
+  const deadline = deadlineWords(tie, now);
+  return `${a?.name || tie.a} ${tieWords(tie, tie.a, b?.name || tie.b)}${tie.text ? `: ${tie.text}` : ""}${deadline ? ` [${deadline}]` : ""}`;
+}
+
+/** Debts and promises whose deadline has just passed. Each is told once. */
+export function lapsedTies(world, now) {
+  const out = [];
+  for (const t of world.ties || []) {
+    if (t.ended || t.sort !== "due" || t.until == null || t.lapsed || t.until > now) continue;
+    t.lapsed = true;
+    out.push(t);
+  }
+  return out;
+}
+
+/** What holds at a place: its own laws, customs and bans, and those of the places it lies in, the nearest first. */
+export function normsAt(world, place) {
+  if (!place) return [];
+  return [place, ...trail(world, place)].flatMap((e) => (e.facts || []).filter((f) => f.holds).map((fact) => ({ entry: e, fact })));
 }
 
 /** Whether the figure may see a tie: it knows of it and of both its ends. */
@@ -176,6 +236,7 @@ export function settleFabric(world) {
       seen.add(x.in);
     }
   }
+  for (const t of world.ties) settleUnit(world, t);
   for (const a of world.abilities || []) {
     if (!a.craft) continue;
     const c = findEntry(world, a.craft);

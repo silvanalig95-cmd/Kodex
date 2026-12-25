@@ -161,7 +161,7 @@ export function rollAll(table, specs, env = null) {
     let done;
     if (spec.deck) {
       const cards = env.deck.draw(spec.count);
-      done = { ...head, drawn: cards.map((c) => c.name), from: env.deck.size, values: cards.map((c) => c.value), total: scoreOf(cards, spec.score) };
+      done = { ...head, drawn: cards.map((c) => c.name), from: env.deck.size, values: cards.map((c) => c.value), total: scoreOf(cards, spec.score), ...(handWords(cards, spec.score) ? { reads: handWords(cards, spec.score) } : {}) };
     } else if (spec.draw) {
       done = { ...head, drawn: table.draw(spec.draw, spec.count), from: spec.draw.length };
     } else {
@@ -201,4 +201,15 @@ function scoreOf(cards, score) {
   for (const c of cards) groups.set(c.rank || c.name, [...(groups.get(c.rank || c.name) || []), c.value]);
   const best = [...groups.values()].filter((g) => g.length > 1).sort((a, b) => b.length - a.length || b[0] - a[0])[0];
   return best ? 100 * best.length + best[0] : sum;
+}
+
+/** What a hand is called where equal cards beat any sum: "Paar 10", "Drilling Dame". Empty where the sum counts. */
+function handWords(cards, score) {
+  if (score !== "set") return "";
+  const groups = new Map();
+  for (const c of cards) groups.set(c.rank || c.name, [...(groups.get(c.rank || c.name) || []), c.value]);
+  const best = [...groups.entries()].filter(([, g]) => g.length > 1).sort((a, b) => b[1].length - a[1].length || b[1][0] - a[1][0])[0];
+  if (!best) return "";
+  const n = best[1].length;
+  return `${n === 2 ? "Paar" : n === 3 ? "Drilling" : n === 4 ? "Vierling" : `${n} gleiche`} ${best[0]}`;
 }
