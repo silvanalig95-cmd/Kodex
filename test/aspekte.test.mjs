@@ -167,3 +167,32 @@ test("the figure's own value can flow too, and a flow needs its pace", () => {
   run(world, { op: "time", minutes: 2880 });
   assert.equal(figureOf(world).values.geld, 6);
 });
+
+test("the builder can give a place a value of its own that is used up as time passes", () => {
+  const world = makeWorld();
+  const rules = {
+    traits: [
+      { id: "geld", name: "Geld", form: "vorrat", min: 0, max: 100, start: 10, text: "Münzen." },
+      { id: "holz", name: "Brennholz", form: "vorrat", min: 0, max: 40, start: 12, of: "haus", known: true, flow: { by: -2, every: "1 Tag", why: "der Ofen" }, text: "Holz im Schopf." },
+      { id: "unruhe", name: "Unruhe", form: "leiste", min: 0, max: 10, start: 3, of: "dorf", text: "Wie nah das Dorf am Aufruhr ist." },
+    ],
+    rules: [{ id: "probe", name: "Probe", when: "immer", how: "W20", outcomes: ["geht", "geht nicht"], general: true }],
+  };
+  normalizeRules(world, rules);
+  normalizeRules(world, rules); // written a second time, as after a failed attempt: nothing doubles
+  settleLinks(world); settleFabric(world);
+  assert.deepEqual(findEntry(world, "haus").values, { holz: 12 });
+  assert.equal(findEntry(world, "haus").flows.length, 1);
+  assert.equal(world.traits.find((t) => t.id === "holz").start, null, "the figure does not carry it");
+  startGame(world, { role: "gast", name: "Lea", knowledge: "much" });
+  assert.equal(figureOf(world).values.holz, undefined);
+  const house = () => playerView(world).entries.find((e) => e.id === "haus").values.find((v) => v.trait === "holz");
+  assert.equal(house().value, 12);
+  assert.ok(!house().sealed, "anyone there can see it");
+  assert.deepEqual(house().flow, { by: -2, every: 1440 });
+  assert.ok(!(playerView(world).entries.find((e) => e.id === "dorf").values || []).some((v) => v.trait === "unruhe"), "what is not said to be known does not reach the page");
+  assert.equal(findEntry(world, "dorf").values.unruhe, 3, "but the world keeps it");
+  run(world, { op: "time", minutes: 2 * 1440 });
+  assert.equal(house().value, 8, "two days of the stove");
+  assert.match(turnPrompt(world, "Ich sehe nach dem Holz."), /haus: Brennholz -2 je 1 Tag, steht bei 8/, "the narrator is told what uses itself up");
+});

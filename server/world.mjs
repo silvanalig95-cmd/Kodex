@@ -278,6 +278,23 @@ export function addTrait(world, raw, origin = "play") {
   return trait;
 }
 
+/**
+ * A value that belongs to a place, a vehicle, a thing or a group stands at that entry and not on
+ * the figure's sheet: the coal of a ship, the grain of a camp. It may use itself up as time passes.
+ */
+function placeValue(world, trait, raw) {
+  const holder = raw?.of ? findEntry(world, raw.of) : null;
+  if (!trait || !holder || trait.form === "merkmal" || trait.origin !== "rules") return;
+  const start = trait.start ?? trait.min;
+  trait.start = null;
+  holder.values = { ...(holder.values || {}), [trait.id]: start };
+  holder.valuesFrom = "rules";
+  if (raw.known === true) { holder.shown = [...new Set([...(holder.shown || []), trait.id])]; holder.shownFrom = "rules"; }
+  const by = int(raw.flow?.by, -1000, 1000, 0);
+  const every = Math.round(minutesOf(raw.flow?.every));
+  if (by && every > 0) { holder.flows = [...(holder.flows || []), { trait: trait.id, by, every, last: 0, why: str(raw.flow.why, 160) }]; holder.flowsFrom = "rules"; }
+}
+
 /** Adds a rule. Returns it, or null if it cannot be used or its id is taken. */
 export function addRule(world, raw, origin = "play") {
   const name = str(raw?.name, 80);
@@ -369,7 +386,9 @@ export function normalizeRules(world, raw) {
   world.rules = [];
   // The values the premise gave the figure stay, as supplies the figure starts with.
   for (const s of world.premise.stats) addTrait(world, { ...s, form: "vorrat", who: "die Spielfigur" }, "premise");
-  for (const t of list(raw.traits).slice(0, 40)) addTrait(world, t, "rules");
+  // Values that entries carried from an earlier attempt at this stage go with it.
+  for (const e of world.entries || []) for (const key of ["values", "flows", "shown"]) if (e[`${key}From`] === "rules") { delete e[key]; delete e[`${key}From`]; }
+  for (const t of list(raw.traits).slice(0, 40)) placeValue(world, addTrait(world, t, "rules"), t);
   settleBases(world);
   for (const r of list(raw.rules || raw.procedures).slice(0, 10)) addRule(world, r, "rules");
   if (!world.rules.length) throw new ShapeError('"rules" braucht mindestens ein Verfahren mit "name" und "how".');

@@ -417,7 +417,8 @@ Ein einziges JSON-Objekt mit genau diesen Feldern:
 
 ## Form einer Partie (für "match")
 ${MATCH_HELP}
-- "start": der Startwert der Spielfigur, oder null, wenn die Spielfigur diesen Wert nicht hat (etwa ein Wert für Orte oder Wesen). Bei "merkmal" entfallen min, max und start.`;
+- "start": der Startwert der Spielfigur, oder null, wenn die Spielfigur diesen Wert nicht hat (etwa ein Wert für Orte oder Wesen). Bei "merkmal" entfallen min, max und start.
+- Gehört ein Wert einem Ort, Fahrzeug, Ding oder einer Gruppe (die Kohle eines Schiffs, das Korn eines Lagers, die Unruhe einer Stadt), nenne in "of" die Kennung dieses Eintrags; "start" ist dann sein Stand dort zu Beginn der Geschichte, und auf dem Bogen der Spielfigur steht der Wert nicht. "known":true, wenn jeder, der dort ist, den Stand sehen oder erfragen kann. Verbraucht oder füllt er sich von selbst, schreibe "flow":{"by":-8,"every":"1 Tag","why":"normale Fahrt"}: Das Programm zählt dann mit der Zeit mit. Nur wo es die Geschichte trägt.`;
 }
 
 /** Asking again after an answer that could not be used. */
