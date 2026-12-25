@@ -9,7 +9,8 @@ import { glyph, h, line, LINES, paragraphs, plural, s } from "./dom.js";
 import { abilityTip, clockTip, kindTip, ruleTip, stateTip, traitTip, wordTip } from "./explain.js";
 import { DIFFICULTY, KNOWLEDGE } from "./game.js";
 import { link, rich } from "./links.js";
-import { api, explain, saveStyle, upgradeWorld } from "./api.js";
+import { api, explain, saveLead, saveStyle, upgradeWorld } from "./api.js";
+import { leadField, LEADS } from "./vorgaben.js";
 import { LANDSCAPES } from "./mapview.js";
 import { STYLE_NOTE, styleField } from "./style.js";
 import { usageBlock } from "./usage.js";
@@ -404,6 +405,7 @@ export function createWindows(ctx) {
         game && row(term("Vorwissen", wordTip("knowledge")), label(KNOWLEDGE, game.knowledge)), game && row(term("Härte", wordTip("difficulty")), label(DIFFICULTY, game.difficulty)),
         // What drives the world is for checking only: the player finds it out by playing.
         book.full && row(p.pressure?.name || "Druck", p.pressure?.text), book.full && row("Ton", typeof p.tone === "string" ? p.tone : null)),
+      leadBlock(book),
       styleBlock(book),
       book.abilities.length > 0 && [h("h3", {}, "Können dieser Welt"), h("p", { class: "leise" }, "Was es in dieser Welt zu können gibt, soweit deine Figur davon weiss."), abilityList(book, book.abilities)],
       book.rules.length > 0 && [h("h3", {}, "Regeln"), book.rules.map((r) => h("div", { class: `rule ${r.known ? "" : "sealed"} ${r.status && r.status !== "active" ? "off" : ""}` },
@@ -523,6 +525,28 @@ function upgradeBlock(book, ctx, where = "welt") {
       h("div", { class: "reihe" }, button, status), past))];
 }
 
+/** How strongly the narrator leads from now on, from an open world to a storyline. */
+function leadBlock(book) {
+  if (book.full) return null;
+  const status = h("span", { class: "leise", role: "status" });
+  const asked = LEADS.find((l) => l.id === book.world.seed?.lead);
+  let saved = book.world.lead || "";
+  const field = leadField(saved, { open: "Offen gelassen: Der Erzähler führt so, wie die Welt geschrieben ist.", onChange: async (lead) => {
+    status.textContent = "";
+    try {
+      const answer = await saveLead(book.id, lead);
+      saved = book.world.lead = typeof answer?.lead === "string" ? answer.lead : lead;
+      status.textContent = "Übernommen. Gilt ab dem nächsten Zug.";
+    } catch (err) {
+      status.textContent = err?.code === "busy" || err?.status === 409 ? "Gerade wird erzählt. Versuch es nach diesem Zug noch einmal." : "Das hat nicht geklappt. Die Führung bleibt, wie sie war.";
+    }
+  } });
+  return [h("h3", {}, "Führung"), h("div", { class: "field" },
+    h("p", { class: "leise fine" }, "Wie frei oder geführt erzählt wird. Die geschriebene Geschichte der Welt ändert sich nicht, nur wie stark der Erzähler dich an sie heranführt."),
+    field.el, status,
+    asked && asked.id !== saved && h("p", { class: "leise fine" }, `Beim Schreiben der Welt gewünscht: «${asked.label}».`))];
+}
+
 /** How the world is told from now on: the wish shows and can be changed. */
 function styleBlock(book, where = "welt") {
   if (book.full) return null;
@@ -604,6 +628,7 @@ export function viewSettings(ctx = {}) {
     box.replaceChildren(...[
       inWorld && [h("h3", {}, "Anordnung"), h("div", { class: "wahlen plans" }, Object.entries(PLANS).map(([key, plan]) => h("button", { type: "button", class: "knopf plan", onclick: () => ctx.plan(key) },
         s("svg", { viewBox: "0 0 90 46", preserveAspectRatio: "none", "aria-hidden": "true" }, plan.picture.map(([x, y, width, height, main]) => s("rect", { x, y, width, height, class: main ? "h" : null }))), plan.name)))],
+      inWorld && leadBlock(book),
       inWorld && styleBlock(book, "ansicht"),
       inWorld && upgradeBlock(book, ctx, "ansicht"),
       inWorld && [h("h3", {}, "Fenster, die das Spiel öffnet"), h("div", { class: "reihe" }, [["ask", "Nur vorschlagen"], ["auto", "Karte und Gepäck öffnen"]].map(([key, name]) => h("button", { type: "button", class: "knopf", "aria-pressed": pressed(settings.open === key), onclick: () => { settings.open = key; saveSettings(); draw(); } }, name))),

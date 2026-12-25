@@ -2,13 +2,14 @@
 // screen that shows a world being written. Each fills the main window of the desk.
 
 import { KODEX_THEMEN } from "./themen.js";
-import { api, eventsUrl, explain, loadDesk, resumeWorld, saveDesk, send, stopWorld, trashWorld } from "./api.js";
+import { api, eventsUrl, explain, loadDesk, resumeWorld, saveDesk, send, stopWorld, trashWorld, writeDraft } from "./api.js";
 import { confirmDialog, glyph, h, line, LINES, plural } from "./dom.js";
 import { PREVIEW_NAME, PREVIEW_NOTE, previewField, previewOf } from "./preview.js";
 import { createScribe } from "./scribe.js";
 import { setWorldTheme } from "./settings.js";
 import { STYLE_NOTE, styleField } from "./style.js";
 import { STAGES } from "./vocab.js";
+import { leadField, wishForm, WORLD_WISHES } from "./vorgaben.js";
 
 const STATE_WORDS = { writing: "wird geschrieben", paused: "angehalten", failed: "unterbrochen" };
 const seconds = (ms) => (ms >= 60000 ? `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s` : `${Math.round(ms / 1000)} s`);
@@ -64,45 +65,73 @@ const PLAY = [
   { id: "classic", label: "Vertraut", text: "Eine vertraute Regelbasis: W20, Eigenschaften, Fertigkeiten, Lebenspunkte und Stufen, angepasst an die Welt." },
 ];
 
-/** Things a player may fix before a world is written. Each is free text; the words here are only suggestions. */
-const KNOBS = [
-  { label: "Grösse", hint: "Wie weit reicht die Welt?", ideas: ["ein einziges Haus", "ein Dorf", "eine Stadt", "ein ganzes Land"] },
-  { label: "Zeitspanne", hint: "Wie lange dauert, was erzählt wird?", ideas: ["eine Nacht", "eine Woche", "ein Jahr", "ein ganzes Leben"] },
-  { label: "Stimmung", hint: "Wie fühlt sie sich an?", ideas: ["unheimlich", "heiter", "melancholisch", "rau"] },
-  { label: "Schwerpunkt", hint: "Worum geht es vor allem?", ideas: ["Intrige", "Entdeckung", "Überleben", "Rätsel"] },
-  { label: "Gefahr", hint: "Wie nah ist das Schlimmste?", ideas: ["kaum", "lauernd", "allgegenwärtig"] },
-  { label: "Zeitalter", hint: "Wann spielt sie?", ideas: ["vor den Maschinen", "Gegenwart", "ferne Zukunft", "zeitlos"] },
-  { label: "Übernatürliches", hint: "Gibt es mehr, als man sieht?", ideas: ["keines", "selten und unheimlich", "alltäglich"] },
-];
-
-/** The knobs as a form. `read()` gives the pairs that were set. */
-function knobsForm() {
-  const rows = KNOBS.map((knob, i) => {
-    const input = h("input", { type: "text", id: `knob-${i}`, maxlength: "120", autocomplete: "off", placeholder: knob.hint });
-    const ideas = knob.ideas.map((idea) => h("button", { type: "button", class: "knopf small idea", "aria-pressed": "false", onclick: () => { input.value = input.value === idea ? "" : idea; mark(); } }, idea));
-    const mark = () => ideas.forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === input.value)));
-    input.addEventListener("input", mark);
-    return { el: h("div", { class: "knob" }, h("label", { for: input.id }, knob.label), input, h("div", { class: "reihe" }, ideas)), read: () => ({ label: knob.label, value: input.value.trim() }) };
-  });
-  const ownLabel = h("input", { type: "text", id: "knob-own-label", maxlength: "60", autocomplete: "off", placeholder: "Was?", "aria-label": "Eigene Vorgabe: was" });
-  const ownValue = h("input", { type: "text", id: "knob-own-value", maxlength: "120", autocomplete: "off", placeholder: "Wie?", "aria-label": "Eigene Vorgabe: wie" });
-  const el = h("details", { class: "knobs" },
-    h("summary", {}, h("strong", {}, "Vorgaben setzen"), h("span", { class: "leise" }, " freiwillig; was du offen lässt, entscheidet der Weltenbauer")),
-    h("div", { class: "knob-grid" }, rows.map((r) => r.el),
-      h("div", { class: "knob" }, h("label", { for: ownLabel.id }, "Eigene Vorgabe"), h("div", { class: "knob-own" }, ownLabel, ownValue))));
-  const read = () => [...rows.map((r) => r.read()), { label: ownLabel.value.trim(), value: ownValue.value.trim() }].filter((pair) => pair.label && pair.value);
-  return { el, read };
-}
-
 export async function newPage() {
   let cards = (await api("/api/ingredients?count=3")).ingredients;
   let play = PLAY[0].id;
-  const text = h("textarea", { id: "seed", maxlength: "2000", rows: "4", placeholder: "Zum Beispiel: Etwas am Meer, eher Rätsel als Kampf. Oder: Science-Fiction, aber ruhig. Oder gar nichts." });
+  const text = h("textarea", { id: "seed", maxlength: "6000", rows: "4", placeholder: "Zum Beispiel: Etwas am Meer, eher Rätsel als Kampf. Oder: Science-Fiction, aber ruhig. Oder gar nichts." });
   const deck = h("div", { class: "cards" });
   const problem = h("div", { class: "hinweis problem", role: "alert", hidden: true });
   const start = h("button", { type: "button", class: "knopf haupt" }, "Welt schreiben lassen");
-  const knobs = knobsForm();
+  const knobs = wishForm(WORLD_WISHES, { prefix: "knob" });
   const style = styleField("style");
+  const lead = leadField("");
+  const settings = () => ({ ingredients: cards.filter(Boolean), play, ...(lead.read() ? { lead: lead.read() } : {}), ...(knobs.read().length ? { settings: knobs.read() } : {}), ...(style.read() ? { style: style.read() } : {}) });
+
+  // ---- The commission: a few words written out, to read and change before a world is built ----
+  const draft = { id: null, idea: null, busy: false, problem: "", said: "" };
+  const seedLabel = h("label", { for: "seed" });
+  const draftNote = h("p", { class: "leise fine", role: "status" });
+  const draftProblem = h("div", { class: "hinweis problem", role: "alert", hidden: true });
+  const change = h("input", { type: "text", id: "draft-change", maxlength: "600", autocomplete: "off", placeholder: "Zum Beispiel: weniger düster, mehr Reise" });
+  const draftRow = h("div", { class: "reihe" });
+  const changeRow = h("div", { class: "field", hidden: true }, h("label", { for: "draft-change" }, "Was soll anders sein? (freiwillig)"), change);
+  const fit = () => { text.style.height = "auto"; text.style.height = `${Math.min(text.scrollHeight + 4, Math.round(innerHeight * 0.7))}px`; };
+  text.addEventListener("input", fit);
+  async function write(again) {
+    if (draft.busy) return;
+    draft.busy = true;
+    draft.problem = "";
+    drawDraft();
+    try {
+      // A second draft starts from the same few words and from the text as it now stands.
+      const idea = draft.idea ?? text.value.trim();
+      const answer = await writeDraft({ text: idea, ...settings(), ...(again ? { previous: text.value.trim(), note: change.value.trim() } : {}), ...(draft.id ? { draft: draft.id } : {}) });
+      draft.id = answer.draft;
+      draft.idea = idea;
+      draft.said = `Geschrieben in ${seconds(answer.ms || 0)}.`;
+      text.value = answer.text;
+      change.value = "";
+    } catch (err) {
+      draft.problem = explain(err);
+    }
+    draft.busy = false;
+    drawDraft();
+    if (!draft.problem) { text.focus(); text.setSelectionRange(0, 0); text.scrollTop = 0; seedLabel.scrollIntoView({ block: "start", behavior: "smooth" }); }
+  }
+  function back() {
+    text.value = draft.idea || "";
+    draft.idea = null;
+    draft.said = "";
+    drawDraft();
+    text.focus();
+  }
+  function drawDraft() {
+    const has = draft.idea != null;
+    seedLabel.textContent = has ? "Auftrag an den Weltenbauer (du kannst alles ändern)" : "Dein Anstoss (freiwillig)";
+    text.readOnly = draft.busy;
+    changeRow.hidden = !has;
+    change.disabled = draft.busy;
+    draftRow.replaceChildren(
+      h("button", { type: "button", class: draft.busy ? "knopf wartet" : "knopf", disabled: draft.busy, onclick: () => write(has) }, draft.busy ? "Der Auftrag wird geschrieben …" : has ? "Neu schreiben lassen" : "Als ausführlichen Auftrag schreiben lassen"),
+      has && h("button", { type: "button", class: "knopf", disabled: draft.busy, onclick: back }, "Zurück zu meinen Worten"));
+    draftNote.textContent = draft.busy ? "Das dauert etwa eine halbe Minute. Eine Welt entsteht dabei noch nicht."
+      : has ? `${draft.said} So liest ihn der Weltenbauer. Ändere, was nicht trifft, oder lass ihn neu schreiben. Verborgenes steht absichtlich nicht drin.`
+        : "Aus deinen Worten und allem, was du auf dieser Seite einstellst, wird ein ausführlicher Auftrag. Du liest ihn, änderst ihn und gibst ihn erst dann dem Weltenbauer. Kostet eine kleine Anfrage an Claude.";
+    draftProblem.hidden = !draft.problem;
+    draftProblem.textContent = draft.problem;
+    start.disabled = draft.busy;
+    fit();
+  }
 
   // Categories go back to the server as it named them, whatever the page shows.
   const draw = async (count, without) => (await api(`/api/ingredients?count=${count}&without=${encodeURIComponent(without.join("|"))}`)).ingredients;
@@ -117,13 +146,13 @@ export async function newPage() {
     if (focus != null) deck.children[focus]?.querySelector("button")?.focus();
   }
   deal();
+  drawDraft();
 
   start.addEventListener("click", async () => {
     start.disabled = true;
     problem.hidden = true;
     try {
-      const settings = knobs.read();
-      const { id } = await send("/api/worlds", { text: text.value, ingredients: cards.filter(Boolean), play, ...(settings.length ? { settings } : {}), ...(style.read() ? { style: style.read() } : {}) });
+      const { id } = await send("/api/worlds", { text: text.value, ...settings(), ...(draft.idea != null ? { idea: draft.idea, draft: draft.id } : {}) });
       location.hash = `#/w/${id}/entstehung`;
     } catch (err) {
       problem.replaceChildren(h("span", {}, explain(err)), err.code === "busy" && err.id && h("a", { class: "knopf", href: `#/w/${err.id}/entstehung` }, "Zur Welt, die gerade entsteht"));
@@ -143,13 +172,16 @@ export async function newPage() {
     view: { nodes: [h("div", { class: "inhalt", tabindex: "-1" }, h("div", { class: "lauf" }, h("div", { class: "text" },
       h("header", {}, h("p", { class: "leise kicker" }, "Neue Welt"), h("h1", {}, "Woraus soll sie entstehen?"),
         h("p", { class: "lead" }, "Du gibst höchstens die Richtung vor. Was in der Welt wahr ist, wird geschrieben und versiegelt, bevor du sie betrittst.")),
-      h("div", { class: "field" }, h("label", { for: "seed" }, "Dein Anstoss (freiwillig)"), text),
+      h("div", { class: "field auftrag" }, seedLabel, text, changeRow, draftRow, draftNote, draftProblem),
       h("div", {}, h("h3", {}, "Drei Zutaten vom Zufall"),
         h("p", { class: "leise" }, "Das Programm zieht sie, damit keine Welt der anderen gleicht. Der Weltenbauer muss jede verarbeiten, darf sie aber frei deuten."), deck),
+      h("div", {}, h("h3", {}, "Führung (freiwillig)"),
+        h("p", { class: "leise" }, "Wie frei oder geführt soll das Spiel sein? Du kannst es während des Spiels unter «Welt» ändern."), lead.el),
       h("fieldset", { class: "picks row" }, h("legend", {}, "Spielweise"), PLAY.map(pick)),
       h("div", { class: "field style-field" }, h("label", { for: "style" }, "Erzählstil (freiwillig)"), style.input, style.chips,
         h("p", { class: "leise fine" }, `Wie die Welt geschrieben und später erzählt wird. Leer heisst: Die Welt findet ihren eigenen Ton. ${STYLE_NOTE}`)),
-      knobs.el,
+      h("div", {}, h("h3", {}, "Vorgaben (freiwillig)"),
+        h("p", { class: "leise" }, "Setze, was dir wichtig ist. Was du offen lässt, entscheidet der Weltenbauer."), knobs.el),
       h("div", { class: "reihe" }, start,
         h("button", { type: "button", class: "knopf", onclick: async () => { cards = await draw(3, []); deal(); } }, "Alle neu ziehen"),
         h("a", { class: "knopf", href: "#/" }, "Zurück")),

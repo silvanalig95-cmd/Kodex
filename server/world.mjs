@@ -90,7 +90,17 @@ export class ShapeError extends Error {}
  */
 export const LEVEL = 2;
 
-export function newWorld({ text = "", ingredients = [], play = "free", settings = [], style = "" } = {}) {
+/** How strongly the story leads, from an open world to a storyline. Empty: the world decides. */
+export const LEADS = ["offen", "eher-offen", "ausgewogen", "eher-gefuehrt", "gefuehrt"];
+/** What a wish is about. The stages of the builder read the groups that concern them. */
+export const WISH_GROUPS = ["welt", "geschichte", "spiel", "figur"];
+
+/** Labelled wishes as the player set them: a label, a value, and what they are about. */
+export const wishList = (raw, max) => list(raw).slice(0, max)
+  .map((x) => ({ label: str(x?.label, 60), value: str(x?.value, 300), ...(WISH_GROUPS.includes(x?.group) ? { group: x.group } : {}) }))
+  .filter((x) => x.label && x.value);
+
+export function newWorld({ text = "", idea = "", ingredients = [], play = "free", lead = "", settings = [], style = "" } = {}) {
   const now = new Date();
   return {
     format: 1,
@@ -103,11 +113,15 @@ export function newWorld({ text = "", ingredients = [], play = "free", settings 
     error: null,
     seed: {
       play: play === "classic" ? "classic" : "free", // classic: a familiar rule base; free: the world decides
-      text: str(text, 2000),
+      lead: LEADS.includes(lead) ? lead : "",
+      // The commission: the player's own words, or a draft they had written from them and edited.
+      text: str(text, 6000),
+      // The few words a draft was written from, kept beside it.
+      idea: str(idea, 2000),
       // How the player wants this world told ("trocken und lakonisch", "wie ein Schauerroman"). Optional.
       style: str(style, 300),
       // Whatever the player fixed beforehand, as labelled wishes ("Grösse": "ein einziges Haus"). All optional.
-      settings: list(settings).slice(0, 12).map((x) => ({ label: str(x?.label, 60), value: str(x?.value, 300) })).filter((x) => x.label && x.value),
+      settings: wishList(settings, 40),
       ingredients: list(ingredients).slice(0, 5).map((i) => ({ category: str(i?.category, 40), text: str(i?.text, 200) })).filter((i) => i.text),
     },
     stages: Object.fromEntries(STAGES.map((s) => [s.id, { state: "pending" }])),
@@ -191,6 +205,8 @@ export function normalizePremise(raw) {
     glimpse: str(raw.glimpse, 400),
     pitch: str(raw.pitch, 1600),
     tone: str(raw.tone, 800),
+    // What the player ruled out for this story, if anything. The narrator keeps to it.
+    avoid: str(raw.avoid, 400),
     naming: str(raw.naming, 800),
     scale: { space: str(raw.scale?.space, 240), time: str(raw.scale?.time, 240) },
     time: {
@@ -221,7 +237,7 @@ export function normalizeTruth(raw) {
   }
   if (secrets.length < 3) throw new ShapeError('"secrets" braucht mindestens drei Geheimnisse mit "text" und "clues".');
   const threads = [];
-  for (const t of list(raw.threads).slice(0, 6)) {
+  for (const t of list(raw.threads).slice(0, 8)) {
     const title = str(t?.title, 100);
     if (!title) continue;
     threads.push({
@@ -630,6 +646,15 @@ function clockView(world) {
 /** How the player wants the world told: what they set last, else what they asked for at the start. */
 export const styleOf = (world) => (typeof world.style === "string" ? world.style : world.seed?.style || "");
 
+/** How strongly the narrator leads: as chosen during the game, else as the world was commissioned. */
+export const leadOf = (world) => (typeof world.lead === "string" ? world.lead : world.seed?.lead || "");
+
+/** Changes how strongly the narrator leads from now on. The story as it is written stays. */
+export function setLead(world, lead) {
+  world.lead = LEADS.includes(lead) ? lead : "";
+  return world.lead;
+}
+
 /** Changes the narrator's style from now on. What is written stays as it is written. */
 export function setStyle(world, text) {
   world.style = str(text, 300);
@@ -756,6 +781,7 @@ export function playerView(world, { common = false } = {}) {
     upgradable: upgradable(world),
     seed: world.seed,
     style: styleOf(world),
+    lead: leadOf(world),
     stages: stagesView(world),
     // The cover, not the blueprint: what drives this world and how it is told stays with the narrator.
     // Only the kinds the figure has met: which kinds a world holds already says something about it.
@@ -833,7 +859,7 @@ export function playerView(world, { common = false } = {}) {
 export function fullView(world) {
   // A kind nothing was written for is not part of this world.
   const premise = world.premise && { ...world.premise, kinds: world.premise.kinds.filter((k) => world.entries.some((e) => e.kind === k.id)) };
-  return { ...world, premise, view: "full", now: nowMinutes(world), sealed: sealedCounts(world), usage: usageView(world), upgradable: upgradable(world), upgrades: upgradesView(world) };
+  return { ...world, premise, view: "full", style: styleOf(world), lead: leadOf(world), now: nowMinutes(world), sealed: sealedCounts(world), usage: usageView(world), upgradable: upgradable(world), upgrades: upgradesView(world) };
 }
 
 /** One line for the library. */

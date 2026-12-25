@@ -12,7 +12,7 @@ import { mapRefs } from "../web/js/refs.js";
 import { FORMS, TIE_SORTS } from "../web/js/vocab.js";
 import { DAY, dayTime, minutesOf, spanWords } from "../web/js/zeit.js";
 import { addTie, addWork, advanceWorks, companions, findTie, findWork, isWorldRef, lapsedTies, setWhere, settleUnit, stepWork, tieLine, tiePlain, tieStory, workLine, worldHolder } from "./fabric.mjs";
-import { abilityLine, addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, settleBases, settleClock, shapeAbility, shapeExtras, shownName, slug, str, tally, uniqueId, unitSpan } from "./world.mjs";
+import { abilityLine, addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, settleBases, settleClock, shapeAbility, shapeExtras, shownName, slug, str, tally, uniqueId, unitSpan, wishList } from "./world.mjs";
 
 export const KNOWLEDGE = ["little", "some", "much"];
 /** How hard the world is on the figure. The player chooses at the start of a game. */
@@ -85,7 +85,7 @@ function applySheet(world, figure, sheet, answers = {}) {
   return said;
 }
 
-export function startGame(world, { role, text, name, knowledge, difficulty, answers } = {}) {
+export function startGame(world, { role, text, name, knowledge, difficulty, answers, wishes } = {}) {
   knowledge = KNOWLEDGE.includes(knowledge) ? knowledge : "little";
   difficulty = DIFFICULTY.includes(difficulty) ? difficulty : "hard";
   // The world goes on after a figure's story has ended: what it changed stays changed,
@@ -167,6 +167,7 @@ export function startGame(world, { role, text, name, knowledge, difficulty, answ
     role: chosen?.id || null,
     brief: str(text, 1200),
     build, // what the player decided about the figure beforehand, in words
+    wishes: wishList(wishes, 16), // what else they wished for it: age, looks, a fear, a thing it carries
     knowledge,
     difficulty,
     place,

@@ -422,3 +422,9 @@ p.blurb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}p.blurb .lei
 .stand-ort{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;padding-left:14px;border-left:1.5px solid var(--linie)}.stand-ort .name{display:inline;width:auto;font-weight:600}
 h4.unter{margin:10px 0 0;font:600 13px/1.5 var(--ui);letter-spacing:.04em;text-transform:uppercase;color:var(--leise)}
 .summe{color:var(--text)}.summe .leise{color:var(--leise)}
+/* New world: the commission, the lead from open world to storyline, wishes in groups */
+.auftrag .reihe{margin-top:8px}.auftrag .field{margin-top:10px}.auftrag textarea[readonly]{opacity:.6}
+.skala{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:8px}.skala .stufe{margin:0 -1.5px -1.5px 0;padding:6px 8px;text-align:center}.skala .stufe[aria-pressed=true]{position:relative}
+@container (max-width:600px){.skala{grid-template-columns:1fr}}
+.fuehrung .fine{margin-top:9px;font-size:14px}
+.knob-groups{display:grid;gap:8px}.gesetzt{font-weight:600}

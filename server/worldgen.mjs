@@ -11,6 +11,8 @@ import { addEntry, addEvent, addKind, addRole, coverOf, normalizePremise, normal
 
 /** Which model writes which stage. The first two decide what the world is; the rest fill it in. */
 export const WRITERS = {
+  // The commission a player may have written from a few words, before any world exists.
+  draft: { model: "opus", effort: "low" },
   premise: { model: "opus", effort: "medium" },
   truth: { model: "opus", effort: "medium" },
   ground: { model: "sonnet", effort: "low" },
@@ -94,7 +96,7 @@ export function createLineReader(onObject) {
 
 // ---- Asking ----------------------------------------------------------------------------
 
-function addUp(total, r) {
+export function addUp(total, r) {
   total.requests = (total.requests || 0) + 1;
   total.model = r.model;
   total.inputTokens = (total.inputTokens || 0) + r.tokens.input;

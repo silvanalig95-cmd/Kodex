@@ -38,6 +38,106 @@ function iconHelp(forms = Object.keys(FORMS)) {
   return `${lines.join("\n")}\n- Wesen und Tiere passen auch zu anderen Formen, wenn sie ein Wappen sein könnten: ${STORY_ICONS.creature.join(", ")}`;
 }
 
+// ---- What the player asked for ------------------------------------------------------------
+
+/** How strongly the story leads, in the builder's words: from an open world to a storyline. */
+export const LEAD_NAMES = { offen: "Offene Welt", "eher-offen": "Eher offen", ausgewogen: "Ausgewogen", "eher-gefuehrt": "Eher geführt", gefuehrt: "Geführte Geschichte" };
+const LEAD_BUILD = {
+  offen: "Offene Welt. Es gibt keine Hauptgeschichte. In dieser Welt ist vieles im Gang, nebeneinander und unabhängig voneinander; nichts davon wartet auf die Spielfigur, und nichts drängt sich ihr auf. Wer spielt, sucht sich selbst, was er tun will, und findet Aufträge und Geschichten nur, wo er hingeht und nachfragt. Der Druck ist das Leben in dieser Welt selbst (Geld, Wetter, Ansehen, Jahreszeit), kein Unheil, das alles überspannt.",
+  "eher-offen": "Eher offene Welt. Mehrere Geschichten sind im Gang, keine ist die Hauptsache. Eine liegt der Spielfigur näher als die anderen; sie kann sie liegen lassen, ohne dass die Welt daran zerbricht.",
+  ausgewogen: "Ausgewogen. Eine Geschichte ist im Gang und trägt die Welt, daneben gibt es Nebenstränge. Wie die Spielfigur hineingerät und was sie tut, bleibt ihr überlassen.",
+  "eher-gefuehrt": "Eher geführte Geschichte. Eine klare Hauptgeschichte mit erkennbarem Ziel. Die Spielfigur hat von Anfang an einen Grund, ihr zu folgen, und findet an jeder Station einen Hinweis auf die nächste. Abwege sind möglich und kosten Zeit.",
+  gefuehrt: "Geführte Geschichte. Eine vorgezeichnete Handlung in drei bis fünf Etappen, jede mit einem Ort, einer Aufgabe und einem Übergang zur nächsten. Die Spielfigur ist von Anfang an mittendrin und hat einen Auftrag oder ein Ziel. Wie sie eine Etappe löst, ist ihre Sache; dass es weitergeht, dafür sorgt die Geschichte.",
+};
+const LEAD_STAGE = {
+  premise: { offen: "Das prägt Entscheidung 1 und 4: Statt einer Geschichte beschreibst du eine Lage, in der mehrere Geschichten Platz haben.", "eher-offen": "Das prägt Entscheidung 1 und 4.", ausgewogen: "", "eher-gefuehrt": "Das prägt Entscheidung 1 und 4.", gefuehrt: "Das prägt Entscheidung 1 und 4." },
+  truth: {
+    offen: 'Für diese Aufgabe heisst das: "backstory" erzählt die Lage der Welt mit mehreren Geschichten nebeneinander, die einander höchstens streifen. "threads" sind fünf bis acht Fragen von ähnlichem Gewicht, jede an einem anderen Ort oder bei anderen Leuten; höchstens zwei sind zu Beginn bekannt, die übrigen findet nur, wer hingeht.',
+    "eher-offen": 'Für diese Aufgabe heisst das: "threads" sind vier bis sechs Fragen, die nebeneinander bestehen können; keine ist die Hauptfrage.',
+    ausgewogen: "",
+    "eher-gefuehrt": 'Für diese Aufgabe heisst das: Der erste Faden in "threads" ist die Hauptfrage und von Anfang an bekannt, die übrigen sind Nebenstränge. Sage in "backstory", über welche Stationen die Hauptgeschichte läuft.',
+    gefuehrt: 'Für diese Aufgabe heisst das: "backstory" endet mit einem eigenen Absatz, der die drei bis fünf Etappen der Handlung nennt (Ort, Aufgabe, Übergang). Der erste Faden in "threads" ist die Hauptfrage und von Anfang an bekannt; dazu höchstens zwei Nebenstränge.',
+  },
+  calendar: {
+    offen: "Für diese Aufgabe heisst das: Die Ereignisse gehören zu verschiedenen Geschichten und Orten, kaum eines hängt am anderen. Die Einstiege geben der Figur einen Platz in der Welt, keinen Auftrag.",
+    "eher-offen": "Für diese Aufgabe heisst das: Die Einstiege geben der Figur einen Platz in der Welt und höchstens einen losen Anlass.",
+    ausgewogen: "",
+    "eher-gefuehrt": "Für diese Aufgabe heisst das: Jeder Einstieg führt mit einem klaren Anlass an die Hauptgeschichte heran.",
+    gefuehrt: "Für diese Aufgabe heisst das: Die Ereignisse sind die Wendepunkte der Etappen. Jeder Einstieg beginnt mitten in der ersten Etappe, mit einem Auftrag oder einem Ziel.",
+  },
+};
+
+/** The section that tells one stage how strongly the story is to lead. Empty where the player left it open. */
+function leadBlock(seed, stage) {
+  const lead = seed?.lead;
+  if (!LEAD_BUILD[lead]) return "";
+  return `## Führung\nSo frei oder geführt wünscht sich die Spielerin das Spiel:\n${LEAD_BUILD[lead]}${LEAD_STAGE[stage]?.[lead] ? `\n${LEAD_STAGE[stage][lead]}` : ""}\n\n`;
+}
+
+/**
+ * What the player asked for beforehand, for the stages after the premise: their commission in
+ * their words and the wishes that concern this stage. Empty where they asked for nothing.
+ */
+function wishesBlock(world, groups) {
+  const seed = world.seed || {};
+  const settings = (seed.settings || []).filter((x) => !x.group || groups.includes(x.group));
+  if (!seed.text && !settings.length) return "";
+  return `## Was die Spielerin vorab gewünscht hat\nDie Prämisse hat es schon gedeutet, und sie geht vor. Halte dich in dieser Aufgabe an alles davon, was sie betrifft, und lies nichts hinein, was nicht dasteht.\n${seed.text ? `${seed.text}\n` : ""}${settings.map((x) => `- ${x.label}: ${x.value}`).join("\n")}${settings.length ? "\n" : ""}\n`;
+}
+
+/** The writer of a commission: it turns a few words into a brief the player reads before any world is written. */
+export const DRAFTER = `Du schreibst für Kodex, ein Erzählspiel für eine Person, den Auftrag an den Weltenbauer.
+
+So funktioniert Kodex: Bevor gespielt wird, schreibt der Weltenbauer eine Welt und die Geschichte, die in ihr im Gang ist, samt Orten, Personen, einem Kalender und einer Spielweise. Vieles davon bleibt versiegelt; wer spielt, entdeckt es als eine Figur in dieser Welt. Der Weltenbauer arbeitet nach einem Auftrag. Die Spielerin hat in wenigen Worten gesagt, was sie sich vorstellt. Du machst daraus einen ausführlichen, gut lesbaren Auftrag. Sie liest ihn, ändert ihn, wo er nicht trifft, und gibt ihn dann dem Weltenbauer. So sieht sie, wie ihr Wunsch verstanden wurde, bevor eine Welt entsteht.
+
+Sprache: Deutsch in Schweizer Rechtschreibung (ss, nie ß), klar und anschaulich, in ganzen, schlichten Sätzen. Kein Markdown, keine Aufzählungszeichen, keine Gedankenstriche als Satzzeichen.`;
+
+export function draftPrompt({ seed, previous = "", note = "" }) {
+  const set = [
+    ...(seed.settings || []).map((x) => `- ${x.label}: ${x.value}`),
+    `- Regelbasis: ${seed.play === "classic" ? "vertraut (W20, Eigenschaften, Fertigkeiten, Lebenspunkte, Stufen, angepasst an die Welt)" : "eigen (die Welt bestimmt ihre Werte und Verfahren selbst)"}`,
+    ...(LEAD_BUILD[seed.lead] ? [`- Führung: ${LEAD_BUILD[seed.lead]}`] : []),
+    ...(seed.style ? [`- Erzählstil: ${seed.style}`] : []),
+  ];
+  return `# Aufgabe: der Auftrag für eine neue Welt
+
+## Was die Spielerin geschrieben hat
+${seed.text || "(nichts)"}
+
+## Was sie eingestellt hat
+${set.join("\n")}
+
+## Zutaten, die das Programm ausgelost hat
+${seed.ingredients.length ? seed.ingredients.map((i) => `- ${i.category}: ${i.text}`).join("\n") : "(keine)"}
+${previous ? `\n## Dein bisheriger Auftrag\n${previous}\n\n## Was die Spielerin daran anders haben will\n${note || "(nichts Bestimmtes: Schreibe ihn neu und anders, bei gleichen Vorgaben.)"}\n` : ""}
+## So schreibst du den Auftrag
+- Absätze, jeder mit einem Stichwort und einem Doppelpunkt voran, in dieser Reihenfolge. Jeder hat zwei bis vier Sätze. Lass einen Absatz weg, zu dem es nichts zu sagen gibt.
+  Welt: wo und wann, wie gross, wie es dort aussieht und was sie eigen macht.
+  Stimmung: wie sie sich anfühlt und wie sie erzählt wird.
+  Worum es geht: welche Art von Geschichte im Gang ist, was auf dem Spiel stehen kann, was oft vorkommt (Gespräche, Erkunden, Kämpfe, Rätsel, Handel) und was selten.
+  Führung: wie frei oder geführt das Spiel ist.
+  Übernatürliches und Technik: was es gibt, wie selten es ist und was es kostet.
+  Leute und Mächte: welche Arten von Menschen, Gruppen und Ordnungen es gibt. In Arten, ohne Namen.
+  Spielfigur: wer sie sein könnte und wie sie hineingerät.
+  Spielweise: was die Regeln können sollen und wie hart die Welt ist.
+  Nicht vorkommen soll: was die Spielerin ausgeschlossen hat. Nur wenn sie etwas ausgeschlossen hat.
+  Vorbild: nur wenn sie eines genannt hat, siehe unten.
+  Offen bleibt: was der Weltenbauer frei entscheidet und die Spielerin erst im Spiel entdecken will.
+- Länge: 250 bis 400 Wörter.
+- Halte dich an alles, was sie geschrieben und eingestellt hat. Was sie offen gelassen hat, entscheidest du so, dass es zu ihrem Wunsch passt; nimm dabei lieber das Eigenwillige als das Naheliegende. Die Zutaten verarbeitest du, frei gedeutet; im Zweifel geht ihr Wunsch vor.
+- Keine Geheimnisse. Wer spielt, will die Welt selbst entdecken. Der Auftrag sagt nicht, was verborgen ist, wer dahintersteckt oder wie es ausgeht. Er nennt keine Personen und erfindet keine Eigennamen; das tut der Weltenbauer. Er sagt, welche Art von Geheimnissen es geben soll, nicht welche.
+- Vorbild: Nennt sie ein Buch, einen Film, ein Spiel, eine Autorin oder einen Autor, dann übersetze es in das, was es ausmacht: Motive, Ton, Bauweise, die Art der Bedrohung, das Lebensgefühl. Übernimm daraus keine Namen, Figuren, Orte, eigenen Begriffe und keine Handlung; die Welt wird eine eigene, die jemand, der das Vorbild kennt, als verwandt erkennt und nicht als Kopie. Sage im Absatz „Vorbild“ in zwei Sätzen, was du davon nimmst und was nicht.
+- Schreibe an den Weltenbauer, als Feststellung oder Anweisung („Die Welt ist …“, „Es gibt …“, „Lass …“). Rede die Spielerin nicht an.
+
+## Ausgabe
+Nur der Auftrag als Text, Absatz für Absatz, mit einer Leerzeile dazwischen. Nichts davor, nichts danach.`;
+}
+
+/** A draft as it came back, as plain paragraphs. */
+export function cleanDraft(text) {
+  return String(text || "").replace(/^```[a-z]*\n?|```$/gim, "").replace(/^#+\s*/gm, "").replace(/\*\*/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 6000);
+}
+
 export function premisePrompt({ seed, others }) {
   const ingredients = seed.ingredients.length
     ? `Das Programm hat diese Zutaten ausgelost. Verarbeite jede so, dass sie die Geschichte trägt und nicht bloss schmückt. Du darfst sie frei deuten und verwandeln, aber keine weglassen.${seed.text ? " Im Zweifel geht der Anstoss vor." : ""}\n${seed.ingredients.map((i) => `- ${i.category}: ${i.text}`).join("\n")}`
@@ -53,7 +153,7 @@ Entwirf den Kern einer neuen Welt und der Geschichte, die in ihr erzählt wird: 
 ## Anstoss
 ${seed.text ? `Wer spielen wird, wünscht sich:\n${seed.text}` : "Kein Anstoss: Du hast freie Hand."}
 
-${(seed.settings || []).length ? `## Vorgaben\nDas hat die Spielerin vorab festgelegt. Es gilt, auch vor den Zutaten; alles, was sie offen gelassen hat, entscheidest du.\n${seed.settings.map((x) => `- ${x.label}: ${x.value}`).join("\n")}\n\n` : ""}${seed.style ? `## Erzählstil\nSo soll diese Welt erzählt und geschrieben sein, die Erzählung wie jeder Eintrag im Kodex:\n${seed.style}\nSchreibe "tone" als Anweisung, die genau diesen Stil trifft, und halte dich in allen Texten selbst daran. ${STYLE_RULE}\n\n` : ""}## Zutaten
+${leadBlock(seed, "premise")}${(seed.settings || []).length ? `## Vorgaben\nDas hat die Spielerin vorab festgelegt. Es gilt, auch vor den Zutaten; alles, was sie offen gelassen hat, entscheidest du.\n${seed.settings.map((x) => `- ${x.label}: ${x.value}`).join("\n")}\n\n` : ""}${seed.style ? `## Erzählstil\nSo soll diese Welt erzählt und geschrieben sein, die Erzählung wie jeder Eintrag im Kodex:\n${seed.style}\nSchreibe "tone" als Anweisung, die genau diesen Stil trifft, und halte dich in allen Texten selbst daran. ${STYLE_RULE}\n\n` : ""}## Zutaten
 ${ingredients}
 
 ## Welten, die es schon gibt
@@ -79,6 +179,7 @@ Ein einziges JSON-Objekt mit genau diesen Feldern:
   "glimpse": "ein bis zwei Sätze, mehr sieht man vor dem ersten Zug nicht: ein Bild vom Ort und von der Stimmung, wie ein erster Blick durch eine Tür. Keine Personen, keine Namen, nichts davon, was im Gang ist. Wer spielt, will die Welt selbst entdecken.",
   "pitch": "vier bis sechs Sätze wie ein Klappentext, für alle, die vorab mehr wissen wollen: wo man ist, was im Gang ist und was daran eigen ist. Verrate keine Geheimnisse. Gewöhnliche Wörter; wer das liest, kennt die Welt noch nicht.",
   "tone": "zwei bis drei Sätze Anweisung an den späteren Erzähler: Stimme, Rhythmus, Wortwahl und was er meidet",
+  "avoid": "was in dieser Geschichte nicht vorkommen soll, in einem Satz, aber nur, wenn die Spielerin im Anstoss oder in den Vorgaben etwas ausgeschlossen hat; sonst leer",
   "naming": "wie Namen in dieser Welt klingen und gebildet werden, mit sechs Beispielen",
   "scale": {"space": "ein Halbsatz", "time": "ein Halbsatz"},
   "time": {"unit": "Einzahl", "unitPlural": "Mehrzahl", "horizon": 12, "lasts": {"amount": 1, "of": "Tage"}, "start": "wann die Geschichte einsetzt, in den Worten der Welt"},
@@ -94,7 +195,7 @@ Schreibe die Geschichte, die in dieser Welt im Gang ist, bevor die Spielfigur si
 ## Prämisse
 ${json(world.premise)}
 
-## Was du schreibst
+${leadBlock(world.seed, "truth")}${wishesBlock(world, ["welt", "geschichte"])}## Was du schreibst
 1. "backstory": die Geschichte selbst, erzählt in zusammenhängenden Absätzen, etwa 300 bis 500 Wörter. Was ist geschehen, und was ist gerade im Gang? Wer treibt es an? Was wollen die Menschen, die diese Geschichte tragen, und was steht ihnen im Weg? Was wird verschwiegen? Worauf läuft alles zu, wenn niemand eingreift, und wo kann jemand, der neu dazukommt, hineingeraten und etwas ausrichten? Nenne Menschen, Orte und Dinge beim Namen, nach den Namensregeln der Prämisse; sie werden in den nächsten Schritten als Einträge ausgeschrieben. Die Spielfigur kommt nicht vor: Es gibt sie noch nicht.
 2. "secrets": was in dieser Geschichte verborgen ist und im Spiel entdeckt werden kann. Jedes ist eine Tatsache, für sich überprüfbar und folgenreich. So viele, wie die Geschichte hat: grosse, die alles kippen, und kleine, persönliche. Zu jedem gehört, woran man es entdecken kann ("clues"): jemand, der es weiss, etwas, das irgendwo liegt, etwas, das nicht zusammenpasst. Mindestens eine Spur, besser zwei, damit es nicht an einem einzigen Zufall hängt. Die Spuren werden in den nächsten Schritten in Einträge eingebaut.
 3. "threads": die offenen Fragen, auf die diese Geschichte hinausläuft, eine bis vier. Jede hat einen Einsatz (was auf dem Spiel steht und für wen) und mögliche Ausgänge, die sich deutlich unterscheiden; einer davon ist bitter. "known" ist true, wenn die Frage zu Beginn offen im Raum steht, und false, wenn noch niemand ahnt, dass sie sich stellt. Mindestens eine ist bekannt, damit die Spielfigur einen Anfang hat.
@@ -154,7 +255,7 @@ Eine Art, die diese Geschichte nicht braucht, bleibt leer: Wesen nur, wenn es hi
 ## Prämisse
 ${json(world.premise)}
 
-## Die Geschichte (versiegelt)
+${wishesBlock(world, ["welt"])}## Die Geschichte (versiegelt)
 ${truthBlock(world)}
 
 ${ENTRY_RULES}
@@ -195,7 +296,7 @@ Eine Gruppe bekommt einen Eintrag, wo sie in der Geschichte als Ganzes handelt o
 ## Prämisse
 ${json(world.premise)}
 
-## Die Geschichte (versiegelt)
+${wishesBlock(world, ["welt", "geschichte"])}## Die Geschichte (versiegelt)
 ${truthBlock(world)}
 
 ## Schon geschrieben
@@ -231,7 +332,7 @@ export function calendarPrompt(world) {
 ## Prämisse
 ${json(world.premise)}
 
-## Die Geschichte (versiegelt)
+${leadBlock(world.seed, "calendar")}${wishesBlock(world, ["geschichte", "figur"])}## Die Geschichte (versiegelt)
 ${truthBlock(world)}
 
 ## Alle Einträge
@@ -374,7 +475,7 @@ ${TABLE_HELP}
 
 ${world.seed.play === "classic" ? CLASSIC_RULES : FREE_RULES}
 
-## Namen und Texte der Spielweise
+${wishesBlock(world, ["spiel", "figur"])}## Namen und Texte der Spielweise
 ${PLAIN_PLAY}
 
 ## Der Bogen einer Figur

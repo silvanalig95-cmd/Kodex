@@ -78,16 +78,16 @@ async function turn(path, body, on = {}) {
   }
 }
 
-export const startGame = (worldId, { role = null, text = "", name = "", knowledge = "little", difficulty = "hard", answers }, on) => turn(gamePath(worldId), { role, text, name, knowledge, difficulty, ...(answers ? { answers } : {}) }, on);
+export const startGame = (worldId, { role = null, text = "", name = "", knowledge = "little", difficulty = "hard", answers, wishes }, on) => turn(gamePath(worldId), { role, text, name, knowledge, difficulty, ...(answers ? { answers } : {}), ...(wishes?.length ? { wishes } : {}) }, on);
 
 /**
  * Asks for the questions that shape a figure before its game. One request, ten to twenty seconds.
  * Resolves to the sheet, or rejects with `{ code, message }`.
  */
-export async function loadSheet(worldId, { role = null, text = "", knowledge = "little" }) {
+export async function loadSheet(worldId, { role = null, text = "", knowledge = "little", wishes = [] }) {
   let res;
   try {
-    res = await fetch(gamePath(worldId, "/sheet"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ role, text, knowledge }) });
+    res = await fetch(gamePath(worldId, "/sheet"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ role, text, knowledge, ...(wishes.length ? { wishes } : {}) }) });
   } catch {
     throw Object.assign(new Error("offline"), { code: "offline" });
   }

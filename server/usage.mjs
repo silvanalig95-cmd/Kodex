@@ -58,7 +58,7 @@ export function noteLimits(usage, limits, now = Date.now()) {
 export function usageView(world) {
   const u = world.game?.usage;
   // Writing the world: the stages keep their own figures.
-  const built = Object.values(world.stages || {}).reduce((t, s) => (s?.requests ? {
+  const built = [world.drafted, ...Object.values(world.stages || {})].reduce((t, s) => (s?.requests ? {
     requests: t.requests + s.requests, ms: t.ms + (s.ms || 0), input: t.input + (s.inputTokens || 0), cached: t.cached + (s.cachedTokens || 0),
     output: t.output + (s.outputTokens || 0), listPriceUsd: round(t.listPriceUsd + (s.listPriceUsd || 0)),
   } : t), { requests: 0, ms: 0, input: 0, cached: 0, output: 0, listPriceUsd: 0 });

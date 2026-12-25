@@ -13,6 +13,7 @@ import { rich } from "./links.js";
 import { plainText } from "./refs.js";
 import { noteAsk, showGauges, showMatchBoard, showOptionRolls, showRollAsk, showTable } from "./show.js";
 import { speechButton } from "./speech.js";
+import { FIGURE_WISHES, wishForm } from "./vorgaben.js";
 
 const OWN = "@own";
 const PLAY_WORDS = {
@@ -65,6 +66,8 @@ export function createStory(ctx) {
   const made = new Map(); // what is drawn, by key: { el, book }
   const arrived = new Set(); // items that came in during this turn and are not drawn yet
   const start = { role: undefined, knowledge: KNOWLEDGE[0].id, difficulty: DIFFICULTY[0].id, shape: SHAPE[0].id };
+  // What the player fixes about the figure beforehand, all of it optional. The fields keep their words while the page is redrawn.
+  const figureWishes = wishForm(FIGURE_WISHES, { prefix: "figur", own: "Etwas anderes" });
   const mic = speechButton(field, (words) => { problem = words; update(); });
   let sheet = null; // the questions for shaping the figure: { key, data, answers }
   let shaping = false; // the questions are on the screen
@@ -158,6 +161,7 @@ export function createStory(ctx) {
       once("cover-knowledge", () => picks("Vorwissen", "knowledge", KNOWLEDGE, "knowledge", wordTip("knowledge")), true),
       once("cover-difficulty", () => picks("Härte", "difficulty", DIFFICULTY, "difficulty", wordTip("difficulty")), true),
       once("cover-shape", () => picks("Deine Figur", "shape", SHAPE, "shape"), true),
+      once("cover-wishes", () => figureWishes.el, true),
       once("cover-play", () => h("p", { class: "leise" }, "Spielweise dieser Welt. ", PLAY_WORDS[book.world.seed?.play] || PLAY_WORDS.free)),
     ];
   }
@@ -172,7 +176,8 @@ export function createStory(ctx) {
   function begin() {
     const own = start.role === OWN;
     if (own && !ownField.value.trim()) { shaping = false; update(); ownField.focus(); return; }
-    const who = { role: own ? null : start.role, text: own ? ownField.value.trim() : "", knowledge: start.knowledge };
+    const wishes = figureWishes.read().map(({ label, value }) => ({ label, value }));
+    const who = { role: own ? null : start.role, text: own ? ownField.value.trim() : "", knowledge: start.knowledge, ...(wishes.length ? { wishes } : {}) };
     if (start.shape === "yes" && !shaping) return askSheet(who);
     const payload = { ...who, name: nameField.value.trim(), difficulty: start.difficulty };
     if (shaping && sheet) payload.answers = answersOf();

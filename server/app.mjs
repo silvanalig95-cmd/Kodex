@@ -4,6 +4,8 @@
 //   POST   /api/ask                     one free request (the connection test page)
 //   GET    /api/ingredients             cards drawn at random for a new world
 //   GET    /api/worlds                  the library
+//   POST   /api/draft                   write a commission for a new world from a few words, to read
+//                                       and change before any world is written
 //   POST   /api/worlds                  start writing a new world
 //   GET    /api/worlds/:id              a world, as the player may see it: before a game only its cover,
 //                                       then what the figure knows (?view=common: what everyone in the
@@ -33,11 +35,13 @@ import path from "node:path";
 import { STAGES } from "../web/js/vocab.js";
 import { EFFORTS, MODELS } from "./claude.mjs";
 import { drawIngredients } from "./ingredients.mjs";
+import { randomBytes } from "node:crypto";
 import { aheadDue } from "./game.mjs";
 import { createPlay, PLAYERS } from "./turn.mjs";
-import { fullView, newWorld, playerView, setStyle, slug, summaryOf } from "./world.mjs";
+import { fullView, newWorld, playerView, setLead, setStyle, slug, str, summaryOf } from "./world.mjs";
+import { cleanDraft, DRAFTER, draftPrompt } from "./prompts.mjs";
 import { summaryWords, upgradeWorld as bringUpToDate } from "./upgrade.mjs";
-import { resetStage, upgradeWorld, WRITERS, writeWorld } from "./worldgen.mjs";
+import { addUp, resetStage, upgradeWorld, WRITERS, writeWorld } from "./worldgen.mjs";
 
 const MAX_BODY = 4 * 1024 * 1024;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2" };
@@ -220,6 +224,41 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
     try { return await readJson(req); } catch { json(res, 400, { error: "bad request" }); return null; }
   }
 
+  /** What the drafts of a page cost so far, until the world they were written for exists. */
+  const drafts = new Map();
+
+  /**
+   * Writes the commission for a new world from what the player typed and set. Nothing is
+   * saved: the page shows the text, the player changes it and sends it back with the world.
+   */
+  async function draft(req, res) {
+    const input = await body(req, res);
+    if (!input) return;
+    if (!claude.version()) return json(res, 503, { error: "Claude Code was not found on this computer.", code: "no-cli" });
+    const { seed } = newWorld({ text: input.text, ingredients: input.ingredients, play: input.play, lead: input.lead, settings: input.settings, style: input.style });
+    const controller = new AbortController();
+    let done = false;
+    res.on("close", () => { if (!done) controller.abort(); });
+    try {
+      const writer = { ...WRITERS.draft, ...writers.draft };
+      const r = await claude.ask({ system: DRAFTER, prompt: draftPrompt({ seed, previous: str(input.previous, 6000), note: str(input.note, 600) }), ...writer, signal: controller.signal });
+      done = true;
+      const text = cleanDraft(r.text);
+      if (!text) return json(res, 502, { error: "Es kam kein brauchbarer Entwurf zurück.", code: "empty" });
+      // One tally per page, so that a second and third draft add to the first.
+      const id = drafts.has(input.draft) ? input.draft : randomBytes(6).toString("hex");
+      const tally = addUp(drafts.get(id) || {}, r);
+      drafts.delete(id);
+      drafts.set(id, tally);
+      while (drafts.size > 24) drafts.delete(drafts.keys().next().value);
+      return json(res, 200, { draft: id, text, ms: r.totalMs || 0, tokens: r.tokens, limits: r.limits || null });
+    } catch (err) {
+      done = true;
+      if (res.writableEnded || res.destroyed) return;
+      return json(res, err?.code === "limit" ? 429 : 502, { error: String(err?.message || err).slice(0, 600), code: err?.code || "failed", limits: err?.limits });
+    }
+  }
+
   async function ask(req, res) {
     const input = await body(req, res);
     if (!input) return;
@@ -260,7 +299,9 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
         if (!input) return;
         if (!claude.version()) return json(res, 503, { error: "Claude Code was not found on this computer.", code: "no-cli" });
         if (running()) return json(res, 409, { error: "Another world is being written.", code: "busy", id: running() });
-        const world = newWorld({ text: input.text, ingredients: input.ingredients, play: input.play, settings: input.settings, style: input.style });
+        const world = newWorld({ text: input.text, idea: input.idea, ingredients: input.ingredients, play: input.play, lead: input.lead, settings: input.settings, style: input.style });
+        // What the drafts for this world cost counts towards writing it.
+        if (drafts.has(input.draft)) { const { limits, ...figures } = drafts.get(input.draft); world.drafted = figures; drafts.delete(input.draft); }
         await store.save(world);
         startJob(world);
         return json(res, 201, { id: world.id });
@@ -288,6 +329,20 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
       if (typeof desk !== "object" || Array.isArray(desk) || JSON.stringify(desk).length > 256 * 1024) return json(res, 400, { error: "a JSON object of at most 256 KB" });
       await store.saveDesk(id, desk);
       return json(res, 200, { ok: true });
+    }
+    if (action === "lead" && req.method === "PUT") {
+      const input = await body(req, res);
+      if (!input) return;
+      if (playing.has(world.id) || running() === world.id) return json(res, 409, { error: "This world is busy.", code: "busy" });
+      playing.add(world.id);
+      try {
+        const fresh = upgradeWorld(await store.load(id));
+        const lead = setLead(fresh, input.lead);
+        await store.save(fresh);
+        return json(res, 200, { ok: true, lead });
+      } finally {
+        playing.delete(world.id);
+      }
     }
     if (action === "style" && req.method === "PUT") {
       const input = await body(req, res);
@@ -367,6 +422,7 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
         return json(res, 200, { ok: !!claude.version(), cli: claude.version(), model, effort, models: MODELS, efforts: EFFORTS, saves: store.dir, writers });
       }
       if (name === "ask" && req.method === "POST") return ask(req, res);
+      if (name === "draft" && req.method === "POST") return draft(req, res);
       if (name === "ingredients" && req.method === "GET") {
         const count = Math.min(5, Math.max(1, Number(url.searchParams.get("count")) || 3));
         const without = (url.searchParams.get("without") || "").split("|").filter(Boolean);

@@ -8,7 +8,7 @@ import { LOOKS, MATCH_HELP, PLAIN_PLAY, STYLE_RULE, TABLE_HELP, TIME_HELP, VALUE
 import { dueEvents, figureOf, valueOf } from "./game.mjs";
 import { amountWords, companions, deadlineWords, normsAt, presentAt, tieLine, tiesOf, tieWords, trail, workLine } from "./fabric.mjs";
 import { FORMS, PLACE_SIZE_HELP, PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
-import { abilityLine, elapsed, nowMinutes, SEGMENTS, settleClock, shownName, styleOf, unitSpan } from "./world.mjs";
+import { abilityLine, elapsed, leadOf, nowMinutes, SEGMENTS, settleClock, shownName, styleOf, unitSpan } from "./world.mjs";
 import { matchWords, storedMatchLine } from "./match.mjs";
 import { agoWords, spanAtLeast, spanWords } from "../web/js/zeit.js";
 
@@ -272,7 +272,7 @@ export function renderWorld(world) {
   return `# Die Welt: ${p.title}
 ${p.pitch}
 
-Ton: ${p.tone}
+Ton: ${p.tone}${p.avoid ? `\nKommt in dieser Geschichte nicht vor, auf Wunsch der Spielerin: ${p.avoid} Das gilt ohne Ausnahme. Führe jede Szene darum herum, ohne es zu erwähnen.` : ""}
 Namen: ${p.naming}
 Raum: ${p.scale.space}
 Zeit: ${p.scale.time} Gezählt wird in ${p.time.unitPlural}; die Geschichte dieser Welt umfasst etwa ${p.time.horizon} davon. ${p.time.start}
@@ -325,6 +325,7 @@ function figureBlock(world) {
     `Spielfigur: ${f.id} · ${f.name}${f.unnamed ? " (noch ohne Namen)" : ""}`,
     `Vorwissen: ${KNOWLEDGE_WORDS[g.knowledge]}`,
     `Härte: ${DIFFICULTY_WORDS[g.difficulty] || DIFFICULTY_WORDS.hard}`,
+    ...(LEAD_PLAY[leadOf(world)] ? [`Führung, von der Spielerin gewählt: ${LEAD_PLAY[leadOf(world)]}`] : []),
     ...(styleOf(world) ? [`Erzählstil, von der Spielerin gewählt; er gilt vor dem Ton der Welt, für die Erzählung wie für alles, was du in den Kodex schreibst: ${styleOf(world)} ${STYLE_RULE}`] : []),
     ...f.facts.map((x) => `- ${x.id} [${x.status === "open" ? "offen" : "fest"}] ${x.text}`),
     `Werte: ${valuesLine(world, f) || "(keine)"}`,
@@ -431,6 +432,21 @@ ${refused.length ? `\n# Vom Programm abgelehnt\nDiese Folgen aus deiner letzten 
 ${now}`;
 }
 
+/**
+ * How strongly the narrator leads, from an open world to a storyline. The player sets it with
+ * the world and may change it during a game; the story as it is written stays the same.
+ */
+export const LEAD_PLAY = {
+  offen: "offene Welt. Es gibt keine Hauptgeschichte, der du die Figur zuführst. Biete von dir aus keine Aufträge an und lenke nicht: Was im Gang ist, zeigt sich dort, wo die Figur hingeht, hinsieht und nachfragt. Deine Vorschläge nennen, was hier und jetzt möglich ist, nie den nächsten Schritt einer Handlung. Eine Szene darf ohne Anlass zu handeln enden.",
+  "eher-offen": "eher offen. Lass Anlässe am Rand auftauchen (ein Gerücht, ein Aushang, jemand in Not) und dränge keinen auf. Höchstens einer deiner Vorschläge greift einen offenen Faden auf.",
+  ausgewogen: "ausgewogen. Die Geschichte der Welt geht ihren Gang und kreuzt den Weg der Figur von selbst; wohin sie geht, entscheidet die Spielerin.",
+  "eher-gefuehrt": "eher geführt. Halte die Hauptfrage sichtbar. Nach einem Abweg führt die Welt selbst zurück (eine Nachricht, eine Begegnung, eine Folge). Einer deiner Vorschläge ist immer der nächste sinnvolle Schritt in der Hauptgeschichte.",
+  gefuehrt: "geführte Geschichte. Jede Szene endet mit einem klaren Anknüpfungspunkt an die Hauptgeschichte, und die Figur weiss stets, was als Nächstes ansteht. Dein erster Vorschlag ist dieser nächste Schritt. Abwege erzählst du kurz und führst zurück. Wie die Figur eine Aufgabe löst, bleibt ihr überlassen.",
+};
+
+/** What the player wished for the figure beforehand, as lines for the narrator or the builder. */
+const wishLines = (wishes) => bullet((wishes || []).map((w) => `${w.label}: ${w.value}`));
+
 export function openingTask(world, role) {
   const g = world.game;
   const f = figureOf(world);
@@ -438,14 +454,14 @@ export function openingTask(world, role) {
   return `Ein neues Spiel beginnt.
 
 Einstieg: ${role ? `${role.name}. ${role.text}` : "(keiner gewählt)"}${g.brief ? `\nDie Spielerin beschreibt ihre Figur so: „${g.brief}“` : ""}
-${(world.annals || []).length ? "Dies ist nicht die erste Figur in dieser Welt. Die Zeit ist weitergelaufen; die neue Figur weiss nichts von dem, was die frühere erfahren hat, und begegnet höchstens dessen Folgen.\n" : ""}${f.unnamed ? 'Die Figur hat noch keinen Namen. Gib ihr einen, der zu dieser Welt passt: {"op":"name","entry":"figur","name":"…"}' : `Die Figur heisst ${f.name}.`}${g.build?.length ? `\nDie Spielerin hat ihre Figur vorab so angelegt. Das gilt; was als eingetragen vermerkt ist, steht schon in den Werten und wird nicht noch einmal vergeben:\n${bullet(g.build)}` : ""}
+${(world.annals || []).length ? "Dies ist nicht die erste Figur in dieser Welt. Die Zeit ist weitergelaufen; die neue Figur weiss nichts von dem, was die frühere erfahren hat, und begegnet höchstens dessen Folgen.\n" : ""}${f.unnamed ? 'Die Figur hat noch keinen Namen. Gib ihr einen, der zu dieser Welt passt: {"op":"name","entry":"figur","name":"…"}' : `Die Figur heisst ${f.name}.`}${g.build?.length ? `\nDie Spielerin hat ihre Figur vorab so angelegt. Das gilt; was als eingetragen vermerkt ist, steht schon in den Werten und wird nicht noch einmal vergeben:\n${bullet(g.build)}` : ""}${g.wishes?.length ? `\nDas wünscht sich die Spielerin ausserdem für ihre Figur. Es gilt, soweit es in diese Welt passt. Was nicht passt (ein Ding, ein Können oder eine Herkunft, die es hier nicht gibt), deutest du zum Nächstliegenden um, das passt; du verwirfst es nicht stillschweigend:\n${wishLines(g.wishes)}` : ""}
 ${g.knowledge === "little" ? "Vorwissen fremd: Deute den Einstieg so, dass die Figur neu ist (eben angekommen, lange fort gewesen oder aus einem anderen Leben hierher geraten). Sie kennt hier nichts und niemanden beim Namen. Die erste Szene zeigt ihr einen Ort und höchstens zwei weitere Einträge, mehr nicht; alles andere lernt sie im Spiel." : g.knowledge === "some" ? "Vorwissen ortskundig: Die Figur kennt sich hier aus, aber die Leute muss sie erst kennenlernen." : "Vorwissen heimisch: Die Figur lebt hier und kennt, was jeder kennt."}
 
 Deine Antwort:
 1. Urteil "plain".
 2. @text: die erste Szene, 100 bis 180 Wörter. Wo die Figur ist, was sie wahrnimmt, und ein erster Anlass zu handeln, der aus der Welt kommt. Kein Rückblick, keine Erklärung der Welt.
 3. @effects richtet zuerst die Figur ein:
-   - ein bis zwei Tatsachen über sie selbst: {"op":"fact","entry":"figur","text":"…"}
+   - ein bis zwei Tatsachen über sie selbst: {"op":"fact","entry":"figur","text":"…"}${g.wishes?.length ? "\n   - je Wunsch der Spielerin zur Figur eine Tatsache, in einem Satz und in den Worten dieser Welt. Ein gewünschtes Ding wird eines der Dinge, die sie trägt; eine gewünschte Bindung an jemanden wird eine Tatsache und, wo es den Eintrag gibt oder du ihn jetzt anlegst, eine Verbindung." : ""}
    - Werte, die zum Einstieg passen: {"op":"value","trait":"…","to":…}. ${g.build?.length ? "Die Spielerin hat schon gewählt: Ändere Werte nur noch, wo eine ihrer Antworten es verlangt und nichts eingetragen ist." : classic ? "Verteile auf die Fertigkeiten zusammen 4 Punkte, keine über 2. Passe die Eigenschaften nur an, wenn der Einstieg es verlangt; ihre Summe bleibt gleich." : "Ändere nur, was der Einstieg begründet, und nie um mehr als 2."}
    - wenn ihr Einstieg es hergibt, ein Können aus „Können dieser Welt“: {"op":"ability","ability":"kennung"}. Die meisten Figuren beginnen ohne.
    - zwei bis vier Dinge, die sie bei sich trägt: erst {"op":"entry","name":"…","kind":"…","summary":"…"} (wenn es das Ding noch nicht gibt), dann {"op":"hold","entry":"…","holder":"figur"}
@@ -455,7 +471,7 @@ Deine Antwort:
 }
 
 /** Asks for a few questions with which the player may shape the figure before the game. */
-export function sheetPrompt(world, role, { text, knowledge }) {
+export function sheetPrompt(world, role, { text, knowledge, wishes = [] }) {
   const p = world.premise;
   const classic = world.seed.play === "classic";
   return `# Aufgabe: Fragen zur Spielfigur
@@ -466,7 +482,7 @@ Bevor ein Spiel beginnt, kann die Spielerin ihre Figur mitgestalten. Schreibe da
 ${JSON.stringify({ title: p.title, pitch: p.pitch, tone: p.tone, time: p.time })}
 
 ## Der Einstieg
-${role ? `${role.name}. ${role.text}` : "(keiner gewählt)"}${text ? `\nDie Spielerin beschreibt ihre Figur so: „${text}“` : ""}
+${role ? `${role.name}. ${role.text}` : "(keiner gewählt)"}${text ? `\nDie Spielerin beschreibt ihre Figur so: „${text}“` : ""}${wishes.length ? `\nDas hat sie über ihre Figur schon festgelegt. Frage nicht noch einmal danach; stelle Fragen, die dazu passen und es vertiefen:\n${wishLines(wishes)}` : ""}
 Vorwissen: ${KNOWLEDGE_WORDS[knowledge] || KNOWLEDGE_WORDS.little}
 
 ## Werte dieser Welt

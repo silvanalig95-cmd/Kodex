@@ -15,7 +15,7 @@ import { amount, FINAL, finalOf, rollAll, takeRolls, whole } from "./rolls.mjs";
 import { createTable } from "./table.mjs";
 import { countRequest, noteLimits, tallyRequest } from "./usage.mjs";
 import { spanWords } from "../web/js/zeit.js";
-import { askView, elapsed, findEntry, int, list, slug, str } from "./world.mjs";
+import { askView, elapsed, findEntry, int, list, slug, str, wishList } from "./world.mjs";
 import { parseObject } from "./worldgen.mjs";
 
 /** Who narrates what. A step should be quick; a new rule may take its time. */
@@ -415,7 +415,7 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       if (world.game && !world.game.over) throw new PlayError("running", "In dieser Welt läuft schon ein Spiel.");
       const role = world.roles.find((r) => r.id === input.role) || null;
       const knowledge = KNOWLEDGE.includes(input.knowledge) ? input.knowledge : "little";
-      const meta = await claude.ask({ system: BUILDER, prompt: sheetPrompt(world, role, { text: str(input.text, 1200), knowledge }), model: players.sheet.model, effort: players.sheet.effort, signal });
+      const meta = await claude.ask({ system: BUILDER, prompt: sheetPrompt(world, role, { text: str(input.text, 1200), knowledge, wishes: wishList(input.wishes, 16) }), model: players.sheet.model, effort: players.sheet.effort, signal });
       const sheet = takeSheet(world, parseObject(meta.text));
       if (!sheet.questions.length) throw new PlayError("empty", "Es kamen keine brauchbaren Fragen zurück.");
       world.draft = { role: role?.id || null, sheet };

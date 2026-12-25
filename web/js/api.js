@@ -21,6 +21,9 @@ export const loadWorld = (id, full = false) => api(`${worldPath(id)}${full ? "?v
 export const loadDesk = (id) => api(`${worldPath(id)}/desk`).catch(() => ({}));
 export const saveDesk = (id, desk) => send(`${worldPath(id)}/desk`, desk, "PUT");
 export const saveStyle = (id, style) => send(`${worldPath(id)}/style`, { style }, "PUT");
+export const saveLead = (id, lead) => send(`${worldPath(id)}/lead`, { lead }, "PUT");
+/** Has the commission for a new world written from a few words: `{ draft, text, ms }`. */
+export const writeDraft = (body) => send("/api/draft", body);
 export const trashWorld = (id) => api(worldPath(id), { method: "DELETE" });
 /** Brings a world written for an earlier level up to the newest. Takes a minute or more; answers with what was added. */
 export const upgradeWorld = (id) => send(`${worldPath(id)}/upgrade`);

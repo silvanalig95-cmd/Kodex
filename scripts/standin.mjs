@@ -310,6 +310,23 @@ function upgradeAnswer(prompt) {
   return out.map((o) => JSON.stringify(o)).join("\n");
 }
 
+/** A commission written from what the player typed: enough to see the page work, and that a second draft differs. */
+function draft(prompt) {
+  const typed = /## Was die Spielerin geschrieben hat\n([\s\S]*?)\n\n## /.exec(prompt)?.[1].trim() || "(nichts)";
+  const set = (/## Was sie eingestellt hat\n([\s\S]*?)\n\n## /.exec(prompt)?.[1] || "").split("\n").filter((l) => l.startsWith("- ") && !l.startsWith("- Regelbasis") && !l.startsWith("- Führung")).map((l) => l.slice(2));
+  const again = prompt.includes("## Dein bisheriger Auftrag");
+  const note = /## Was die Spielerin daran anders haben will\n(.*)/.exec(prompt)?.[1] || "";
+  return [
+    `Welt: ${again ? "Ein Hochtal" : "Eine Küste"} am Rand des Bekannten, klein genug, um sie in drei Tagen zu durchqueren. ${typed === "(nichts)" ? "Die Spielerin hat nichts vorgegeben." : `Ausgangspunkt ist ihr Wunsch: „${typed.slice(0, 200)}“.`}`,
+    "Stimmung: Ruhig und etwas rau. Erzählt wird knapp, mit Blick auf Handwerk und Wetter.",
+    "Worum es geht: Um etwas, das fehlt, und um die Frage, wer davon wusste. Gespräche und Erkunden kommen oft vor, Kämpfe selten.",
+    ...(set.length ? [`Vorgaben: ${set.join("; ")}.`] : []),
+    ...(again && note && !note.startsWith("(") ? [`Geändert: ${note}`] : []),
+    "Spielfigur: Jemand, der neu ankommt und einen eigenen Grund mitbringt.",
+    "Offen bleibt: Was verborgen ist, wer dahintersteckt und wie es ausgeht. Das entscheidet der Weltenbauer.",
+  ].join("\n\n");
+}
+
 export function createStandin({ replay = null, pace = 20 } = {}) {
   const worldAnswers = replay ? replayAnswers(replay) : null;
   return {
@@ -318,6 +335,7 @@ export function createStandin({ replay = null, pace = 20 } = {}) {
       const task = /^# Aufgabe: (.+)$/m.exec(prompt)?.[1].trim();
       let text;
       if (task === "vorausschreiben") text = ahead(system, prompt);
+      else if (task === "der Auftrag für eine neue Welt") text = draft(prompt);
       else if (task === "Fragen zur Spielfigur") text = sheet(prompt);
       else if (task === "ein neues Verfahren mitten im Spiel") text = NEW_RULE;
       else if (task === "Eine bestehende Welt nachführen") text = upgradeAnswer(prompt);
