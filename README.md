@@ -138,6 +138,9 @@ Was sonst gilt:
   sagen, erraten es aus dem Namen der Einheit oder lassen es den Erzähler einmal festlegen;
   ältere Spielstände werden umgerechnet. Eine Geschichte beginnt mitten in ihrer ersten Einheit
   (am Morgen, nicht um Mitternacht): Wer bis zum nächsten Morgen schläft, wacht in «Tag 2» auf.
+- **Eine Antwort erscheint fertig.** Während der Erzähler schreibt, stehen Striche dort, wo die
+  Zeilen hinkommen: Man sieht, dass und wie viel geschrieben wird, nicht was. Der Text erscheint
+  erst, wenn er fertig gesetzt ist, mit seinen Verweisen, und wird danach nicht mehr umgestellt.
 - **Das Spiel öffnet keine Fenster von selbst.** Unter der Antwort steht ein Hinweis mit einem
   Knopf («Karte zeigen», «Gepäck zeigen», «Eintrag zeigen»); Namen im Text bleiben der Weg zu
   einem Eintrag. Wer mag, stellt unter «Ansicht» ein, dass Karte und Gepäck von selbst aufgehen.

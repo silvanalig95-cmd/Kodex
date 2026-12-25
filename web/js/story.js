@@ -7,7 +7,7 @@ import { explain } from "./api.js";
 import { abilityTip, ruleTip, stateTip, traitByName, traitTip, wordTip } from "./explain.js";
 import { hint, term } from "./peek.js";
 import { formClass, formOf, iconOf, linkedEntries, spent } from "./book.js";
-import { glyph, h, paragraphs, plural, swiss } from "./dom.js";
+import { glyph, h, paragraphs, plural } from "./dom.js";
 import { act, answer, continueGame, DIFFICULTY, KNOWLEDGE, loadSheet, startGame } from "./game.js";
 import { rich } from "./links.js";
 import { plainText } from "./refs.js";
@@ -46,7 +46,21 @@ export function createStory(ctx) {
   const field = h("input", { id: "act", type: "text", "aria-label": "Eigene Handlung", autocomplete: "off", maxlength: "2000", placeholder: "Oder etwas ganz anderes: Ich …" });
   const nameField = h("input", { id: "figure-name", type: "text", autocomplete: "off", maxlength: "60", placeholder: "Wie heisst du?" });
   const ownField = h("textarea", { id: "own-role", "aria-label": "Eigener Einstieg", maxlength: "900", rows: "3", placeholder: "Wer bist du in dieser Welt, und wo beginnst du?" });
-  const livePara = h("p", { class: "tx live" });
+  // While an answer is written the page shows that it is, and how much there is so far, never
+  // the words: strokes stand where the lines will be. The text appears once, finished, with its
+  // links, so nobody starts reading something that is about to be set anew.
+  const draft = h("div", { class: "tx entwurf", "aria-hidden": "true" });
+  function drawDraft() {
+    const size = parseFloat(getComputedStyle(draft).fontSize) || 20;
+    const perLine = Math.max(20, Math.round((text.clientWidth || 600) / (size * 0.43)));
+    const written = plainText((turn?.delta || "").replace(/\[\[[^\]|]*\|?([^\]]*)$/, "$1"));
+    const paragraphsSoFar = written.split(/\n\s*\n/).map((part) => part.trim().length).filter(Boolean);
+    draft.replaceChildren(...paragraphsSoFar.map((chars) => {
+      const rest = (chars % perLine) / perLine;
+      const widths = [...Array(Math.floor(chars / perLine)).fill(1), ...(rest > 0.03 ? [rest] : [])];
+      return h("div", {}, widths.map((share) => { const stroke = h("i", {}); stroke.style.width = `${Math.round(share * 100)}%`; return stroke; }));
+    }));
+  }
 
   const made = new Map(); // what is drawn, by key: { el, book }
   const arrived = new Set(); // items that came in during this turn and are not drawn yet
@@ -297,7 +311,7 @@ export function createStory(ctx) {
       const words = h("span", {}, rich(book, item.text));
       return h("div", { class: "hinweis" }, h("span", {}, item.kind === "state" && h("span", { class: "leise" }, "Zustand: "), about ? hint(words, about) : words), target && h("button", { type: "button", class: "knopf", onclick: target[1] }, target[0]));
     }
-    return h("div", { class: "tell" }, paragraphs(item.text, (t) => rich(book, t)));
+    return h("div", { class: live ? "tell frisch" : "tell" }, paragraphs(item.text, (t) => rich(book, t)));
   }
 
   /** What a figure made of its time: how long it lasted and how much of the world it found. */
@@ -504,9 +518,9 @@ export function createStory(ctx) {
     follow(true);
     const on = {
       item: (item) => { arrived.add(keyOf(item)); turn.items.push(item); turn.busy = ""; if (item.t === "tell") turn.delta = ""; update(); follow(); },
-      delta: (piece) => { turn.delta += piece; turn.busy = ""; livePara.textContent = swiss(plainText(turn.delta.replace(/\[\[[^\]|]*\|?([^\]]*)$/, "$1"))); if (!livePara.isConnected) update(); follow(); },
+      delta: (piece) => { turn.delta += piece; turn.busy = ""; drawDraft(); if (!draft.isConnected) update(); follow(); },
       // The narrator's answer was sent back: what it had said so far in this step is gone, a new answer follows.
-      redo: () => { turn.delta = ""; livePara.textContent = ""; turn.busy = "Die Erzählung setzt neu an …"; update(); follow(); },
+      redo: () => { turn.delta = ""; drawDraft(); turn.busy = "Die Erzählung setzt neu an …"; update(); follow(); },
       busy: (words) => { turn.busy = words; update(); follow(); },
       state: (world) => { turn.state = world; },
       error: (err) => { turn.error = err; },
@@ -537,8 +551,11 @@ export function createStory(ctx) {
     const opening = turn?.fresh && (turn.items.length > 0 || turn.delta);
     const wanted = !opening && starting(book) ? (shaping && sheet ? sheetView(book) : cover(book)) : story(book);
     if (sheetBusy) wanted.push(once("waiting:sheet", () => h("p", { class: "leise waiting", role: "status" }, "Die Fragen an deine Figur werden geschrieben …"), true));
-    if (turn?.delta) wanted.push(livePara);
-    else if (turn) wanted.push(once(`waiting:${turn.busy}`, () => h("p", { class: "leise waiting", role: "status" }, turn.busy || (turn.fresh ? "Die Geschichte beginnt …" : "Die Erzählung geht weiter …")), true));
+    if (turn) {
+      const words = turn.busy || (turn.delta ? (turn.fresh ? "Die erste Szene wird geschrieben …" : "Die Antwort wird geschrieben …") : turn.fresh ? "Die Geschichte beginnt …" : "Die Erzählung geht weiter …");
+      wanted.push(once(`waiting:${words}`, () => h("p", { class: "leise waiting", role: "status" }, words), true));
+      if (turn.delta) wanted.push(draft);
+    }
     if (problem && !turn) wanted.push(once(`problem:${problem}`, () => h("div", { class: "hinweis problem", role: "alert" }, h("span", {}, problem)), true));
     sync(text, wanted);
     const shown = new Set(wanted);
