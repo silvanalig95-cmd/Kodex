@@ -79,6 +79,8 @@ Ort (die Spielfigur geht irgendwohin; wer sie begleitet, kommt von selbst mit):
 {"op":"move","to":"kennung"}
 {"op":"move","entry":"kennung","to":"kennung eines Ortes"}   jemand anderes, ein Wesen oder ein Ding ist jetzt woanders; "known":false, wenn die Figur es nicht mitbekommt; "to":null, wenn niemand mehr weiss, wo
 {"op":"move","entry":"kennung eines Ortes","to":"kennung des grösseren Ortes","size":"raum"}   ein Ort liegt in einem anderen: die Kammer im Haus, das Haus im Dorf, das Dorf im Tal. "size": ${PLACE_SIZE_HELP}
+Jeder neue Ort bekommt "size" und, wenn er in einem grösseren liegt, "in": Die Karte zeigt Räume, Gebäude und Quartiere am Punkt ihres Ortes und rechnet Wege von dort.
+Ist die Figur von einem Ort zu einem anderen gereist und steht zwischen den beiden noch kein Weg, trägst du ihn ein: {"op":"tie","a":"kennung","b":"kennung","sort":"way","lasts":"3 Stunden","text":"Art des Wegs"}. Das Programm rechnet daraus künftige Reisezeiten; steht ein Weg schon, gilt seine Dauer, solange sich am Weg nichts geändert hat.
 Wissen (stand schon geschrieben, die Figur erfährt es jetzt):
 {"op":"reveal","entry":"kennung","facts":["f1","f3"],"how":"seen","from":"kennung der Quelle"}   "how": seen, heard oder guessed. Zusätze: "as":"wie die Figur es vorerst nennt", "name":true (sie erfährt den Namen), "summary":true (bei versiegelten Einträgen wird die Kurzbeschreibung sichtbar).
 {"op":"reveal","thread":"kennung"}   ebenso mit "event", "rule", "tie" (eine Verbindung, etwa "t4") oder "work" (ein Vorhaben)
@@ -367,6 +369,8 @@ function fabricLines(world, f, place) {
     if (offers.length) lines.push(`Angebote hier:\n${bullet(offers.slice(0, 16).map((t) => `${t.id}: ${t.a} bietet ${t.b} an${amountWords(t) ? `, ${amountWords(t)}` : ""}${t.text ? `: ${t.text}` : ""}${t.known ? "" : " [der Figur unbekannt]"}`))}`);
     const inside = trail(world, place);
     if (inside.length) lines.push(`Der Ort liegt in: ${inside.map((x) => x.id).join(" > ")}`);
+    // The map sets a place by what it lies in and how large it is. Where nobody said so, the narrator is asked once more.
+    else if (!place.size) lines.push(`Lage fehlt: Bei ${place.id} steht weder, worin der Ort liegt, noch wie gross er ist. Trage es mit deiner nächsten Antwort nach: {"op":"move","entry":"${place.id}","to":"kennung des grösseren Ortes","size":"…"}`);
     const here = presentAt(world, place.id).filter((x) => !along.some((c) => c.id === x.entry.id));
     if (here.length) lines.push(`Laut Buch an diesem Ort: ${here.map((x) => `${x.entry.id}${x.known ? "" : " [die Figur weiss es nicht]"}`).join(", ")}`);
     const ways = tiesOf(world, place.id).filter((t) => t.sort === "way");

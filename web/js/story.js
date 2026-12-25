@@ -676,7 +676,7 @@ export function createStory(ctx) {
       error: (err) => { turn.error = err; },
     };
     if (kind === "start") await startGame(book.id, payload, on);
-    else if (kind === "act") await act(book.id, payload.text, on);
+    else if (kind === "act") await act(book.id, payload.text, on, payload.travel ? { travel: payload.travel } : {});
     else if (kind === "continue") await continueGame(book.id, on);
     else await answer(book.id, payload.id, payload.reply, on);
     // What is still falling comes to rest before the page shows what it led to.
@@ -721,9 +721,20 @@ export function createStory(ctx) {
   }
 
   update();
+  /** Whether the figure can act now: a game is running, no turn is, and the table does not wait for an answer. */
+  const canAct = () => { const g = ctx.book().game; return !turn && !!g && !g.over && !(g.ask && !isFree(g.ask)); };
+
   return {
     nodes: [side, inner, form],
     update,
+    canAct,
+    /** A journey chosen on a place's page or on the map: one turn, in which the narrator tells the way there. */
+    travel(id, near = false) {
+      const e = ctx.book().byId.get(id);
+      if (!e || !canAct()) return false;
+      run("act", { text: `Ich ${near ? "gehe" : "reise"} nach ${e.name}.`, travel: id });
+      return true;
+    },
     ready() {
       // A returning player lands at the latest action, or at the end if that fits on the screen.
       // The window has no size yet when it is filled, and its fonts may still be on their way.

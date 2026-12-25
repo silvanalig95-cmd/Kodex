@@ -173,6 +173,19 @@ Was sonst gilt:
   Knopf («Karte zeigen», «Gepäck zeigen», «Eintrag zeigen»); Namen im Text bleiben der Weg zu
   einem Eintrag. Wer mag, stellt unter «Ansicht» ein, dass Karte und Gepäck von selbst aufgehen.
   Einträge wie Personen öffnet das Spiel nie von selbst.
+- **Die Karte folgt dem, was die Welt verzeichnet.** Ein Punkt steht für einen Ort samt allem, was
+  darin liegt: Die Räume eines Hauses und die Häuser eines Dorfes stehen untereinander beim Punkt
+  ihres Ortes; wo deine Figur ist, steht zuoberst. Eine Gegend, in der Orte liegen, hat keinen
+  eigenen Punkt, ihr Name steht über ihnen. Gezeichnet werden die Wege, die im Buch stehen, mit
+  ihrer Dauer: durchgezogen, wo deine Figur beide Enden kennt, gepunktet, wo sie nur davon gehört
+  hat. Steht in einer Welt noch kein einziger Weg, verbindet die Karte wie bisher die besuchten
+  Orte nach Gutdünken.
+- **Dorthin reisen.** Die Seite eines Ortes nennt den Weg von dort, wo deine Figur steht («2 Tage,
+  über Kaltofen»), und hat einen Knopf «Dorthin reisen» (am selben Ort: «Dorthin gehen»). Das ist
+  ein Zug: Das Programm gibt dem Erzähler den Weg, seine Dauer und was in dieser Zeit ansteht; er
+  erzählt die Reise gerafft in einer Antwort, die Zeit vergeht, Vorräte kosten, was die Welt
+  verlangt. Kommt unterwegs etwas dazwischen, endet die Reise dort, und die Szene beginnt. Ist
+  kein Weg bekannt, entscheidet der Erzähler, ob die Figur hinfindet, und trägt den Weg danach ein.
 - **Die Welt wartet nicht.** Ist eine Zeiteinheit um, geschieht, was im Kalender fällig war, mit
   dir oder ohne dich.
 - **Die Welt ist dir voraus.** Zwischen den Zügen schreibt der Erzähler im Hintergrund fest, was
@@ -366,6 +379,8 @@ startet den Server und schickt eine kurze echte Anfrage an Claude.
 | `server/narrate.mjs` | was der Erzähler erfährt und wie seine Antwort gelesen wird |
 | `server/game.mjs` | die Bücher: was eine Folge ändern darf, die Uhr, das Wissen der Figur |
 | `server/fabric.mjs` | das Gefüge: Verbindungen, Lage, Vorhaben, Umstände |
+| `server/travel.mjs` | eine Reise von der Karte aus: Weg, Dauer, was ansteht, Auftrag an den Erzähler |
+| `web/js/wege.js` | an welchem Punkt ein Ort steht und der schnellste Weg über die verzeichneten Wege (Seite und Server) |
 | `server/upgrade.mjs` | ältere Welten auf den neuesten Stand bringen |
 | `docs/ASPEKTE.md` | Katalog: was eine Welt enthalten kann und womit Kodex es festhält |
 | `web/js/symbole.js` | welches Zeichen zu einem Namen passt (Werte, Zustände, Können, Einträge) |

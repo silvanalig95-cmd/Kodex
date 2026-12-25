@@ -20,7 +20,7 @@
 //   PUT    /api/worlds/:id/desk         replace it
 //   POST   /api/worlds/:id/game/sheet   questions for shaping the figure, written for this world and role
 //   POST   /api/worlds/:id/game         start a game: a figure and the first scene
-//   POST   /api/worlds/:id/game/act     the figure does something
+//   POST   /api/worlds/:id/game/act     the figure does something; with "travel": a journey to that place
 //   POST   /api/worlds/:id/game/answer  answer the table: roll, step back, choose, bid
 //   POST   /api/worlds/:id/game/continue  take up a step that was interrupted
 //   GET    /api/wishes                  the book of what was missing: in the page and in the frame
@@ -375,7 +375,7 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
     }
     if (action === "game" && req.method === "POST") {
       if (!sub) return turn(req, res, id, (w, input, emit) => play.begin(w, input, emit));
-      if (sub === "act") return turn(req, res, id, (w, input, emit) => play.act(w, input.text, emit));
+      if (sub === "act") return turn(req, res, id, (w, input, emit) => play.act(w, input.text, emit, { travel: typeof input.travel === "string" ? input.travel : null }));
       if (sub === "answer") return turn(req, res, id, (w, input, emit) => play.answer(w, input, emit));
       if (sub === "continue") return turn(req, res, id, (w, input, emit) => play.resume(w, emit));
     }

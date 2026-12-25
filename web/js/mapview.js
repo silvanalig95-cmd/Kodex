@@ -1,6 +1,10 @@
 // The map window. The land comes from the generator (karte.js): the same seed and the same
 // places always give the same map. Kept with a world are only the seed, the kind of land
-// and each place's coordinates, so that later places never move earlier ones.
+// and each point's coordinates, so that later places never move earlier ones.
+//
+// A point stands for a place and everything that lies in it: the rooms of a house, the houses
+// of a village. Their names stand under the point's. A region that holds places is written
+// across them. The ways the book records are drawn between the points, with how long they take.
 //
 // A place is an entry whose kind has the form "place". What the map shows of it:
 //   visited  the figure has been there: filled mark, roads lead to it
@@ -12,6 +16,8 @@ import { entriesOfForm, iconOf } from "./book.js";
 import { h, s } from "./dom.js";
 import { kodexKarte, kodexSchichten, kodexStufen } from "./karte.js";
 import { saveSettings, settings } from "./settings.js";
+import { around, isRegion, pointOf } from "./wege.js";
+import { spanWords } from "./zeit.js";
 
 const SIZE = [1240, 860];
 const MARKS = {
@@ -47,6 +53,59 @@ const TYPE_BY_ICON = {
 /** Which of the generator's five kinds of place an entry is, read from its icon. */
 export const placeType = (iconName) => Object.keys(TYPE_BY_ICON).find((type) => TYPE_BY_ICON[type].includes(iconName)) || "stadt";
 
+const n1 = (v) => Math.round(v * 10) / 10;
+/** A line through points, rounded at each of them. */
+function curve(p) {
+  if (p.length < 3) return `M${p.map((q) => `${n1(q[0])} ${n1(q[1])}`).join("L")}`;
+  let d = `M${n1(p[0][0])} ${n1(p[0][1])}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const end = i === p.length - 2 ? p[i + 1] : [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2];
+    d += `Q${n1(p[i][0])} ${n1(p[i][1])} ${n1(end[0])} ${n1(end[1])}`;
+  }
+  return d;
+}
+
+/**
+ * A way over the land between two spots, found as the generator finds its roads: around steep
+ * ground, and over water only where nothing else leads there. Returns the line on land, the
+ * line over water and the point halfway.
+ */
+function trace(feld, A, B) {
+  const { z, W, H, c } = feld;
+  const cell = (o) => Math.max(0, Math.min(H - 1, Math.round(o.y / c))) * W + Math.max(0, Math.min(W - 1, Math.round(o.x / c)));
+  const cost = new Float64Array(W * H).fill(1e9), from = new Int32Array(W * H).fill(-1), i0 = cell(A), i1 = cell(B), buckets = [[i0]];
+  cost[i0] = 0;
+  search: for (let k = 0; k < buckets.length; k++) for (const i of buckets[k] || []) {
+    if (i === i1) break search;
+    if (Math.floor(cost[i] * 4) < k) continue;
+    const x = i % W, y = (i / W) | 0;
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) {
+      const X = x + a, Y = y + b;
+      if ((!a && !b) || X < 0 || Y < 0 || X >= W || Y >= H) continue;
+      const j = Y * W + X, next = cost[i] + Math.hypot(a, b) * (1 + Math.abs(z[j] - z[i]) * 45 + (z[j] < 0 ? 3 : 0));
+      if (next < cost[j] - 1e-6) { cost[j] = next; from[j] = i; (buckets[Math.floor(next * 4)] ||= []).push(j); }
+    }
+  }
+  let line = [];
+  for (let i = i1; i >= 0; i = from[i]) { line.push([(i % W) * c, ((i / W) | 0) * c, z[i] < 0]); if (i === i0) break; }
+  line.reverse();
+  if (line.length < 2) line = [[A.x, A.y, false], [B.x, B.y, false]];
+  line[0] = [A.x, A.y, line[0][2]];
+  line[line.length - 1] = [B.x, B.y, line[line.length - 1][2]];
+  const runs = [];
+  for (const q of line) {
+    const last = runs[runs.length - 1];
+    if (last && last.water === q[2]) last.p.push(q);
+    else runs.push({ water: q[2], p: last ? [last.p[last.p.length - 1], q] : [q] });
+  }
+  const thin = (p) => p.filter((q, i) => i % 3 === 0 || i === p.length - 1);
+  const draw = (water) => runs.filter((r) => r.water === water && r.p.length > 1).map((r) => curve(thin(r.p))).join("");
+  let total = 0;
+  const lengths = line.slice(1).map((q, i) => (total += Math.hypot(q[0] - line[i][0], q[1] - line[i][1])));
+  const mid = line[lengths.findIndex((l) => l >= total / 2) + 1] || line[0];
+  return { land: draw(false), water: draw(true), mid: [mid[0], mid[1]] };
+}
+
 const STATUS_CLASS = { visited: "da", known: "known", rumour: "nie", sealed: "nie sealed" };
 const STATUS_WORDS = { visited: "besucht", known: "bekannt, noch nicht besucht", rumour: "Gerücht, noch nicht ausgeschrieben", sealed: "versiegelt" };
 
@@ -71,46 +130,101 @@ export function createMapView(ctx) {
     const base = { seed: map.seed, art: map.art, breite: SIZE[0], hoehe: SIZE[1], zelle: 10, sicht: 172 };
     // What somebody carries is not a spot on the map, whatever kind it was given.
     const all = entriesOfForm(book, "place").filter((e) => !e.holder);
+    // Where each place stands: a room at its building, a building at its village. A region that
+    // holds places has no mark of its own: its name is written across what lies in it.
+    const lie = new Map(all.map((e) => [e.id, { id: e.id, name: e.name, in: e.in || null, size: e.size || null }]));
+    const regions = all.filter((e) => isRegion(lie, e.id));
+    const wide = new Set(regions.map((e) => e.id));
+    const groups = new Map(); // the place a point stands for -> all places at that point, itself first
+    for (const e of all) {
+      if (wide.has(e.id)) continue;
+      const point = pointOf(lie, e.id);
+      if (!groups.has(point)) groups.set(point, []);
+      groups.get(point)[e.id === point ? "unshift" : "push"](e);
+    }
     const kept = new Map(map.orte.map((o) => [o.id, o]));
+    let changed = false;
+    // A point without a spot takes over the spot of a place that stands at it: nothing jumps
+    // when a room turns out to lie in a house that the map did not know of.
+    for (const [point, members] of groups) {
+      if (kept.has(point)) continue;
+      const from = members.map((e) => kept.get(e.id)).find(Boolean);
+      if (!from) continue;
+      const spot = { id: point, name: members[0].name, typ: placeType(iconOf(book, members[0])), x: from.x, y: from.y };
+      map.orte[map.orte.indexOf(from)] = spot;
+      kept.delete(from.id);
+      kept.set(point, spot);
+      changed = true;
+    }
     const unplaced = (list) => [...map.orte, ...list.map((e) => ({ id: e.id, name: e.name, typ: placeType(iconOf(book, e)) }))].map((o) => ({ ...o, status: "geruecht" }));
-    const fresh = all.filter((e) => e.known && !kept.has(e.id));
+    const fresh = [...groups].filter(([point, members]) => !kept.has(point) && members.some((e) => e.known)).map(([, members]) => members[0]);
     if (fresh.length) {
-      // The generator finds a spot for each new place; whoever has coordinates keeps them.
+      // The generator finds a spot for each new point; whoever has coordinates keeps them.
       for (const o of kodexKarte({ ...base, orte: unplaced(fresh) }).orte) {
-        if (kept.has(o.id)) continue;
+        if (kept.has(o.id) || !groups.has(o.id)) continue;
         const spot = { id: o.id, name: o.name, typ: o.typ, x: o.x, y: o.y };
         map.orte.push(spot);
         kept.set(o.id, spot);
       }
-      ctx.saveMap();
     }
-    const sealed = all.filter((e) => !e.known);
-    const passing = new Map(); // places seen only behind the curtain get a spot for this look, and it is not kept
+    if (changed || fresh.length) ctx.saveMap();
+    const sealed = [...groups].filter(([point]) => !kept.has(point)).map(([, members]) => members[0]);
+    const passing = new Map(); // points seen only behind the curtain get a spot for this look, and it is not kept
     if (sealed.length) for (const o of kodexKarte({ ...base, orte: unplaced(sealed) }).orte) if (!kept.has(o.id)) passing.set(o.id, o);
-    const visited = book.game?.visited || [];
-    const list = all.map((e) => {
-      const spot = kept.get(e.id) || passing.get(e.id);
+    const visited = book.game?.visited || [], here = book.game?.place || null;
+    const list = [...groups].map(([point, members]) => {
+      const spot = kept.get(point) || passing.get(point);
       if (!spot) return null;
-      const status = !e.known ? "sealed" : visited.includes(e.id) ? "visited" : e.unwritten ? "rumour" : "known";
-      return { id: e.id, name: e.name, typ: spot.typ, x: spot.x, y: spot.y, status, order: visited.indexOf(e.id) };
+      const seen = members.filter((e) => e.known);
+      const orders = members.map((e) => visited.indexOf(e.id)).filter((i) => i >= 0);
+      const status = !seen.length ? "sealed" : orders.length ? "visited" : seen.every((e) => e.unwritten) ? "rumour" : "known";
+      const parts = members.slice(1).map((e) => ({ id: e.id, name: e.name, known: !!e.known, here: e.id === here })).sort((x, y) => y.here - x.here);
+      return { id: point, name: members[0].name, typ: spot.typ, x: spot.x, y: spot.y, status, order: orders.length ? Math.min(...orders) : -1, parts, here: members.some((e) => e.id === here) };
     }).filter(Boolean);
-    return { base, list };
+    // A region's name stands above the points that lie in it; one that holds another stands higher.
+    const areas = [];
+    for (const e of regions.map((r) => ({ r, inside: list.filter((o) => around(lie, o.id).includes(r.id)) })).filter((x) => x.inside.length).sort((x, y) => x.inside.length - y.inside.length)) {
+      const x = e.inside.reduce((n, o) => n + o.x, 0) / e.inside.length;
+      let y = Math.min(...e.inside.map((o) => o.y)) - 58;
+      while (areas.some((q) => Math.abs(q.x - x) < 240 && Math.abs(q.y - y) < 30)) y -= 34;
+      areas.push({ id: e.r.id, name: e.r.name, x, y, known: !!e.r.known, here: e.r.id === here });
+    }
+    return { base, list, areas, lie };
   }
 
   function data() {
-    const { base, list } = places();
-    const key = JSON.stringify([base.seed, base.art, list.map((o) => [o.id, o.status, o.order])]);
+    const { base, list, areas, lie } = places();
+    const book = ctx.book();
+    const spots = new Map(list.map((o) => [o.id, o]));
+    const at = (id) => spots.get(lie.has(id) ? pointOf(lie, id) : id);
+    cache.point = (id) => at(id)?.id ?? id;
+    // The ways the book records, each between the points its two ends stand at.
+    const ways = [];
+    for (const t of book.ties) {
+      if (t.sort !== "way") continue;
+      const a = at(t.a), b = at(t.b);
+      if (!a || !b || a === b) continue;
+      const pair = [a.id, b.id].sort().join("|");
+      const known = t.known !== false && a.status !== "sealed" && b.status !== "sealed";
+      const old = ways.find((w) => w.pair === pair);
+      if (old) { old.minutes ||= t.minutes || 0; old.known ||= known; continue; }
+      ways.push({ pair, a, b, minutes: t.minutes || 0, known, walked: a.status === "visited" && b.status === "visited" });
+    }
+    const key = JSON.stringify([base.seed, base.art, list.map((o) => [o.id, o.status, o.order, o.here, o.parts.map((x) => [x.id, x.known, x.here])]), areas.map((r) => [r.id, r.known, r.here]), ways.map((w) => [w.pair, w.minutes, w.known, w.walked])]);
     if (cache.key !== key) {
       const as = (status) => (o) => ({ id: o.id, name: o.name, typ: o.typ, x: o.x, y: o.y, status });
       const visited = list.filter((o) => o.status === "visited").sort((a, b) => a.order - b.order);
       const shown = list.filter((o) => o.status === "visited" || o.status === "known");
       const hidden = list.filter((o) => o.status === "rumour" || o.status === "sealed");
-      // Land is drawn around everything known; roads only join the places the figure has been to.
+      // Land is drawn around everything known.
       cache.land = kodexKarte({ ...base, orte: [...shown.map(as("besucht")), ...hidden.map(as("geruecht"))] });
-      cache.roads = visited.length > 1 ? kodexKarte({ ...base, orte: [...visited.map(as("besucht")), ...list.filter((o) => o.status !== "visited").map(as("geruecht"))] }).pfade : null;
+      cache.ways = ways.map((w) => ({ ...w, ...trace(cache.land.feld, w.a, w.b) }));
+      // Where the book records no way at all, the roads are a guess: each place the figure has been to, joined to the nearest earlier one.
+      cache.roads = !ways.length && visited.length > 1 ? kodexKarte({ ...base, orte: [...visited.map(as("besucht")), ...list.filter((o) => o.status !== "visited").map(as("geruecht"))] }).pfade : null;
       if (cache.terrain !== `${base.seed}|${base.art}`) { cache.terrain = `${base.seed}|${base.art}`; cache.layers = kodexSchichten(cache.land, kodexStufen(cache.land)); }
       cache.key = key;
       cache.list = list;
+      cache.areas = areas;
     }
     return cache;
   }
@@ -140,7 +254,7 @@ export function createMapView(ctx) {
     sight.x = within(sight.x, sight.w, SIZE[0]);
     sight.y = within(sight.y, height, SIZE[1]);
     const scale = Math.max(0.7, Math.min(1.9, sight.w / svg.clientWidth));
-    for (const g of svg.querySelectorAll(".ortz")) g.setAttribute("transform", `translate(${g.dataset.xy}) scale(${scale})`);
+    for (const g of svg.querySelectorAll(".ortz,.kz")) g.setAttribute("transform", `translate(${g.dataset.xy}) scale(${scale})`);
     svg.setAttribute("viewBox", `${sight.x - sight.w / 2} ${sight.y - height / 2} ${sight.w} ${height}`);
   }
 
@@ -178,7 +292,7 @@ export function createMapView(ctx) {
   function paint(pulse) {
     if (!svg) return;
     const book = ctx.book();
-    const { land, roads, layers, list } = data();
+    const { land, roads, ways, layers, list, areas } = data();
     const p = land.pfade, relief = settings.mapStyle === "relief";
     const sheet = { x: -3000, y: -3000, width: 8000, height: 8000 };
     const path = (d, colour, width, more = {}) => (d ? s("path", { d, fill: "none", stroke: `var(--${colour})`, "stroke-width": width, ...more }) : null);
@@ -191,14 +305,32 @@ export function createMapView(ctx) {
       if (relief) kids.push(s("path", { d: fog, transform: "translate(8 12)", class: "map-shadow", "fill-rule": "evenodd" }), s("path", { d: fog, transform: "translate(4 6)", fill: "var(--kante)", "fill-rule": "evenodd" }));
       kids.push(s("path", { d: fog, fill: "var(--blatt)", "fill-rule": "evenodd", stroke: "var(--kante)", "stroke-width": 1.2, "stroke-dasharray": relief ? null : "3 5" }));
     }
-    const here = book.game?.place;
+    // The ways the book records lie above the fog: a way one has heard of leads into land nobody has seen.
+    for (const w of ways) {
+      const sort = !w.known ? "zu" : w.walked ? "begangen" : "gehoert";
+      kids.push(s("g", { class: `kweg ${sort}` },
+        sort === "begangen" && path(w.land, "halo", 6, { opacity: ".6" }),
+        path(w.land, "weg", sort === "begangen" ? 3.2 : 2.6, sort === "begangen" ? {} : { "stroke-dasharray": "1 7", "stroke-linecap": "round" }),
+        path(w.water, "weg", 2.6, { "stroke-dasharray": sort === "begangen" ? "8 7" : "1 7", "stroke-linecap": "round" })));
+      if (w.minutes) kids.push(s("g", { class: `kz ${sort}`, "data-xy": `${n1(w.mid[0])} ${n1(w.mid[1])}`, transform: `translate(${n1(w.mid[0])} ${n1(w.mid[1])})` },
+        s("text", { class: "wegzeit", "text-anchor": "middle", y: 5, "font-size": 14, "stroke-width": 5, "paint-order": "stroke", "stroke-linejoin": "round" }, spanWords(w.minutes))));
+    }
+    const small = { "font-size": 13, "stroke-width": 4, "paint-order": "stroke", "stroke-linejoin": "round" };
+    for (const r of areas) {
+      kids.push(s("g", { class: `ortz gegend${r.known ? "" : " zu"}${r.here ? " hier" : ""}`, "data-e": r.id, "data-peek": r.id, "data-xy": `${n1(r.x)} ${n1(r.y)}`, transform: `translate(${n1(r.x)} ${n1(r.y)})`, tabindex: "0", role: "button", "aria-label": `${r.name}, Gegend${r.here ? ", du bist hier" : ""}` },
+        s("text", { "text-anchor": "middle", "font-size": 17, "stroke-width": 5, "paint-order": "stroke", "stroke-linejoin": "round" }, r.name)));
+    }
     for (const o of list) {
-      kids.push(s("g", { class: `ortz ${STATUS_CLASS[o.status]}`, "data-e": o.id, "data-peek": o.id, "data-xy": `${o.x} ${o.y}`, transform: `translate(${o.x} ${o.y})`, tabindex: "0", role: "button", "aria-label": `${o.name}, ${o.id === here ? "du bist hier" : STATUS_WORDS[o.status]}` },
+      const rows = o.parts.slice(0, 4);
+      kids.push(s("g", { class: `ortz ${STATUS_CLASS[o.status]}`, "data-e": o.id, "data-peek": o.id, "data-xy": `${o.x} ${o.y}`, transform: `translate(${o.x} ${o.y})`, tabindex: "0", role: "button", "aria-label": `${o.name}, ${o.here ? "du bist hier" : STATUS_WORDS[o.status]}${o.parts.length ? `; darin: ${o.parts.map((x) => x.name).join(", ")}` : ""}` },
         pulse === o.id && s("circle", { class: "puls", r: 10 }),
-        o.id === here && s("circle", { class: "here", r: 17 }),
+        o.here && s("circle", { class: "here", r: 17 }),
         s("circle", { r: 24, fill: "transparent" }),
         s("path", { d: MARKS[o.typ] || MARKS.stadt, "stroke-width": 2, "stroke-linejoin": "round" }),
-        s("text", { x: 17, y: 7, "font-size": 19, "stroke-width": 5, "paint-order": "stroke", "stroke-linejoin": "round" }, o.name)));
+        s("text", { x: 17, y: 7, "font-size": 19, "stroke-width": 5, "paint-order": "stroke", "stroke-linejoin": "round" }, o.name),
+        // What lies at this point, one under the other; where the figure is stands first.
+        ...rows.map((x, i) => s("text", { class: `teil${x.here ? " hier" : ""}${x.known ? "" : " zu"}`, x: 19, y: 25 + i * 16, ...small, "data-e": x.id, "data-peek": x.id }, `${x.here ? "● " : "· "}${x.name}`)),
+        o.parts.length > rows.length && s("text", { class: "teil", x: 19, y: 25 + rows.length * 16, ...small }, `· und ${o.parts.length - rows.length} weitere`)));
     }
     svg.replaceChildren(...kids.filter(Boolean));
     svg.setAttribute("aria-label", `Karte von ${book.premise?.title || "dieser Welt"}`);
@@ -265,8 +397,9 @@ export function createMapView(ctx) {
 
   /** Brings a place into view and marks it for a moment. */
   function showPlace(id) {
-    paint(id);
-    setTimeout(() => whole(true, id), 260);
+    const point = data().point(id); // a room is shown at its house
+    paint(point);
+    setTimeout(() => whole(true, point), 260);
   }
 
   /** A new kind of land: every place is set again. */

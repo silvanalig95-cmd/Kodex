@@ -209,6 +209,13 @@ function step(system, prompt) {
       options,
     });
   }
+  // A journey chosen on the map: told in one answer, the way's time passes, the figure arrives.
+  const journey = /^Das ist (eine Reise|ein kurzer Gang), von der Karte aus gewählt: von (\S+) nach (\S+)\./m.exec(s.now);
+  if (journey) {
+    const minutes = Number(/"op":"time","minutes":(\d+)/.exec(s.now)?.[1]) || (journey[1] === "ein kurzer Gang" ? 5 : 180);
+    const fresh = /trägst den Weg danach ein/.test(s.now) ? [{ op: "tie", a: /"a":"([^"]+)","b":"([^"]+)","sort":"way"/.exec(s.now)?.[1], b: /"a":"([^"]+)","b":"([^"]+)","sort":"way"/.exec(s.now)?.[2], sort: "way", lasts: "3 Stunden", text: "ein Fussweg" }] : [];
+    return out({ text: journey[1] === "ein kurzer Gang" ? "Ein paar Schritte, eine Tür, dann bist du dort." : "Du brichst auf. Der Weg zieht sich, erst zwischen Häusern, dann offen. Unterwegs begegnet dir niemand, der dich aufhält. Als du ankommst, steht das Licht anders.", effects: [{ op: "time", minutes }, { op: "move", to: journey[3] }, ...fresh], options });
+  }
   if (/tritt zurück/.test(s.now)) return out({ text: "Du lässt es bleiben. Die Gelegenheit ist nicht verloren, aber sie wartet auch nicht ewig.", effects: [{ op: "time", minutes: 2 }], options });
 
   const said = (/„([\s\S]*)“/.exec(s.now)?.[1] || "").toLowerCase();

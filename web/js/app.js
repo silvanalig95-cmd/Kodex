@@ -218,6 +218,8 @@ function worldContext() {
     news: () => session.data.neu,
     open: (id, opt) => desk.open(id.startsWith("eintrag:") ? entryWindow(id.slice(8)) : id, opt),
     showPlace,
+    canTravel: () => !!session.story?.canAct(),
+    travel: (id, near) => { if (session.story.travel(id, near)) desk.open(MAIN); else desk.say("Das geht gerade nicht: Ein Zug läuft noch, oder der Spieltisch wartet auf deine Antwort."); },
     theme: {
       suggested: () => (isTheme(session.book.premise?.theme) ? session.book.premise.theme : null),
       chosen: () => session.data.thema,

@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createStepReader } from "../server/narrate.mjs";
 import { createTable, parseDice } from "../server/table.mjs";
-import { aheadDue } from "../server/game.mjs";
+import { aheadDue, applyOps } from "../server/game.mjs";
 import { createPlay } from "../server/turn.mjs";
 import { premisePrompt } from "../server/prompts.mjs";
-import { addEntry, addEvent, addRole, newWorld, normalizePremise, normalizeRules, normalizeTruth, playerView, setStyle, settleLinks } from "../server/world.mjs";
+import { addEntry, addEvent, addRole, newWorld, normalizePremise, normalizeRules, normalizeTruth, nowMinutes, playerView, setStyle, settleLinks } from "../server/world.mjs";
 
 const SECRET = "GEHEIM";
 
@@ -788,4 +788,34 @@ test("a whole round is rolled in one question, and a choice can roll at once", a
   assert.deepEqual(last.rolls, []);
   assert.equal(last.show, "choice");
   assert.equal(t.world.game.risks.length, 1);
+});
+
+test("a journey chosen on the map: the program names the way and its time, the narrator tells it in one turn", async () => {
+  const { world, script, prompts, play, emit, begin } = setup();
+  await begin();
+  const way = world.ties.length;
+  // A stranger does not know of the tower yet: no journey leads to a place the figure has not heard of.
+  await assert.rejects(() => play.act(world, "", emit, { travel: "turm" }), /kennt deine Figur nicht/);
+  world.entries.find((e) => e.id === "turm").known = true;
+  assert.equal(applyOps(world, [{ op: "tie", a: "hafen", b: "turm", sort: "way", lasts: "2 Stunden", text: "über den Damm" }]).refused.length, 0);
+  assert.equal(world.ties.length, way + 1);
+  const before = nowMinutes(world);
+  script.push(`@ruling {"kind":"plain"}
+@text
+Der Damm ist nass, und der Wind kommt von der Seite. Am Ende steht der [[turm|Turm]].
+@effects
+{"op":"time","minutes":120,"now":"Mittag"}
+{"op":"move","to":"turm"}
+@options ["An die Tür klopfen"]`);
+  await play.act(world, "", emit, { travel: "turm" });
+  const task = prompts.at(-1).prompt;
+  assert.match(task, /Ich reise nach Turm\./, "without words of the player, the program says what the figure does");
+  assert.match(task, /Das ist eine Reise, von der Karte aus gewählt: von hafen nach turm\./);
+  assert.match(task, /hafen – turm \(2 Stunden\): über den Damm/);
+  assert.match(task, /"op":"time","minutes":120/);
+  assert.equal(world.game.place, "turm");
+  assert.equal(nowMinutes(world) - before, 120);
+  // Back again: the same way, known now. A place the figure does not know of is no destination.
+  await assert.rejects(() => play.act(world, "", emit, { travel: "brief" }), /kennt deine Figur nicht/);
+  await assert.rejects(() => play.act(world, "", emit, { travel: "turm" }), /schon dort/);
 });

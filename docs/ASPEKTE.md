@@ -65,7 +65,7 @@ Bausteinen getragen, ohne eigenen · ✎ offen, eigener Baustein denkbar.
 | Katastrophen, Seuchen, Krieg als Lage | Umstand; Vorhaben als Bedrohung | ● |
 | Wer und was sich wo befindet | Lage (Aufenthalt) | ● |
 | Gebäude, Fahrzeuge, Schiffe als Schauplatz | Eintrag (Ort) mit Lage; ein Schiff kann selbst woanders liegen | ● |
-| Karte | erzeugte Landkarte | ✔ (Logik wird überarbeitet) |
+| Karte | erzeugte Landkarte; ein Punkt je Ort samt dem, was darin liegt; verzeichnete Wege mit Dauer; Reise als ein Zug («Dorthin reisen») | ● (Abstände nach Reisezeit und Gelände nach den Angaben der Welt folgen) |
 | Himmelskörper, andere Ebenen, Jenseits | Eintrag (Ort oder Wissen) | ○ |
 | Rohstoffe und Vorkommen | Tatsachen, Steckbrief; Ding mit Menge | ○ |
 | Gefahren eines Ortes (Fallen, Strahlung, Dunkelheit) | Zustand des Ortes mit Wirkung | ● |

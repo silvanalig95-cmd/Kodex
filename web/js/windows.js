@@ -2,6 +2,7 @@
 // the world's title page, the view settings, and the truth behind the curtain.
 // The story window lives in story.js, the map in mapview.js.
 
+import { journeyTo } from "./reise.js";
 import { abilitiesOfCraft, amountOf, counted, entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, pastOf, searchText, signOf, spent, totalCount, trailOf } from "./book.js";
 import { hereSections, normsSection, sumParts, tieCount, tieSections, whenLine, whereLine, wordingSection, workCard } from "./gefuege.js";
 import { agoWords } from "./zeit.js";
@@ -73,6 +74,21 @@ function valueShown(v) {
  * `plan(key)`, `landscape()`, `setLandscape(art)`, `curtain(open)`, `trash()`, `refresh(...types)`.
  */
 export function createWindows(ctx) {
+  /** What can be done with a place from its page: show it on the map, and go there. */
+  function placeActs(book, e) {
+    const show = h("button", { type: "button", class: "knopf", onclick: () => ctx.showPlace(e.id) }, "Auf der Karte zeigen");
+    const j = journeyTo(book, e.id);
+    if (!j) return h("p", { class: "entry-act" }, show);
+    if (j.here) return h("p", { class: "entry-act" }, show, h("span", { class: "leise reise-hier" }, "Du bist hier."));
+    const words = j.near ? "Am selben Ort wie du, ein kurzer Gang." : j.route.legs ? `Von dir aus: ${j.words}.` : "Von dir aus ist kein Weg dorthin bekannt. Ob deine Figur hinfindet und wie lange es dauert, entscheidet der Erzähler.";
+    const can = ctx.canTravel();
+    return h("div", { class: "reise" },
+      h("p", { class: "reise-weg" }, h("strong", {}, "Reise. "), words),
+      h("p", { class: "entry-act" },
+        h("button", { type: "button", class: "knopf haupt", disabled: !can, title: can ? "Ein Zug: Der Erzähler erzählt den Weg gerafft. Die Zeit vergeht, und unterwegs kann etwas dazwischenkommen." : "Gerade nicht möglich: Ein Zug läuft, oder der Spieltisch wartet auf deine Antwort.", onclick: () => ctx.travel(e.id, j.near) }, j.near ? "Dorthin gehen" : "Dorthin reisen"),
+        show));
+  }
+
   const filters = {};
   const unitName = (book) => book.premise?.time?.unit || "Tag";
   const when = (book, unit) => (unit == null ? "" : `${unitName(book)} ${unit}`);
@@ -234,7 +250,7 @@ export function createWindows(ctx) {
       h("div", { class: "entry-head" }, glyph(iconOf(book, e), `big ${cls}`), h("div", {}, h("h1", { class: cls }, e.name), rank.length > 0 && h("p", { class: "rank" }, rank)), sheet?.head),
       !e.unwritten && whereLine(book, e), !e.unwritten && whenLine(book, e),
       e.summary && h("p", { class: "tx" }, rich(book, e.summary)),
-      formOf(book, e) === "place" && h("p", { class: "entry-act" }, h("button", { type: "button", class: "knopf", onclick: () => ctx.showPlace(e.id) }, "Auf der Karte zeigen")),
+      formOf(book, e) === "place" && placeActs(book, e),
       body))] };
   }
 

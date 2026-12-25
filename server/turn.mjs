@@ -16,6 +16,7 @@ import { createTable } from "./table.mjs";
 import { countRequest, noteLimits, tallyRequest } from "./usage.mjs";
 import { spanWords } from "../web/js/zeit.js";
 import { askView, elapsed, findEntry, int, list, slug, str, wishList } from "./world.mjs";
+import { travelPlan, travelTask } from "./travel.mjs";
 import { parseObject } from "./worldgen.mjs";
 
 /** Who narrates what. A step should be quick; a new rule may take its time. */
@@ -433,13 +434,20 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       await advance(world, emit);
     },
 
-    /** The player says what the figure does. */
-    async act(world, text, emit = () => {}) {
+    /**
+     * The player says what the figure does. With `travel`, the id of a place, it is a journey
+     * chosen on the map: the program adds the way and what falls due on it, and the narrator
+     * tells it in one answer.
+     */
+    async act(world, text, emit = () => {}, { travel = null } = {}) {
       const g = ready(world);
       if (g.ask && !freeOf(g.ask)) throw new PlayError("asked", "Hier führt kein Weg vorbei: Der Spieltisch wartet auf deine Antwort.");
       if (g.todo) throw new PlayError("owed", "Der letzte Zug ist noch nicht zu Ende erzählt.");
-      const action = str(text, 1200);
+      const journey = travel ? travelPlan(world, travel) : null;
+      if (journey?.error) throw new PlayError("travel", journey.error);
+      const action = str(text, 1200) || (journey ? `Ich ${journey.near ? "gehe" : "reise"} nach ${journey.toName}.` : "");
       if (!action) throw new PlayError("empty", "Es fehlt, was die Figur tut.");
+      const task = journey ? `${actTask(action)}\n\n${travelTask(world, journey)}` : actTask(action);
       // A question the figure is free to leave is left by doing something else. It waits for
       // the narrator's one answer: refused, it is open again; taken up again, it comes back as it stood.
       const left = g.ask;
@@ -452,7 +460,7 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       const offered = g.options;
       g.options = [];
       emit({ t: "item", item: tell(world, { t: "act", text: action }) });
-      g.todo = { kind: "act", action, text: left ? `${actTask(action)}\n\n${elseTask(left)}` : actTask(action), offered };
+      g.todo = { kind: "act", action, text: left ? `${task}\n\n${elseTask(left)}` : task, offered };
       await advance(world, emit);
     },
 

@@ -95,7 +95,7 @@ export async function loadSheet(worldId, { role = null, text = "", knowledge = "
   if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { code: data.code || (res.status === 404 || res.status === 405 ? "not-built" : undefined) });
   return readSheet(data.sheet);
 }
-export const act = (worldId, text, on) => turn(gamePath(worldId, "/act"), { text }, on);
+export const act = (worldId, text, on, more = {}) => turn(gamePath(worldId, "/act"), { text, ...more }, on);
 /** Takes up a step of the narrator that an error or a restart left outstanding (`game.owed`). */
 export const continueGame = (worldId, on) => turn(gamePath(worldId, "/continue"), {}, on);
 /** `reply` is `{ go: true }`, `{ back: true }`, `{ option }` or `{ number }`. */

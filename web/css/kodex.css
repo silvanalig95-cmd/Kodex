@@ -441,3 +441,14 @@ h4.unter{margin:10px 0 0;font:600 13px/1.5 var(--ui);letter-spacing:.04em;text-t
 .wahl .knopf[aria-pressed=true]{display:flex;align-items:baseline;gap:9px}
 .wahl-nr{flex:none;min-width:1.5em;padding:0 5px;border:1.5px solid currentColor;font:600 14px/1.45 var(--ui);text-align:center}
 .wahl-hinweis{margin:-2px 0 8px}
+
+/* The map: what lies at a point, the ways the book records with how long they take, and regions written across the land. */
+.ortz .teil{font-family:var(--lese);font-style:normal;font-weight:400}.ortz .teil.hier{font-weight:700}.ortz .teil.zu{opacity:.55;font-style:italic}
+.ortz .teil[data-e]:hover{text-decoration:underline}
+.gegend text{fill:var(--text);stroke:var(--blatt);letter-spacing:.2em;text-transform:uppercase;opacity:.72}.gegend.zu text{opacity:.4;font-style:italic}.gegend.hier text{opacity:1;text-decoration:underline}
+.gegend:focus-visible text,.gegend:hover text{opacity:1}
+.kweg.gehoert{opacity:.85}.kweg.zu{opacity:.4}
+.kz{pointer-events:none}.wegzeit{font-family:var(--lese);fill:var(--text);stroke:var(--blatt)}.kz.zu{opacity:.5}
+/* A place's page: the way there from where the figure stands. */
+.reise{margin:14px 0 0;padding:10px 12px;border:1px solid var(--linie);background:var(--blatt2)}.reise-weg{margin:0}.reise .entry-act{margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap}
+.reise-hier{margin-left:12px}
