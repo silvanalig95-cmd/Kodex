@@ -254,8 +254,9 @@ gelesen.
   2 Schulden, 5 Können mit «Braucht», 3 Verfahren mit spielbarer Partie (Kampf als Duell,
   Gerichtsverhandlung als Waage, Kartenpartie mit 32 Karten). Kein Angebot: Die Geschichte
   brauchte keines. Die Kohle des Schiffs stand nur im Erklärtext eines Werts, den niemand trug;
-  seither kann ein Wert seinen Eintrag, seinen Anfangsstand und seinen Verbrauch nennen (geprüft
-  im Test, noch nicht mit dem echten Weltenbauer).
+  seither kann ein Wert seinen Eintrag, seinen Anfangsstand und seinen Verbrauch nennen. Im
+  zweiten echten Lauf der Regelstufe (dreieinhalb Minuten) stellte der Weltenbauer Kohle (65,
+  −10 je Tag) und Wasser unter dem Kiel (60, −4 je Tag) ans Schiff, beide für alle an Bord sichtbar.
 - **Erzähler (echte Züge in zwei älteren Welten, die nicht nachgeführt wurden):** von sich aus
   genutzt wurden Versprechen und Schuld mit Betrag, Schuld mit Frist, Hausregel, neue offene Frage
   mit drei Spuren und zum ersten Mal Gefolge. Eine Kartenpartie mit drei Gegnern hat er selbst
@@ -263,6 +264,11 @@ gelesen.
   einer Antwort, was daraus wurde. Vorher brauchte dieselbe Art Partie 13 Antworten. Nicht
   vorgekommen: Angebot, Verbrauch nach der Uhr, Vorhaben, Umstand der Welt. Zweimal sagte die Welt
   nein (jemand wollte nicht mitkommen, etwas lag nicht da).
+- **Erzähler in der neuen Welt (6 Antworten):** Er spielte die Kartenpartie nach der Regel der
+  Welt: fünf Runden, vier davon ohne Wartezeit, die letzte mit seiner Erzählung in 13 Sekunden.
+  Zum ersten Mal im echten Spiel ein Angebot. Ein Darlehen bot die Welt an, schrieb es aber erst
+  ins Buch, wenn die Figur unterschreibt. Keine Ablehnung, kein Eintrag im Buch der Wünsche. Je
+  Antwort 68'500 bis 74'500 Tokens gelesen, davon 64'800 aus dem Zwischenspeicher.
 - **Seite:** Duell, Karten, Leiste, Strecke, Waage, Gebot, Uhr und die neuen Abschnitte im Kodex
   im Browser durchgespielt, auf dunklem und hellem Thema, auf Handybreite und mit abgestellter
   Bewegung, ohne Fehler. Nicht geprüft: Firefox, Safari, Vorlesegeräte.
