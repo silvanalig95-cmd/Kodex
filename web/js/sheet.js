@@ -3,7 +3,8 @@
 // skill builds on (`base`); how it looks follows from its form and its range. A world whose values
 // carry no heading keeps the plain list.
 
-import { h } from "./dom.js";
+import { signOf } from "./book.js";
+import { glyph, h } from "./dom.js";
 import { traitTip } from "./explain.js";
 import { rich } from "./links.js";
 import { term } from "./peek.js";
@@ -75,6 +76,9 @@ export function sheetOf(book, e) {
   const order = (g) => (USUAL.includes(g.key) ? USUAL.indexOf(g.key) : g.key === keyOf(REST) ? 1e6 : USUAL.length);
   const sections = [...groups.values()].filter((g) => g.key !== HEAD).sort((a, b) => order(a) - order(b));
   const name = (item, cls = "") => term(item.v.name, traitTip(book, item.v.trait, { value: item.v, entry: e }), cls);
+  /** The sign of a value, where its name has one. It only repeats the name, so readers of the page skip it. */
+  const sign = (item, cls = "klein") => { const n = signOf({ icon: item.trait?.icon, name: item.v.name, text: item.trait?.text }); return n ? glyph(n, `zeichen ${cls}`) : null; };
+  const named = (item, cls = "") => h("span", { class: "benannt" }, sign(item), name(item, cls));
   const line = (item) => item.trait?.text && h("p", { class: "sinn" }, rich(book, firstSentence(item.trait.text)));
   const segments = (n, of) => h("span", { class: "balken", "aria-hidden": "true" }, Array.from({ length: of }, (_, i) => h("i", { class: i < n ? "an" : "" })));
 
@@ -83,22 +87,22 @@ export function sheetOf(book, e) {
     const { v } = item;
     const low = v.min ?? 0;
     return h("div", { class: `wert breit ${v.core ? "kern" : ""} ${v.sealed ? "sealed" : ""}` },
-      h("div", { class: "kopfzeile" }, name(item), h("b", {}, String(v.value), h("small", {}, ` / ${v.max}`))),
+      h("div", { class: "kopfzeile" }, named(item), h("b", {}, String(v.value), h("small", {}, ` / ${v.max}`))),
       segments(v.value - low, v.max - low),
       line(item));
   };
   const number = (item) => h("div", { class: `wert ${item.v.sealed ? "sealed" : ""}` },
-    h("div", { class: "kopfzeile" }, name(item), h("b", {}, shown(item.v, item.v.min ?? 0))),
+    h("div", { class: "kopfzeile" }, named(item), h("b", {}, shown(item.v, item.v.min ?? 0))),
     line(item));
   const tile = (item) => {
     const low = item.v.min ?? 0;
-    return h("div", { class: `kachel ${item.v.sealed ? "sealed" : ""}` }, h("b", { class: item.v.value < 0 ? "neg" : "" }, shown(item.v, low)), name(item, "nm"));
+    return h("div", { class: `kachel ${item.v.sealed ? "sealed" : ""}` }, sign(item, "mittel"), h("b", { class: item.v.value < 0 ? "neg" : "" }, shown(item.v, low)), name(item, "nm"));
   };
   const scale = (item) => {
     const { v } = item;
     const steps = Array.from({ length: v.max - v.min + 1 }, (_, i) => v.min + i);
     return h("div", { class: `skala ${v.sealed ? "sealed" : ""}` },
-      h("div", { class: "kopfzeile" }, name(item), h("b", {}, signed(v.value))),
+      h("div", { class: "kopfzeile" }, named(item), h("b", {}, signed(v.value))),
       h("span", { class: "stufen", "aria-hidden": "true" }, steps.map((n) => h("i", { class: n === v.value ? "hier" : n === 0 ? "null" : "" }))),
       line(item));
   };
@@ -106,6 +110,7 @@ export function sheetOf(book, e) {
     const { v, trait } = item;
     const base = trait?.base && traits.get(trait.base);
     return h("div", { class: `posten ${v.sealed ? "sealed" : ""}` },
+      sign(item) || h("span", { class: "glyph klein zeichen leer" }),
       name(item, "nm"),
       base && term(base.name, traitTip(book, base.id), "zu"),
       v.max != null && h("span", { class: "punkte", "aria-hidden": "true" }, Array.from({ length: v.max - (v.min ?? 0) }, (_, i) => h("i", { class: i < v.value - (v.min ?? 0) ? "an" : "" }))),

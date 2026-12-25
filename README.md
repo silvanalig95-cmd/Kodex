@@ -198,6 +198,10 @@ Was sonst gilt:
   Mengen, Vorhaben mit Schritten, Bedrohungen, die mit der Zeit von selbst vorrücken, und Umstände,
   die überall gelten (Wetter, Krieg, Seuche). Du siehst davon, was deine Figur weiss; der Rest
   bleibt versiegelt, bis sie es erfährt. Der ganze Katalog steht in `docs/ASPEKTE.md`.
+- **Zeichen.** Rund 650 Symbole stehen bereit. Werte, Zustände und Können tragen ein Zeichen,
+  das sich aus ihrem Namen ergibt (Lebenspunkte ein Kreuz, Verteidigung ein Schild, Stärke ein
+  Arm), und ein Eintrag ohne eigenes Symbol bekommt eines, das zu seinem Namen passt. Was die
+  Welt selbst gewählt hat, bleibt stehen.
 - **Das Buch der fehlenden Bausteine.** `saves/wishes.json` hält fest, was im Spiel gefehlt hat:
   Darstellungen, die die Seite nicht hatte, und alles, wonach der Erzähler gegriffen hat, ohne dass
   das Programm es kannte oder annahm (eine unbekannte Folge, eine Frage an den Spieltisch, die es
@@ -298,6 +302,8 @@ startet den Server und schickt eine kurze echte Anfrage an Claude.
 | `server/fabric.mjs` | das Gefüge: Verbindungen, Lage, Vorhaben, Umstände |
 | `server/upgrade.mjs` | ältere Welten auf den neuesten Stand bringen |
 | `docs/ASPEKTE.md` | Katalog: was eine Welt enthalten kann und womit Kodex es festhält |
+| `web/js/symbole.js` | welches Zeichen zu einem Namen passt (Werte, Zustände, Können, Einträge) |
+| `scripts/build-icons.mjs` | baut `web/js/icons.js` aus dem Symbolsatz; die Liste der Namen steht darin |
 | `server/table.mjs` | Würfel und Ziehungen |
 | `server/ingredients.mjs` | die Zutatenstapel |
 | `server/store.mjs` | Spielstände |

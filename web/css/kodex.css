@@ -381,3 +381,13 @@ p.blurb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}p.blurb .lei
 .hinweis.stand-alt p{margin:6px 0 0;max-width:70ch}.hinweis.stand-alt .reihe{margin-top:10px;align-items:center}.hinweis.stand-alt span{flex:1 1 220px;font-weight:400}
 .knopf.wartet{animation:wait 1.4s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.knopf.wartet{animation:none}}
 .book-alt{display:block;font-size:13px;margin-top:4px}
+
+/* Signs beside values, states and abilities: small marks in the colour of the text beside them. */
+.glyph.zeichen{vertical-align:-3px;margin-right:6px;color:var(--leise)}.glyph.zeichen.leer{visibility:hidden}
+.glyph.mittel{width:26px;height:26px}.glyph.mittel svg{width:26px;height:26px}
+.bogen .benannt{display:inline-flex;align-items:center;min-width:0}.bogen .benannt .glyph{flex:none}
+.bogen .wert.kern .benannt .zeichen{color:var(--knopf)}
+.bogen .kachel .zeichen{display:block;margin:0 auto 5px;color:var(--leise)}
+.bogen .posten .zeichen{margin-right:0}
+.state-head .zeichen{align-self:center;margin-right:-2px}.state.harm .state-head .zeichen{color:var(--knopf)}
+.stand-value .zeichen,.stand-state .zeichen{width:16px;height:16px;margin-right:4px}.stand-value .zeichen svg,.stand-state .zeichen svg{width:16px;height:16px}

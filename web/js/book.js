@@ -3,7 +3,8 @@
 
 import { readGame } from "./game.js";
 import { parseRefs, plainText } from "./refs.js";
-import { TIE_SORTS } from "./vocab.js";
+import { entrySign, signFor } from "./symbole.js";
+import { FORM_ICON, TIE_SORTS } from "./vocab.js";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 
@@ -106,7 +107,19 @@ export function readBook(world) {
 export const kindOf = (book, e) => (e?.kind ? book.kinds.get(e.kind) || null : null);
 export const formOf = (book, e) => kindOf(book, e)?.form || null;
 export const formClass = (book, e) => FORM_CLASS[formOf(book, e)] || "u";
-export const iconOf = (book, e) => e.icon || kindOf(book, e)?.icon || "secret-book";
+const signs = new Map();
+const kept = (key, find) => { if (!signs.has(key)) signs.set(key, find() || null); return signs.get(key); };
+/**
+ * The symbol of an entry: the one its world chose, else one that fits what it is called, else that
+ * of its kind. It is read from what the page shows, so a name the figure does not know gives nothing away.
+ */
+export function iconOf(book, e) {
+  const kind = kindOf(book, e);
+  if (e.icon && e.icon !== FORM_ICON[kind?.form]) return e.icon;
+  return (kind && kept(`${kind.form}|${e.name}|${e.summary || ""}`, () => entrySign(kind.form, e.name, e.summary || ""))) || e.icon || kind?.icon || "secret-book";
+}
+/** The sign of a value, a state or an ability: its own, else one that fits its name; null where none does. */
+export const signOf = (x) => x?.icon || (x?.name ? kept(`|${x.name}|${x.text || ""}`, () => signFor(x.name, x.text || "")) : null);
 export const kindName = (book, e) => (e.unwritten ? "Erwähnt" : kindOf(book, e)?.name || "Eintrag");
 
 /**

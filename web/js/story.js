@@ -6,7 +6,7 @@
 import { explain } from "./api.js";
 import { abilityTip, ruleTip, stateTip, traitByName, traitTip, wordTip } from "./explain.js";
 import { hint, term } from "./peek.js";
-import { formClass, formOf, iconOf, linkedEntries, spent } from "./book.js";
+import { formClass, formOf, iconOf, linkedEntries, signOf, spent } from "./book.js";
 import { glyph, h, paragraphs, plural } from "./dom.js";
 import { act, answer, continueGame, DIFFICULTY, KNOWLEDGE, loadSheet, startGame } from "./game.js";
 import { rich } from "./links.js";
@@ -398,6 +398,7 @@ export function createStory(ctx) {
     if (!f) return null;
     // Numbers fit in a line; what a value says in words stands in the figure's own entry.
     const amount = (v) => (v.form === "stufe" || v.max == null ? String(v.value) : `${v.value}/${v.max}`);
+    const traitOf = (v) => book.traits.find((t) => t.id === v.trait);
     // A figure may have dozens of values. The line shows the world's few own ones; the rest stands in the entry.
     const open = f.values.filter((v) => !v.sealed);
     const numbers = open.filter((v) => typeof v.value === "number");
@@ -406,8 +407,8 @@ export function createStory(ctx) {
     const more = open.length - shown.length;
     return h("div", { class: "stand" },
       h("button", { type: "button", class: `name ${formClass(book, f)}`, "data-e": f.id, title: "Deine Figur" }, h("strong", {}, f.name)),
-      shown.map((v) => hint(h("span", { class: "stand-value" }, h("span", { class: "leise" }, `${v.name} `), h("b", {}, amount(v))), traitTip(book, v.trait, { value: v, entry: f }))),
-      f.states.map((x) => hint(h("span", { class: `stand-state ${x.tone}` }, x.name), stateTip(book, x, f))),
+      shown.map((v) => { const n = signOf({ icon: traitOf(v)?.icon, name: v.name, text: traitOf(v)?.text }); return hint(h("span", { class: "stand-value" }, n && glyph(n, "klein zeichen"), h("span", { class: "leise" }, `${v.name} `), h("b", {}, amount(v))), traitTip(book, v.trait, { value: v, entry: f })); }),
+      f.states.map((x) => hint(h("span", { class: `stand-state ${x.tone}` }, signOf(x) && glyph(signOf(x), "klein zeichen"), x.name), stateTip(book, x, f))),
       // What the figure can do by its own will, ready to be put into words: the player finishes the sentence.
       f.abilities.filter((a) => a.mode === "active").slice(0, 3).map((a) => hint(h("button", { type: "button", class: `stand-can ${spent(f, a) ? "spent" : ""}`, onclick: () => useAbility(a) },
         a.name, a.uses && a.uses.left != null && h("span", { class: "leise" }, ` ${a.uses.left}/${a.uses.max}`)), abilityTip(book, a, f))),

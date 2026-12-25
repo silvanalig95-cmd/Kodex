@@ -210,6 +210,10 @@ Gebaut und geprüft (25. Dezember 2026):
   (12 Orte eingeordnet, 22 Aufenthalte, 27 Steckbriefe, 42 Verbindungen, 4 Ereignisse); der
   Spielstand blieb, die Figur sah danach 10 der 42 Verbindungen.
 
+- **Zeichen:** 647 Symbole in zwölf Gruppen (Leute, Wesen, Orte, Dinge, Wissen, Gruppen,
+  Ereignisse, Schriften, Völker, Lehren, Natur und schlichte Zeichen für Werte). Werte, Zustände
+  und Können bekommen ihr Zeichen aus dem Namen, Einträge ohne eigenes Symbol ebenso; im Browser
+  auf zwei Themen und auf Handybreite angesehen.
 - **Lehren:** Der Weltenbauer ordnet Können einer Lehre zu (sechs von acht Fähigkeiten der
   Probewelt), und der Verweis wird auf den Eintrag aufgelöst.
 

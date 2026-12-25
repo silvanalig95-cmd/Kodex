@@ -139,7 +139,7 @@ const craftsBlock = (world) => {
   return crafts.length ? `## Lehren dieser Welt (für "craft" beim Können)\n${crafts.map((e) => `- ${writtenId(e)} · ${e.name}: ${e.summary}`).join("\n")}\n\n` : "";
 };
 const truthBlock = (world) => json({ backstory: world.truth.backstory, secrets: world.truth.secrets, threads: world.threads });
-const iconBlock = (kinds) => `## Symbole (für "icon")\nDie Gruppierung ist nur eine Hilfe. Fehlt "icon", nimmt das Programm das Symbol der Art.\n${iconHelp([...new Set(kinds.map((k) => k.form))])}`;
+const iconBlock = (kinds) => `## Symbole (für "icon")\nDie Gruppierung ist nur eine Hilfe. Fehlt "icon", sucht das Programm eines nach dem Namen und nimmt sonst das Symbol der Art.\n${iconHelp([...new Set(kinds.map((k) => k.form))])}`;
 
 export function groundPrompt(world, kinds) {
   return `# Aufgabe: Schauplätze und Dinge
@@ -372,6 +372,7 @@ Ein einziges JSON-Objekt mit genau diesen Feldern:
   "abilities": [{"id": "kurz-und-klein", "name": "Name", "mode": "active", "when": "wenige Wörter: wann es einsetzbar ist oder wirkt", "text": "ein bis zwei Sätze: was es genau bewirkt, mit Zahlen", "cost": {"trait": "id eines Vorrats", "amount": 1}, "price": "ein Preis, der keine Zahl ist", "uses": {"max": 2, "per": "wodurch die Einsätze zurückkommen"}, "rule": "id eines Verfahrens", "craft": "id der Lehre, zu der es gehört, oder null", "who": "wer es hat oder wie man dazu kommt", "known": true}]
 }
 - "abilities": "mode" ist active oder passive. "cost", "price", "uses" und "rule" stehen nur, wo sie gelten, sonst null. "craft" nur, wenn unten Lehren dieser Welt aufgeführt sind und das Können zu einer davon gehört; der Kodex zeigt es dann bei dieser Lehre.
+- "icon" bei "traits" und "abilities" ist freiwillig. Für übliche Namen (Lebenspunkte, Stärke, Heilkunde, Geld) findet das Programm selbst ein Zeichen. Gib "icon" nur dort an, wo ein Wert oder ein Können dieser Welt eigen ist und sein Name allein kein Zeichen erkennen lässt, und nur aus dieser Liste: ${STORY_ICONS.sign.join(", ")}
 - "general": true tragen nur die Verfahren, die zur Spielweise selbst gehören und die jede Spielerin von Anfang an kennen muss, auch wenn ihre Figur in dieser Welt fremd ist. Bräuche und Einrichtungen der Welt sind nicht allgemein.
 - "look": ein einzelnes kleingeschriebenes Wort dafür, wie dieses Verfahren am Spieltisch aussieht (etwa wuerfel, karten, duell, waage, uhr, gebot, auszaehlung, ritual). Das Programm sucht danach eine passende Darstellung.
 - "start": der Startwert der Spielfigur, oder null, wenn die Spielfigur diesen Wert nicht hat (etwa ein Wert für Orte oder Wesen). Bei "merkmal" entfallen min, max und start.`;

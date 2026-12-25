@@ -2,7 +2,7 @@
 // the world's title page, the view settings, and the truth behind the curtain.
 // The story window lives in story.js, the map in mapview.js.
 
-import { abilitiesOfCraft, counted, entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, pastOf, searchText, spent, totalCount, trailOf } from "./book.js";
+import { abilitiesOfCraft, counted, entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, pastOf, searchText, signOf, spent, totalCount, trailOf } from "./book.js";
 import { hereSections, tieCount, tieSections, whenLine, whereLine, wordingSection, workCard } from "./gefuege.js";
 import { agoWords } from "./zeit.js";
 import { glyph, h, line, LINES, paragraphs, plural, s } from "./dom.js";
@@ -283,7 +283,7 @@ export function createWindows(ctx) {
     const card = (a) => {
       const off = e ? spent(e, a) : "";
       return h("div", { class: `state ability ${a.mode} ${off ? "spent" : ""}` },
-        h("p", { class: "state-head" }, h("strong", {}, term(a.name, abilityTip(book, a, e))), h("span", { class: "leise" }, [a.mode === "passive" ? "passiv" : "aktiv", off].filter(Boolean).join(", ")),
+        h("p", { class: "state-head" }, signOf(a) && glyph(signOf(a), "klein zeichen"), h("strong", {}, term(a.name, abilityTip(book, a, e))), h("span", { class: "leise" }, [a.mode === "passive" ? "passiv" : "aktiv", off].filter(Boolean).join(", ")),
           a.uses && a.uses.left != null && [h("span", { class: "pips", "aria-hidden": "true" }, Array.from({ length: Math.min(a.uses.max, 12) }, (_, i) => h("i", { class: i < a.uses.left ? "on" : "" }))), h("span", { class: "leise uses" }, `${a.uses.left} von ${a.uses.max}`)]),
         a.text && h("p", {}, rich(book, a.text)),
         a.when && h("p", {}, h("span", { class: "leise" }, "Wann: "), rich(book, a.when)),
@@ -297,7 +297,7 @@ export function createWindows(ctx) {
 
   function stateCard(book, x, e) {
     return h("div", { class: `state ${x.tone}` },
-      h("p", { class: "state-head" }, h("strong", {}, x.name), term(`${TONES[x.tone]}, ${GRADES[x.grade - 1]}`, stateTip(book, x, e), "leise"),
+      h("p", { class: "state-head" }, signOf(x) && glyph(signOf(x), "klein zeichen"), h("strong", {}, x.name), term(`${TONES[x.tone]}, ${GRADES[x.grade - 1]}`, stateTip(book, x, e), "leise"),
         h("span", { class: "pips", "aria-hidden": "true" }, [1, 2, 3].map((n) => h("i", { class: n <= x.grade ? "on" : "" })))),
       x.text && h("p", {}, rich(book, x.text)),
       x.effect && h("p", {}, h("span", { class: "leise" }, "Wirkt: "), rich(book, x.effect)),
