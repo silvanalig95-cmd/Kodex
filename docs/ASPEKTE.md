@@ -25,10 +25,10 @@ festhält. Er ist Arbeitsgrundlage: Was hier «offen» heisst, ist noch nicht en
 | **Tatsache** | Ein Satz über einen Eintrag: fest oder beeinflussbar, bekannt oder versiegelt, mit Quelle (gesehen, gehört, vermutet) | «Bekannt» im Eintrag |
 | **Steckbrief** | Kurze benannte Angaben: Alter, Beruf, Herrschaftsform, Währung, Klima, Gewicht | Tabelle unter dem Namen |
 | **Wert** | Zahl oder Wort mit Grenzen: Stufe, Vorrat, Leiste, Merkmal; mit Überschrift und Symbol | Bogen |
-| **Zustand** | Was an jemandem oder etwas haftet: Wunde, Fluch, Gunst, Belagerung, Sturm. Auch an Orten, Gruppen und an der Welt selbst (**Umstand**) | Karte im Bogen, Marke am Ort, Leiste in der Geschichte |
+| **Zustand** | Was an jemandem oder etwas haftet: Wunde, Fluch, Gunst, Belagerung, Sturm. Auch an Orten, Gruppen und an der Welt selbst (**Umstand**) | Karte im Bogen und im Eintrag; ein Umstand der Welt steht im Kopf der Geschichte und in der Chronik |
 | **Können** | Was jemand tun kann und andere nicht: aktiv oder passiv, mit Kosten, Einsätzen, Verfahren; gehört auf Wunsch zu einer **Lehre** | Karten im Bogen und bei der Lehre |
-| **Verbindung** | Wie zwei Einträge zueinander stehen. Sieben Sorten: gehört zu (mit Rang), Verwandtschaft und Nähe, Haltung (feindlich bis verbündet), herrscht über oder besitzt, begleitet (Gefolge), Weg (mit Dauer), freie Verbindung | «Verbindungen» in beiden Einträgen, Gefolge und Zugehörigkeit im Bogen |
-| **Lage** | Worin ein Ort liegt und wie gross er ist (Raum, Gebäude, Ort, Gegend, Land, Erdteil, Welt); wo sich jemand oder etwas aufhält | Brotkrumen am Ort, verschachtelte Ortsliste, «Hier» am Ort |
+| **Verbindung** | Wie zwei Einträge zueinander stehen. Sieben Sorten: gehört zu (mit Rang), Verwandtschaft und Nähe, Haltung (feindlich bis verbündet), herrscht über oder besitzt, begleitet (Gefolge), Weg (mit Dauer), freie Verbindung | Abschnitte in beiden Einträgen (Gehört zu, Verwandtschaft, Haltung als Skala, Verfügt über, Gefolge, Wege), auch im Fenster der Figur |
+| **Lage** | Worin ein Ort liegt und wie gross er ist (Raum, Gebäude, Quartier, Ort, Gegend, Land, Erdteil, Welt); wo sich jemand oder etwas aufhält | Pfad am Ort, Ortsliste als Baum, «Darin», «Hier anzutreffen» und «Hier liegt» am Ort |
 | **Besitz und Menge** | Wer ein Ding hat, wie viele es sind, ob es angelegt ist | Gepäck |
 | **Vorhaben** | Was Schritte braucht: Bau, Reise, Forschung, Heilung, Belagerung; auch Bedrohungen, die von selbst vorrücken | Leiste unter Aufgaben |
 | **Kalender** | Was zu einer bestimmten Zeit geschieht, abwendbar oder nicht | Chronik |
@@ -41,7 +41,7 @@ festhält. Er ist Arbeitsgrundlage: Was hier «offen» heisst, ist noch nicht en
 
 ## Katalog
 
-Stand: ✔ gab es schon · ● neu mit dem Ausbau vom 25. Dezember 2026 · ○ von den allgemeinen
+Stand: ✔ gab es schon · ● neu mit dem Ausbau vom 25. Dezember 2026 (gebaut, siehe «Stand der Umsetzung») · ○ von den allgemeinen
 Bausteinen getragen, ohne eigenen · ✎ offen, eigener Baustein denkbar.
 
 ### Raum und Umwelt
@@ -190,6 +190,34 @@ Bausteinen getragen, ohne eigenen · ✎ offen, eigener Baustein denkbar.
 | Laufende Vorhaben | Vorhaben | ● |
 | Was sie weiss und was offen ist | Kodex, offene Fragen | ✔ |
 | Aufstieg, Erfahrung | Wert unter «Fortschritt» | ✔ |
+
+## Stand der Umsetzung
+
+Gebaut und geprüft (25. Dezember 2026):
+
+- **Programm:** Alle Bausteine der Tabelle oben werden geführt, gespeichert, dem Erzähler
+  mitgegeben und der Spielerin nur so weit gezeigt, wie ihre Figur davon weiss. 82 Tests, davon
+  20 zum Gefüge und 8 zum Nachführen älterer Welten.
+- **Weltenbauer (echter Lauf):** eine neue Welt mit 68 Einträgen: Orte vier Ebenen tief
+  verschachtelt, 49 Verbindungen (15 Wege mit Dauer, 13 Zugehörigkeiten mit Rang, 8 Verwandtschaften,
+  8 Haltungen, 5 Herrschaften), 2 Völker, 2 Lehren, 4 Schriften mit Wortlaut, 4 Ereignisse der
+  Vorgeschichte, Steckbriefe bei Leuten und Gruppen. Rubriken, die die Geschichte nicht braucht,
+  blieben leer (hier: Wesen). Dauer: gut 8 Minuten.
+- **Erzähler (echte Züge):** in zwei Welten acht Züge. Von sich aus genutzt: Verbindung aufdecken
+  und anlegen, Haltung zur Figur, Vorhaben anlegen und vorrücken, Ort in einem Ort betreten,
+  Wortlaut einer Schrift, Besitzwechsel. Nichts wurde abgelehnt, das Wunschbuch blieb leer.
+- **Ältere Welten:** Eine bespielte Welt vom alten Stand wurde in 72 Sekunden nachgeführt
+  (12 Orte eingeordnet, 22 Aufenthalte, 27 Steckbriefe, 42 Verbindungen, 4 Ereignisse); der
+  Spielstand blieb, die Figur sah danach 10 der 42 Verbindungen.
+
+Noch nicht erprobt: Umstände der Welt, von selbst vorrückende Bedrohungen und Gefolge im echten
+Spiel (nur in Tests und mit gesetzten Daten auf der Seite); Lehren mit zugeordnetem Können im
+echten Weltenbau.
+
+Preis: Der Erzähler liest pro Zug mehr. Seine Anweisung wuchs von rund 24'000 auf 29'000 Zeichen,
+das Gefüge einer reichen Welt macht weitere rund 11'000 Zeichen aus. Zusammen etwa ein Zehntel
+mehr Eingabe je Zug; der grösste Teil davon wird innerhalb einer Szene aus dem Zwischenspeicher
+gelesen.
 
 ## Offen
 
