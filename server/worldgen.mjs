@@ -5,6 +5,7 @@
 import { plainText } from "../web/js/refs.js";
 import { STAGES } from "../web/js/vocab.js";
 import { calendarPrompt, groundPrompt, peoplePrompt, premisePrompt, repairPrompt, rulesPrompt, SYSTEM, truthPrompt } from "./prompts.mjs";
+import { addTie, settleFabric } from "./fabric.mjs";
 import { addEntry, addEvent, addKind, addRole, coverOf, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleLinks, ShapeError } from "./world.mjs";
 
 /** Which model writes which stage. The first two decide what the world is; the rest fill it in. */
@@ -164,7 +165,7 @@ const threadNews = (th) => ({ t: "thread", known: !!th.known });
 
 // ---- The stages ------------------------------------------------------------------------
 
-const GROUND_FORMS = ["place", "thing", "being", "lore"];
+const GROUND_FORMS = ["place", "thing", "being", "lore", "event", "text", "craft"];
 
 const RUN = {
   async premise(world, ctx) {
@@ -226,6 +227,11 @@ function entryTaker(world, ctx, stage) {
       if (world.premise.kinds.length > known) ctx.emit({ t: "premise", premise: coverOf(world.premise) });
       return false;
     }
+    // How entries hang together: kept as written and settled when the world is done.
+    if (obj?.type === "tie") {
+      addTie(world, obj, stage);
+      return false;
+    }
     const entry = addEntry(world, obj, stage);
     if (entry) ctx.emit(entryNews(entry));
     return !!entry;
@@ -238,6 +244,7 @@ export function resetStage(world, stage) {
   if (stage === "truth") { world.truth = null; world.threads = []; }
   if (stage === "ground" || stage === "people") {
     world.entries = world.entries.filter((e) => e.stage !== stage);
+    world.ties = (world.ties || []).filter((t) => t.origin !== stage);
     if (world.premise) world.premise.kinds = world.premise.kinds.filter((k) => k.stage !== stage || world.entries.some((e) => e.kind === k.id));
   }
   if (stage === "calendar") { world.events = []; world.roles = []; }
@@ -280,6 +287,7 @@ export async function writeWorld(world, ctx) {
     ctx.emit({ t: "stage", stage: id, state: "done", ms: world.stages[id].ms });
   }
   settleLinks(world);
+  settleFabric(world);
   world.status = "ready";
   world.error = null;
   await ctx.save(world);

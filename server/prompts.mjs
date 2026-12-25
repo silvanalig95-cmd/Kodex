@@ -3,7 +3,7 @@
 
 import { STORY_ICONS } from "../web/js/icons.js";
 import { KODEX_THEMEN } from "../web/js/themen.js";
-import { FORMS, FORM_ICON_GROUPS, PIGMENTS } from "../web/js/vocab.js";
+import { FORMS, FORM_ICON_GROUPS, PIGMENTS, PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
 import { spanWords } from "../web/js/zeit.js";
 import { writtenId } from "./world.mjs";
 
@@ -34,7 +34,7 @@ const json = (value) => JSON.stringify(value);
 export const STYLE_RULE = "Nennt der Wunsch einen Autor oder ein Werk, dann triff die Art zu erzählen (Stimme, Rhythmus, Blick auf die Leute, Humor oder Schrecken) und übernimm nichts daraus: keine Figuren, Namen, Schauplätze, Handlungen oder Sätze.";
 
 function iconHelp(forms = Object.keys(FORMS)) {
-  const lines = forms.map((form) => `- ${form}: ${FORM_ICON_GROUPS[form].flatMap((g) => STORY_ICONS[g]).join(", ")}`);
+  const lines = forms.map((form) => `- ${form}: ${[...new Set(FORM_ICON_GROUPS[form].flatMap((g) => STORY_ICONS[g] || []))].join(", ")}`);
   return `${lines.join("\n")}\n- Wesen und Tiere passen auch zu anderen Formen, wenn sie ein Wappen sein könnten: ${STORY_ICONS.creature.join(", ")}`;
 }
 
@@ -122,10 +122,16 @@ Eine Zeile JSON pro Eintrag:
 - Baue die Spuren aus der Geschichte ein. Jede Spur eines Geheimnisses steht als Tatsache in einem passenden Eintrag.
 - Kein bekannter Text verrät ein Geheimnis. Was verborgen ist, steht nur in verborgenen Tatsachen.
 - Schreibe nichts, was der Geschichte oder einem schon geschriebenen Eintrag widerspricht.
+- "props" (optional) ist der Steckbrief: kurze Angaben mit Namen, die man auf einen Blick lesen will und die kein ganzer Satz sein müssen, etwa {"name":"Alter","text":"um die fünfzig"}. Bei Leuten zum Beispiel Alter, Herkunft, Beruf oder Stand, Erscheinung; bei Orten Einwohner, Herrschaft, Klima, wofür er bekannt ist; bei Dingen Material, Wert, Zustand; bei Gruppen Sitz, Grösse, Erkennungszeichen. Zwei bis fünf Angaben, nur was zutrifft und etwas sagt; was schon eine Tatsache sagt, wiederholst du nicht. Eine Angabe, die verborgen ist, bekommt "known":false.
 - Eine eigene Art brauchst du fast nie; die Arten oben reichen. Nur wenn diese Geschichte etwas Zentrales hat, das man für sich nachschlagen können muss und das in keine passt (etwa Zauber, Schiffe, Verträge), legst du sie mit einer eigenen Zeile an, bevor du ihre Einträge schreibst: {"type":"kind","id":"kurz-und-klein","name":"Einzahl","plural":"Mehrzahl","form":"lore","text":"ein Satz: was darunter fällt"}. Ihr Name ist ein gewöhnliches Wort, das man ohne Erklärung versteht. "form" ist eine von: ${Object.entries(FORMS).map(([id, text]) => `${id} (${text})`).join("; ")}.`;
 
+const TIE_RULES = `- "a" und "b" sind ids von Einträgen, geschriebenen oder solchen, die du in dieser Antwort schreibst.
+- "known": true, wenn man es hier allgemein weiss; false, wenn die Geschichte es verborgen hält. Kein bekannter Text einer Verbindung verrät ein Geheimnis.
+- "text" ist optional: ein kurzer Satz, wenn die Verbindung eine Erklärung braucht.
+- Schreibe die Verbindungen, die in dieser Geschichte zählen oder die Welt ordnen, nicht jede denkbare. Was schon als Tatsache dasteht, darf hier trotzdem stehen: Die Verbindung ist die Kurzform, an der man sich orientiert.`;
+
 const kindLines = (kinds) => kinds.map((k) => `- ${k.plural} (kind "${k.id}"): ${k.text}`).join("\n");
-const entryLines = (entries) => entries.map((e) => json({ id: writtenId(e), kind: e.kind, name: e.name, summary: e.summary, known: e.known, facts: e.facts.map((f) => ({ text: f.text, status: f.status, known: f.known })) })).join("\n");
+const entryLines = (entries) => entries.map((e) => json({ id: writtenId(e), kind: e.kind, name: e.name, summary: e.summary, known: e.known, ...(e.in ? { in: e.in } : {}), ...(e.size ? { size: e.size } : {}), ...(e.at ? { at: e.at } : {}), ...(e.when ? { when: e.when } : {}), facts: e.facts.map((f) => ({ text: f.text, status: f.status, known: f.known })) })).join("\n");
 const truthBlock = (world) => json({ backstory: world.truth.backstory, secrets: world.truth.secrets, threads: world.threads });
 const iconBlock = (kinds) => `## Symbole (für "icon")\nDie Gruppierung ist nur eine Hilfe. Fehlt "icon", nimmt das Programm das Symbol der Art.\n${iconHelp([...new Set(kinds.map((k) => k.form))])}`;
 
@@ -136,7 +142,7 @@ Schreibe aus, wo diese Geschichte spielt und was in ihr eine Rolle spielt: jeden
 
 ## Arten
 ${kindLines(kinds)}
-Eine Art, die diese Geschichte nicht braucht, bleibt leer: Wesen nur, wenn es hier welche gibt, die zählen; Wissen nur, wo man etwas kennen muss, um die Welt zu verstehen.
+Eine Art, die diese Geschichte nicht braucht, bleibt leer: Wesen nur, wenn es hier welche gibt, die zählen; Wissen nur, wo man etwas kennen muss, um die Welt zu verstehen; Ereignisse nur, wenn in der Vorgeschichte etwas geschah, wovon man hier redet und das man nachschlagen können soll; Schriften nur, wenn es einen Wortlaut gibt, der in der Geschichte eine Rolle spielt; Lehren nur, wenn man in dieser Welt etwas Besonderes lernen und ausüben kann.
 
 ## Prämisse
 ${json(world.premise)}
@@ -146,12 +152,23 @@ ${truthBlock(world)}
 
 ${ENTRY_RULES}
 - Orte: Wie kommt man hin, was fällt als Erstes auf, wer ist dort anzutreffen, was kann man dort tun?
+- Orte liegen ineinander: Jeder Ort, der in einem grösseren liegt, nennt dessen id mit "in" (die Kammer im Haus, das Haus im Dorf, das Dorf im Tal) und seine eigene Grösse mit "size": ${PLACE_SIZES.map(([id, name]) => `${id} (${name})`).join(", ")}. Der grösste Ort, in dem alles liegt, hat kein "in". Was im selben Gebäude liegt, ist ein Raum dieses Gebäudes und kein Ort daneben.
+- Dinge: "at" nennt die id des Ortes, an dem es liegt oder steht, wenn es einen festen Platz hat. Gibt es mehrere davon (Münzen, Pfeile, Fässer), steht die Zahl in "count".
+- Ereignisse: "when" sagt in den Worten dieser Welt, wann es war („im Jahr des Hochwassers", „vor drei Wintern"), "ago" als Spanne, wie lange vor Beginn der Geschichte ("12 Jahre", "3 Monate"). Die Tatsachen sagen, was geschah, wer beteiligt war und was davon geblieben ist.
+- Schriften: "body" ist der Wortlaut, so wie er dasteht oder gesungen wird, höchstens etwa 120 Wörter, im Ton dessen, der ihn verfasst hat. Kennt zu Beginn niemand den Inhalt, kommt "bodyKnown":false dazu. Die Tatsachen sagen, was es mit der Schrift auf sich hat.
+- Lehren: was man damit kann, wie man sie lernt, was sie kostet oder verlangt und wer sie ausübt.
 - Leute und Gruppen kommen im nächsten Schritt. Verweise schon jetzt auf sie.
+
+## Wege
+Zwischen Orten, die nicht ineinander liegen, schreibst du die Wege, die es gibt, je eine Zeile:
+{"type":"tie","sort":"way","a":"id","b":"id","lasts":"2 Stunden","text":"wie der Weg ist und was ihn beschwerlich oder gefährlich macht","known":true}
+- "lasts" ist die gewöhnliche Dauer zu Fuss oder mit dem Verkehrsmittel, das hier üblich ist. Räume desselben Gebäudes brauchen keinen Weg.
+${TIE_RULES}
 
 ${iconBlock(kinds)}
 
 ## Ausgabe
-Nur die Zeilen, eine pro Eintrag.`;
+Nur die Zeilen: eine pro Eintrag, danach eine pro Weg.`;
 }
 
 export function peoplePrompt(world, kinds, pending) {
@@ -166,7 +183,7 @@ Schreibe die Menschen aus, die diese Geschichte tragen, und die, denen man an ih
 
 ## Arten
 ${kindLines(kinds)}
-Eine Gruppe bekommt einen Eintrag, wo sie in der Geschichte als Ganzes handelt oder man ihr angehören kann. Hat diese Geschichte keine solche Gruppe, gibt es keinen Eintrag dafür.
+Eine Gruppe bekommt einen Eintrag, wo sie in der Geschichte als Ganzes handelt oder man ihr angehören kann. Hat diese Geschichte keine solche Gruppe, gibt es keinen Eintrag dafür. Völker bekommen nur dann Einträge, wenn es in dieser Welt mehrere gibt (Völker, Arten, Stände) und es einen Unterschied macht, zu welchem jemand gehört.
 
 ## Prämisse
 ${json(world.premise)}
@@ -181,11 +198,23 @@ ${ENTRY_RULES}
 - Wer die Geschichte trägt: was er will und was ihm im Weg steht, was er weiss oder verschweigt, zu wem er hält und mit wem er über Kreuz liegt, wo man ihn gewöhnlich antrifft, und etwas, woran man ihn wiedererkennt (eine Gewohnheit, eine Art zu reden).
 - Randfiguren: wer sie sind, wo man sie antrifft und was sie von sich aus wollen. Nicht jede hat ein Geheimnis.
 - Gruppen: Wofür sind sie da, wer hat das Sagen, was verlangen sie von ihren Leuten, mit wem liegen sie im Streit?
+- "at" nennt die id des Ortes, an dem man jemanden gewöhnlich antrifft oder an dem eine Gruppe ihren Sitz hat.
+
+## Verbindungen
+Nach den Einträgen schreibst du, wie Leute, Gruppen und Orte zusammenhängen, je eine Zeile:
+{"type":"tie","sort":"member","a":"id der Person","b":"id der Gruppe","role":"Rang oder Amt","known":true}
+{"type":"tie","sort":"kin","a":"id","b":"id","word":"Tochter von","back":"Mutter von","known":true}
+{"type":"tie","sort":"stance","a":"id","b":"id","level":-2,"text":"weshalb","known":false}
+{"type":"tie","sort":"rule","a":"id","b":"id eines Ortes, einer Gruppe oder eines Dings","word":"führt","back":"wird geführt von","known":true}
+${Object.entries(TIE_SORTS).filter(([id]) => !["way", "company"].includes(id)).map(([id, s]) => `- ${id}: ${s.hint}`).join("\n")}
+- "word" sagt, was a für b ist oder mit b tut, "back" dasselbe von b aus; beide in zwei, drei gewöhnlichen Wörtern. Fehlen sie, steht das übliche Wort der Sorte.
+- Eine Haltung ("stance") gilt nur von a zu b; stehen beide schlecht zueinander, sind es zwei Zeilen.
+${TIE_RULES}
 
 ${iconBlock(kinds)}
 
 ## Ausgabe
-Nur die Zeilen, eine pro Eintrag.`;
+Nur die Zeilen: eine pro Eintrag, danach eine pro Verbindung.`;
 }
 
 export function calendarPrompt(world) {

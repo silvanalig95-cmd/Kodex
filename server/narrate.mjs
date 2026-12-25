@@ -6,6 +6,8 @@
 
 import { PLAIN_PLAY, STYLE_RULE, TABLE_HELP, TIME_HELP, VALUE_FORMS } from "./prompts.mjs";
 import { dueEvents, figureOf, valueOf } from "./game.mjs";
+import { companions, presentAt, tieLine, tiesOf, tieWords, trail, workLine } from "./fabric.mjs";
+import { FORMS, PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
 import { abilityLine, elapsed, SEGMENTS, settleClock, shownName, styleOf, unitSpan } from "./world.mjs";
 import { spanAtLeast, spanWords } from "../web/js/zeit.js";
 
@@ -72,17 +74,21 @@ Die Erzählung.
 ## Folgen (für @effects)
 Zeit, in jeder Antwort mit @effects genau einmal:
 {"op":"time","minutes":5,"now":"später Vormittag"}   ${TIME_HELP}
-Ort:
+Ort (die Spielfigur geht irgendwohin; wer sie begleitet, kommt von selbst mit):
 {"op":"move","to":"kennung"}
+{"op":"move","entry":"kennung","to":"kennung eines Ortes"}   jemand anderes, ein Wesen oder ein Ding ist jetzt woanders; "known":false, wenn die Figur es nicht mitbekommt; "to":null, wenn niemand mehr weiss, wo
+{"op":"move","entry":"kennung eines Ortes","to":"kennung des grösseren Ortes","size":"raum"}   ein Ort liegt in einem anderen: die Kammer im Haus, das Haus im Dorf, das Dorf im Tal. "size": ${PLACE_SIZES.map(([id]) => id).join(", ")}
 Wissen (stand schon geschrieben, die Figur erfährt es jetzt):
 {"op":"reveal","entry":"kennung","facts":["f1","f3"],"how":"seen","from":"kennung der Quelle"}   "how": seen, heard oder guessed. Zusätze: "as":"wie die Figur es vorerst nennt", "name":true (sie erfährt den Namen), "summary":true (bei versiegelten Einträgen wird die Kurzbeschreibung sichtbar).
-{"op":"reveal","thread":"kennung"}   ebenso mit "event" oder "rule"
+{"op":"reveal","thread":"kennung"}   ebenso mit "event", "rule", "tie" (eine Verbindung, etwa "t4") oder "work" (ein Vorhaben)
+{"op":"reveal","entry":"kennung","body":true}   die Figur liest oder hört den Wortlaut; "where":true: sie erfährt, wo jemand ist; "props":["Alter"] oder "props":"all": sie erfährt Angaben aus dem Steckbrief
 Neues (stand noch nirgends und widerspricht nichts Geschriebenem):
-{"op":"entry","name":"Name","kind":"Art","summary":"ein Satz","facts":[{"text":"…","status":"fixed"}],"known":true}
+{"op":"entry","name":"Name","kind":"Art","summary":"ein Satz","facts":[{"text":"…","status":"fixed"}],"known":true}   je nach Art auch: "in" (Ort: worin er liegt) und "size"; "at" (wo jemand oder etwas ist); "props":[{"name":"Alter","text":"um die fünfzig"}] (Steckbrief); "when":"vor drei Wintern" (Ereignis); "body":"der Wortlaut" (Schrift); "count":12 (Ding, von dem es mehrere gibt)
 {"op":"fact","entry":"kennung","text":"…","status":"fixed","known":true,"how":"seen"}   "status":"open", wenn es sich noch entscheiden kann
 {"op":"settle","entry":"kennung","fact":"f4","text":"wie es ausgegangen ist"}   nur für Tatsachen mit [offen]
 {"op":"name","entry":"kennung","name":"Name"}
-{"op":"prop","entry":"kennung","name":"Gewicht","text":"11 Pfund"}
+{"op":"prop","entry":"kennung","name":"Gewicht","text":"11 Pfund"}   eine Zeile im Steckbrief: Alter, Herkunft, Beruf, Aussehen, Sprache, Einwohner, Klima, Material, Preis; was sich kurz sagen lässt und kein ganzer Satz sein muss
+{"op":"body","entry":"kennung","text":"der Wortlaut"}   was auf einem Brief, einer Tafel, in einem Lied wörtlich steht; für Einträge der Art Schrift, und für Dinge, die beschrieben sind
 {"op":"question","entry":"kennung","text":"eine offene Frage der Figur"}   mit "answered":true ist sie erledigt
 Werte und Zustände (ohne "entry" ist die Spielfigur gemeint):
 {"op":"value","trait":"kennung","by":-2,"why":"kurzer Grund"}   oder "to":5; bei Merkmalen "to":"Wort"; "known":true, wenn die Figur den Wert eines anderen kennt
@@ -90,7 +96,21 @@ Werte und Zustände (ohne "entry" ist die Spielfigur gemeint):
 {"op":"bounds","trait":"kennung","max":6,"why":"…"}   die Grenzen eines Wertes ändern sich, mit "entry" nur für einen Eintrag
 {"op":"state","name":"Gequetschte Rippen","text":"was es ist, in einem nüchternen Satz","effect":"was es im Spiel bewirkt, mit Zahl wo möglich","until":"wodurch es endet","tone":"harm","grade":2}   Verletzung, Krankheit, Gemütslage, Gunst, Makel; "tone": harm (schadet), help (nützt) oder mark (zeichnet nur); "grade" 1 leicht bis 3 schwer
 {"op":"state-end","state":"kennung","why":"…"}
-{"op":"hold","entry":"kennung des Dings","holder":"figur"}   Besitz wechselt; "holder":null heisst, es liegt irgendwo
+{"op":"hold","entry":"kennung des Dings","holder":"figur"}   Besitz wechselt; "holder":null heisst, es liegt, wo die Figur steht (oder "at": Kennung eines Ortes); "worn":true: angelegt oder griffbereit; "count":3: so viele sind es
+{"op":"count","entry":"kennung des Dings","by":-1,"why":"…"}   von etwas Zählbarem (Pfeile, Münzen, Rationen) werden es mehr oder weniger; oder "to":5
+Verbindungen (wie zwei Einträge zueinander stehen; "a" und "b" sind Kennungen, "figur" ist die Spielfigur):
+{"op":"tie","a":"kennung","b":"kennung","sort":"member","role":"Schreiberin","text":"ein Satz dazu, wenn nötig"}   Sorten:
+${Object.entries(TIE_SORTS).map(([id, s]) => `  ${id}: ${s.hint}`).join("\n")}
+{"op":"tie","a":"kennung","b":"figur","sort":"stance","level":-1,"why":"…"}   wie jemand zur Figur steht, ändert sich; eine Haltung gibt es je Paar und Richtung nur einmal, die neue ersetzt die alte
+{"op":"tie","a":"kennung","b":"figur","sort":"company","role":"Führerin","along":true}   jemand schliesst sich der Figur an oder arbeitet für sie; mit "along":false bleibt er zurück
+{"op":"tie-end","tie":"t4","why":"…"}   eine Verbindung endet; oder mit "a", "b" und "sort"
+- Melde eine Verbindung, wenn sie in der Geschichte gilt oder sich ändert, nicht für jede Begegnung. Was die Figur nicht mitbekommt: "known":false.
+Vorhaben und Bedrohungen (etwas, das Schritte braucht oder näher rückt; die Spielerin sieht den Stand als Balken):
+{"op":"work","name":"Den Stollen abstützen","of":4,"text":"ein Satz: was dafür nötig ist","ends":"was geschieht, wenn es voll ist"}   "of": Zahl der Schritte, 2 bis 24; "kind":"threat" für etwas, das auf die Figur oder die Welt zukommt; "owner": wessen Vorhaben es ist (ohne: die Spielfigur, bei Bedrohungen niemand); "about": worum es geht (Kennung); "every":"2 Stunden": es rückt von selbst vor, das Programm zählt mit; "known":false, solange die Figur nichts davon ahnt
+{"op":"work","work":"kennung","step":1,"why":"…"}   es geht voran (oder zurück: -1); "drop":true: aufgegeben oder abgewendet. Ist es voll, erzählst du, was daraus wird.
+- Ein Vorhaben lohnt sich für das, was über mehrere Züge läuft: ein Bau, eine Reise, eine Heilung, das Vertrauen von jemandem, eine Belagerung, steigendes Wasser. Für einen einzelnen Wurf nicht.
+Umstände der ganzen Welt (Wetter, Jahreszeit, Krieg, Seuche, Ausgangssperre: was überall gilt, steht bei der Uhr):
+{"op":"state","entry":"welt","name":"Schneesturm","text":"…","effect":"…","until":"…","tone":"harm"}   endet mit {"op":"state-end","entry":"welt","state":"kennung"}; gilt etwas nur an einem Ort oder für eine Gruppe, steht deren Kennung in "entry"
 Können (was jemand tun kann und andere nicht: Zauber, Gaben, Kniffe, Eingriffe am Körper; ohne "entry" ist die Spielfigur gemeint):
 {"op":"ability","name":"Name","text":"was es genau bewirkt","mode":"active","when":"im Kampf","cost":{"trait":"kennung","amount":1},"uses":{"max":2,"per":"je lange Rast"},"rule":"kennung"}   jemand lernt oder bekommt es; "mode": active (wird eingesetzt) oder passive (wirkt von selbst); "cost" (ein Vorrat), "price" (ein Preis, der keine Zahl ist), "uses", "when" und "rule" nur, wo sie gelten; steht das Können schon unter „Können dieser Welt“, genügt {"op":"ability","ability":"kennung"}; bei anderen als der Spielfigur "known":true, wenn die Figur davon erfährt
 {"op":"ability","ability":"kennung","uses":{"left":2}}   ein Können, das jemand schon hat, ändert sich: Einsätze kommen zurück, es wird stärker, schwächer oder anders
@@ -99,7 +119,7 @@ Können (was jemand tun kann und andere nicht: Zauber, Gaben, Kniffe, Eingriffe 
 Regeln und Welt:
 {"op":"rule-status","rule":"kennung","status":"suspended","why":"…"}   suspended, active oder retired
 {"op":"rule-edit","rule":"kennung","how":"neuer Ablauf","why":"…"}
-{"op":"kind","name":"Amt","plural":"Ämter","form":"group","text":"…"}   eine neue Art von Einträgen, nur wenn keine bestehende passt (form: person, place, group, thing, being, lore)
+{"op":"kind","name":"Amt","plural":"Ämter","form":"group","text":"…"}   eine neue Art von Einträgen, nur wenn keine bestehende passt (form: ${Object.keys(FORMS).join(", ")})
 {"op":"thread","id":"kennung","closed":"wie es ausging"}   neu: {"op":"thread","title":"…","question":"…","stakes":"…"}
 {"op":"event","id":"kennung","done":true,"text":"was geschah","known":true}   neu: {"op":"event","title":"…","when":5,"text":"…","known":false}
 {"op":"scene-end","summary":"zwei bis drei Sätze: was geschah und was offen bleibt"}   wenn Ort oder Anlass wechseln; die nächste Antwort beginnt eine neue Szene
@@ -191,9 +211,27 @@ export function entryBlock(world, e) {
   if (values) lines.push(`Werte: ${values}`);
   for (const s of e.states || []) lines.push(`Zustand ${s.id}: ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}${s.until ? ` Bis: ${s.until}.` : ""}`);
   for (const a of e.abilities || []) lines.push(`Können ${a.id}: ${abilityLine(world, a)}${e.figure || a.known ? "" : " [der Figur unbekannt]"}`);
-  for (const p of e.props || []) lines.push(`${p.name}: ${p.text}`);
-  if (e.holder) lines.push(`Bei: ${e.holder}`);
+  for (const p of e.props || []) lines.push(`${p.name}: ${p.text}${p.known === false ? " [der Figur unbekannt]" : ""}`);
+  if (e.in || e.size) lines.push(`Lage: ${[e.size ? SIZE_WORDS[e.size] : "", e.in ? `liegt in ${[e.in, ...trail(world, e).slice(1).map((x) => x.id)].join(" > ")}` : ""].filter(Boolean).join(", ")}`);
+  if (e.at) lines.push(`Aufenthalt: ${e.at}${e.atKnown ? "" : " [der Figur unbekannt]"}`);
+  if (e.when || e.ago != null) lines.push(`Wann: ${[e.when, e.ago != null ? `vor ${spanWords(e.ago)}, vom Beginn der Geschichte gerechnet` : ""].filter(Boolean).join("; ")}`);
+  if (e.holder) lines.push(`Bei: ${e.holder}${e.worn ? " (angelegt)" : ""}`);
+  if (e.count != null) lines.push(`Anzahl: ${e.count}`);
+  if (e.body) lines.push(`Wortlaut [${e.bodyKnown ? "bekannt" : "der Figur unbekannt"}]:\n${e.body}`);
   return lines.join("\n");
+}
+
+const SIZE_WORDS = Object.fromEntries(PLACE_SIZES);
+
+/** The ties of a world as the narrator reads them, one line each, by sort. */
+function tiesBlock(world) {
+  const ties = (world.ties || []).filter((t) => !t.ended);
+  if (!ties.length) return "(keine geschrieben)";
+  return Object.entries(TIE_SORTS).map(([sort, s]) => {
+    const own = ties.filter((t) => t.sort === sort);
+    if (!own.length) return "";
+    return `${s.label}:\n${own.map((t) => `- ${t.id} · ${t.a} ${tieWords(t, t.a, t.b)}${t.text ? `: ${t.text}` : ""} [${t.known ? "bekannt" : t.common ? "Allgemeinwissen" : "der Figur unbekannt"}]`).join("\n")}`;
+  }).filter(Boolean).join("\n");
 }
 
 /** Everything that is written, at one moment. Kept unchanged for a whole scene. */
@@ -241,6 +279,12 @@ ${rules.join("\n\n") || "(keine)"}
 # Können dieser Welt
 ${(world.abilities || []).map((a) => `- ${a.id} · ${abilityLine(world, a)}${a.who ? ` Wer: ${a.who}.` : ""} [${a.known ? "bekannt" : "der Figur unbekannt"}]`).join("\n") || "(In dieser Welt ist kein besonderes Können geschrieben. Was im Spiel dazukommt, muss zu ihr passen.)"}
 
+# Verbindungen (wer zu wem gehört, wie man zueinander steht, welche Wege es gibt)
+${tiesBlock(world)}
+
+# Vorhaben und Bedrohungen
+${(world.works || []).filter((w) => !w.dropped).map((w) => `- ${w.id} · ${workLine(world, w)} [${w.known ? "bekannt" : "der Figur unbekannt"}]`).join("\n") || "(keine)"}
+
 ${(world.annals || []).length ? `# Frühere Spielfiguren (ihre Geschichten sind zu Ende; was sie verändert haben, gilt)\n${bullet(world.annals.map((a) => `${a.figure} · ${a.name}, ${p.time.unit} ${a.from} bis ${a.until}: ${a.chronicle.join(" ")} Ende: ${a.end}`))}\n\n` : ""}# Einträge
 ${world.entries.filter((e) => e !== figure).map((e) => entryBlock(world, e)).join("\n\n")}`;
 }
@@ -264,7 +308,8 @@ function figureBlock(world) {
     `Werte: ${valuesLine(world, f) || "(keine)"}`,
     ...(f.abilities || []).map((a) => `Können ${a.id}: ${abilityLine(world, a)}`),
     ...(f.states || []).map((s) => `Zustand ${s.id}: ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}${s.until ? ` Bis: ${s.until}.` : ""}`),
-    `Besitz: ${things.map((t) => `${t.id} · ${t.name}`).join(", ") || "(nichts)"}`,
+    `Besitz: ${things.map((t) => `${t.id} · ${t.name}${t.count != null ? ` (${t.count})` : ""}${t.worn ? " (angelegt)" : ""}`).join(", ") || "(nichts)"}`,
+    ...fabricLines(world, f, place),
     `Zug: ${g.turn}`,
     (g.signs || []).length ? `Vorzeichen bisher (von dir gemeldet; die Spielerin sieht diese Liste nicht):\n${bullet(g.signs.slice(-12).map((x) => `${x.id} (Zug ${x.turn}${x.about ? `, zu ${x.about}` : ""}, ${x.threat === "loss" ? "Verlust" : "Leben"}): ${x.text}`))}` : "",
     (g.risks || []).length ? `Angesagte Wagnisse, die die Figur angenommen hat:\n${bullet(g.risks.slice(-4).map((r) => `Zug ${r.turn}: ${r.label}${r.price ? ` (${r.price})` : ""}`))}` : "",
@@ -272,6 +317,29 @@ function figureBlock(world) {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** Where things stand in the fabric right now: who is along, who is here, what is under way, what holds everywhere. */
+function fabricLines(world, f, place) {
+  const lines = [];
+  const along = companions(world);
+  const company = tiesOf(world, f.id).filter((t) => t.sort === "company" && t.b === f.id);
+  if (company.length) lines.push(`Gefolge: ${company.map((t) => `${t.a}${t.role ? ` (${t.role})` : ""}${along.some((c) => c.id === t.a) ? "" : " [nicht dabei]"}`).join(", ")}`);
+  const own = tiesOf(world, f.id).filter((t) => t.sort !== "company" || t.b !== f.id);
+  if (own.length) lines.push(`Verbindungen der Figur:\n${bullet(own.map((t) => `${t.id}: ${tieLine(world, t)}`))}`);
+  if (place) {
+    const inside = trail(world, place);
+    if (inside.length) lines.push(`Der Ort liegt in: ${inside.map((x) => x.id).join(" > ")}`);
+    const here = presentAt(world, place.id).filter((x) => !along.some((c) => c.id === x.entry.id));
+    if (here.length) lines.push(`Laut Buch an diesem Ort: ${here.map((x) => `${x.entry.id}${x.known ? "" : " [die Figur weiss es nicht]"}`).join(", ")}`);
+    const ways = tiesOf(world, place.id).filter((t) => t.sort === "way");
+    if (ways.length) lines.push(`Wege von hier: ${ways.map((t) => `${t.a === place.id ? t.b : t.a}${t.minutes ? ` (${spanWords(t.minutes)})` : ""}${t.text ? `: ${t.text}` : ""}`).join("; ")}`);
+    for (const s of place.states || []) lines.push(`Am Ort gilt: ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}`);
+  }
+  for (const s of world.conditions || []) lines.push(`Überall gilt (${s.id}): ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}${s.until ? ` Bis: ${s.until}.` : ""}`);
+  const works = (world.works || []).filter((w) => !w.done && !w.dropped);
+  if (works.length) lines.push(`Im Gang:\n${bullet(works.map((w) => `${w.id} [${w.kind === "threat" ? "Bedrohung" : "Vorhaben"}${w.known ? "" : ", der Figur unbekannt"}]: ${workLine(world, w)}`))}`);
+  return lines;
 }
 
 /** A line of the story so far, as the narrator reads it back. */

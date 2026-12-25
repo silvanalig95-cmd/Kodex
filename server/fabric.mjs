@@ -1,0 +1,242 @@
+// The fabric of a world: how its entries hang together. Ties between two entries, where a
+// place lies and where everything else is, what is under way, and what holds for the world
+// as a whole. The world decides what all this means; the program only keeps it, shows it
+// and lets a few things follow from it (companions travel along, threats advance with time).
+
+import { PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
+import { minutesOf, spanWords } from "../web/js/zeit.js";
+import { findEntry, formOf, int, list, slug, str, uniqueId } from "./world.mjs";
+
+// ---- Ties ------------------------------------------------------------------------------
+
+/** Sorts in which a pair counts once, whichever way round it is told. */
+const UNORDERED = new Set(["kin", "way"]);
+const SIZES = PLACE_SIZES.map(([id]) => id);
+
+const sameTie = (t, a, b, sort, word) =>
+  t.sort === sort && !t.ended &&
+  ((t.a === a && t.b === b) || (UNORDERED.has(sort) && t.a === b && t.b === a)) &&
+  (sort !== "other" || slug(t.word) === slug(word));
+
+/**
+ * Adds a tie between two entries, or changes the one that is there: a pair has one tie of
+ * each sort (of the free sort, one per wording). The ends are kept as written; `settleFabric`
+ * turns them into entry ids once everything is written. Returns the tie, or null.
+ */
+export function addTie(world, raw, origin = "play") {
+  const a = slug(raw?.a ?? raw?.from), b = slug(raw?.b ?? raw?.to);
+  if (!a || !b || a === b) return null;
+  const sort = TIE_SORTS[raw.sort] ? raw.sort : "other";
+  const word = str(raw.word, 60);
+  world.ties ||= [];
+  const old = world.ties.find((t) => sameTie(t, a, b, sort, word));
+  const turned = old && old.a !== a;
+  // Written with the world, a tie is common knowledge unless it says otherwise; in play the narrator says who knows.
+  const tie = old || { id: `t${(world.tieCount = (world.tieCount || 0) + 1)}`, sort, origin, common: origin !== "play" && raw.known !== false, known: origin !== "play" && raw.known !== false };
+  Object.assign(tie, { a, b });
+  tie.word = word || (turned ? "" : old?.word) || "";
+  tie.back = str(raw.back, 60) || (turned ? "" : old?.back) || "";
+  tie.role = raw.role !== undefined ? str(raw.role, 80) : old?.role || "";
+  tie.text = raw.text !== undefined ? str(raw.text, 300) : old?.text || "";
+  if (sort === "stance") tie.level = int(raw.level, -3, 3, old?.level ?? 0);
+  if (sort === "way") tie.minutes = Math.round(minutesOf(raw.lasts)) || old?.minutes || 0;
+  if (sort === "company") tie.along = raw.along === undefined ? old?.along ?? true : raw.along !== false;
+  if (!old) world.ties.push(tie);
+  return tie;
+}
+
+export const findTie = (world, ref) => (world.ties || []).find((t) => t.id === String(ref || "").trim().toLowerCase()) || null;
+
+/** The ties an entry has part in, ended ones left out. */
+export const tiesOf = (world, id) => (world.ties || []).filter((t) => !t.ended && (t.a === id || t.b === id));
+
+/** How a tie reads from one of its ends: "gehört zu Zunft der Lotsen (Schreiberin)". `name` names the other end. */
+export function tieWords(tie, from, name) {
+  const sort = TIE_SORTS[tie.sort] || TIE_SORTS.other;
+  const forth = tie.a === from;
+  const verb = forth ? tie.word || sort.word : tie.back || (UNORDERED.has(tie.sort) ? tie.word || sort.back : sort.back || `(${tie.word || sort.word})`);
+  const extra = [tie.role, tie.sort === "stance" ? `Stufe ${tie.level > 0 ? "+" : ""}${tie.level}` : "", tie.sort === "way" && tie.minutes ? spanWords(tie.minutes) : "", tie.sort === "company" && tie.along === false ? "gerade nicht dabei" : ""].filter(Boolean).join(", ");
+  return `${verb} ${name}${extra ? ` (${extra})` : ""}`;
+}
+
+/** One line about a tie for the log and for the narrator. */
+export function tieLine(world, tie) {
+  const a = findEntry(world, tie.a), b = findEntry(world, tie.b);
+  return `${a?.name || tie.a} ${tieWords(tie, tie.a, b?.name || tie.b)}${tie.text ? `: ${tie.text}` : ""}`;
+}
+
+/** Whether the figure may see a tie: it knows of it and of both its ends. */
+export function tieShown(world, tie) {
+  if (tie.ended || !tie.known) return false;
+  return !!findEntry(world, tie.a)?.known && !!findEntry(world, tie.b)?.known;
+}
+
+// ---- Where things are --------------------------------------------------------------------
+
+/** The places a place lies in, from the nearest outwards. A circle ends the chain. */
+export function trail(world, entry) {
+  const chain = [];
+  const seen = new Set([entry.id]);
+  for (let e = entry; e?.in; ) {
+    const outer = findEntry(world, e.in);
+    if (!outer || seen.has(outer.id)) break;
+    seen.add(outer.id);
+    chain.push(outer);
+    e = outer;
+  }
+  return chain;
+}
+
+/** Whether `inner` lies in `outer`, directly or by way of other places. */
+export const liesIn = (world, inner, outer) => trail(world, inner).some((e) => e.id === outer.id);
+
+/**
+ * Says where an entry is. A place lies in a larger place (`in`); everything else is at a
+ * place, or with someone who is (`at`). Returns what changed in words, or "" if nothing did.
+ */
+export function setWhere(world, entry, target, { size } = {}) {
+  const isPlace = formOf(world, entry) === "place";
+  if (isPlace && SIZES.includes(size)) entry.size = size;
+  if (!target) {
+    const had = isPlace ? entry.in : entry.at;
+    if (!had) return "";
+    delete entry[isPlace ? "in" : "at"];
+    return isPlace ? `${entry.name} liegt in keinem anderen Ort mehr.` : `Wo ${entry.name} ist, weiss niemand mehr.`;
+  }
+  if (isPlace) {
+    if (target.id === entry.id || liesIn(world, target, entry)) return "";
+    if (entry.in === target.id) return "";
+    entry.in = target.id;
+    return `${entry.name} liegt in ${target.name}.`;
+  }
+  if (entry.at === target.id) return "";
+  entry.at = target.id;
+  return `${entry.name} ist jetzt hier: ${target.name}.`;
+}
+
+/** Who and what is at a place, as far as the world's books say: `[{ entry, known }]`. */
+export function presentAt(world, placeId) {
+  const figure = world.game?.figure;
+  return world.entries.filter((e) => e.at === placeId && e.id !== figure).map((e) => ({ entry: e, known: !!(e.known && e.atKnown) }));
+}
+
+/** Those who travel with the figure right now. */
+export function companions(world) {
+  const figure = world.game?.figure;
+  if (!figure) return [];
+  return tiesOf(world, figure).filter((t) => t.sort === "company" && t.b === figure && t.along !== false).map((t) => findEntry(world, t.a)).filter(Boolean);
+}
+
+/**
+ * Turns the ids the writers used into the entries' own, once all entries are written.
+ * A tie or a place whose other end nobody wrote is dropped; a circle of places is cut.
+ */
+export function settleFabric(world) {
+  world.ties = list(world.ties).filter((t) => {
+    const a = findEntry(world, t.a), b = findEntry(world, t.b);
+    if (!a || !b || a === b || a.unwritten || b.unwritten) return false;
+    t.a = a.id;
+    t.b = b.id;
+    return true;
+  });
+  for (const e of world.entries) {
+    for (const key of ["in", "at"]) {
+      if (!e[key]) continue;
+      const target = findEntry(world, e[key]);
+      if (target && target !== e && formOf(world, target) === "place") e[key] = target.id; else delete e[key];
+    }
+    if (e.in && formOf(world, e) !== "place") { e.at ||= e.in; delete e.in; }
+    if (e.craft) { const c = findEntry(world, e.craft); if (c) e.craft = c.id; else delete e.craft; }
+  }
+  for (const e of world.entries) {
+    if (!e.in) continue;
+    const seen = new Set([e.id]);
+    for (let x = e; x?.in; x = findEntry(world, x.in)) {
+      if (seen.has(x.in)) { delete x.in; break; }
+      seen.add(x.in);
+    }
+  }
+  for (const a of world.abilities || []) {
+    if (!a.craft) continue;
+    const c = findEntry(world, a.craft);
+    if (c) a.craft = c.id; else delete a.craft;
+  }
+  return world;
+}
+
+// ---- What is under way -------------------------------------------------------------------
+
+/** How a piece of work is shown: something the figure or others pursue, or something that closes in. */
+export const WORK_KINDS = ["work", "threat"];
+
+/** Starts something that takes steps: building, travelling, healing, a siege, a rising flood. */
+export function addWork(world, raw, { now = 0 } = {}) {
+  const name = str(raw?.name, 80);
+  if (!name) return null;
+  world.works ||= [];
+  const every = Math.round(minutesOf(raw.every));
+  const work = {
+    id: uniqueId(world.works, slug(raw.id || name) || `vorhaben-${world.works.length + 1}`),
+    name,
+    text: str(raw.text, 400),
+    kind: raw.kind === "threat" ? "threat" : "work",
+    at: 0,
+    of: int(raw.of, 2, 24, 4),
+    // Whose it is and what it is about, both entries, both optional.
+    by: raw.by ? slug(raw.by) : null,
+    about: raw.about ? slug(raw.about) : null,
+    ends: str(raw.ends, 300), // what happens when it is full
+    known: raw.known !== false,
+    // One that moves by itself takes a step every so often, whether or not anyone is looking.
+    ...(every > 0 ? { every, last: now } : {}),
+  };
+  work.at = int(raw.at, 0, work.of, 0);
+  world.works.push(work);
+  return work;
+}
+
+export const findWork = (world, ref) => (world.works || []).find((w) => w.id === slug(ref)) || (world.works || []).find((w) => slug(w.name) === slug(ref)) || null;
+
+/** Moves a piece of work on (or back). Returns `{ work, full }`. */
+export function stepWork(world, work, by) {
+  if (work.done || work.dropped) return { work, full: false };
+  work.at = Math.max(0, Math.min(work.of, work.at + by));
+  const full = work.at >= work.of;
+  if (full) work.done = true;
+  return { work, full };
+}
+
+/** Lets what moves by itself catch up with the time. Returns those that moved: `[{ work, steps, full }]`. */
+export function advanceWorks(world, now) {
+  const moved = [];
+  for (const work of world.works || []) {
+    if (!work.every || work.done || work.dropped) continue;
+    const steps = Math.floor((now - (work.last || 0)) / work.every);
+    if (steps <= 0) continue;
+    work.last = (work.last || 0) + steps * work.every;
+    const before = work.at;
+    const { full } = stepWork(world, work, steps);
+    if (work.at !== before) moved.push({ work, steps: work.at - before, full });
+  }
+  return moved;
+}
+
+export const workLine = (world, w) => `${w.name}: ${w.at} von ${w.of}${w.done ? " (voll)" : ""}${w.every ? `, rückt von selbst vor, alle ${spanWords(w.every)}` : ""}${w.text ? `. ${w.text}` : ""}${w.ends ? ` Wenn voll: ${w.ends}` : ""}`;
+
+// ---- What holds for the world as a whole ---------------------------------------------------
+
+/** The names by which an op may mean the world itself instead of an entry. */
+export const isWorldRef = (ref) => ["welt", "world", "die-welt"].includes(slug(ref));
+
+/** Something that carries states like an entry does, standing for the world as a whole. */
+export function worldHolder(world) {
+  world.conditions ||= [];
+  return {
+    id: "welt",
+    name: "Die Welt",
+    known: true,
+    whole: true,
+    get states() { return world.conditions; },
+    set states(value) { world.conditions = value; },
+  };
+}

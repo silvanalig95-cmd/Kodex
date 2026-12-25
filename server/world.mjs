@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import { hasIcon } from "../web/js/icons.js";
 import { mapRefs, parseRefs } from "../web/js/refs.js";
 import { KODEX_THEMEN } from "../web/js/themen.js";
-import { FORMS, FORM_ICON, PIGMENTS, STAGES } from "../web/js/vocab.js";
+import { FORMS, FORM_ICON, PIGMENTS, PLACE_SIZES, STAGES } from "../web/js/vocab.js";
 import { DAY, guessUnit, minutesOf, shareWords, spanWords } from "../web/js/zeit.js";
 import { usageView } from "./usage.mjs";
 
@@ -73,10 +73,20 @@ export class ShapeError extends Error {}
 
 // ---- A new, empty world ----------------------------------------------------------------
 
+/**
+ * How much of the framework a world was written for. A world of a lower level still plays;
+ * `server/upgrade.mjs` brings it up to this one.
+ *   1  entries, facts, values, rules, abilities, calendar, threads
+ *   2  ties between entries, where places lie and others are, profiles, wordings, the
+ *      timeline, quantities, works under way, conditions of the world
+ */
+export const LEVEL = 2;
+
 export function newWorld({ text = "", ingredients = [], play = "free", settings = [], style = "" } = {}) {
   const now = new Date();
   return {
     format: 1,
+    level: LEVEL,
     id: `w-${now.toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(3).toString("hex")}`,
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
@@ -101,6 +111,9 @@ export function newWorld({ text = "", ingredients = [], play = "free", settings 
     roles: [],
     traits: [],
     rules: [],
+    ties: [],
+    works: [],
+    conditions: [],
   };
 }
 
@@ -117,7 +130,23 @@ export const BASE_KINDS = [
   { id: "dinge", name: "Ding", plural: "Dinge", form: "thing", pigment: "ocker", text: "Was man besitzen, benutzen oder verlieren kann." },
   { id: "wesen", name: "Wesen", plural: "Wesen", form: "being", pigment: "zinnober", text: "Was handelt, aber keine Person ist: Tiere, Erscheinungen, Maschinen." },
   { id: "wissen", name: "Wissen", plural: "Wissen", form: "lore", pigment: "indigo", text: "Bräuche, Gesetze, Gerüchte, Geschichten und Techniken, die man kennen kann." },
+  { id: "ereignisse", name: "Ereignis", plural: "Ereignisse", form: "event", pigment: "mennige", text: "Was geschehen ist und woran man sich erinnert: Kriege, Gründungen, Unglücke, Feste." },
+  { id: "schriften", name: "Schrift", plural: "Schriften", form: "text", pigment: "umbra", text: "Was man im Wortlaut lesen oder hören kann: Briefe, Bücher, Inschriften, Lieder, Verträge." },
+  { id: "voelker", name: "Volk", plural: "Völker", form: "folk", pigment: "krapp", text: "Völker, Arten und Stände: wozu jemand von Herkunft gehört." },
+  { id: "lehren", name: "Lehre", plural: "Lehren", form: "craft", pigment: "auripigment", text: "Was man lernen und ausüben kann: Magie, Technik, Kampfkunst, Wissenschaft." },
 ];
+
+/** Adds the plain kinds a world written for an earlier level does not have yet. */
+export function settleKinds(world) {
+  const kinds = world.premise?.kinds;
+  if (!kinds) return;
+  for (const k of BASE_KINDS) {
+    if (kinds.some((x) => x.id === k.id)) continue;
+    // A kind of the world's own may already go by that name; then the world's stays.
+    if (kinds.some((x) => slug(x.name) === slug(k.name) || slug(x.plural) === slug(k.plural))) continue;
+    kinds.push({ ...k, icon: FORM_ICON[k.form], count: 0 });
+  }
+}
 
 export function normalizePremise(raw) {
   if (!raw || typeof raw !== "object") throw new ShapeError("Die Antwort ist kein JSON-Objekt.");
@@ -236,7 +265,7 @@ export function addTrait(world, raw, origin = "play") {
   // Where the value stands on a figure's sheet: a short heading, and for a skill the value it is rolled with.
   const group = str(raw.group, 40);
   const base = raw.base ? slug(raw.base) : "";
-  const trait = { id, name, form, min, max, start, who: str(raw.who, 200), text: str(raw.text, 600), origin, ...(raw.core === true ? { core: true } : {}), ...(group ? { group } : {}), ...(base && base !== id ? { base } : {}) };
+  const trait = { id, name, form, min, max, start, who: str(raw.who, 200), text: str(raw.text, 600), origin, ...(raw.core === true ? { core: true } : {}), ...(group ? { group } : {}), ...(base && base !== id ? { base } : {}), ...(hasIcon(raw.icon) ? { icon: raw.icon } : {}) };
   world.traits.push(trait);
   return trait;
 }
@@ -289,6 +318,9 @@ export function shapeAbility(world, raw, taken = []) {
     price: str(raw.price, 160), // a cost that is no number: time, a risk, a material
     uses: max ? { max, left: int(raw.uses.left, 0, max, max), per: str(raw.uses.per, 80) } : null,
     rule: find(world.rules, raw.rule)?.id || null,
+    // The teaching it belongs to (an entry), and a symbol of its own, where the world gave one.
+    ...(raw.craft ? { craft: slug(raw.craft) } : {}),
+    ...(hasIcon(raw.icon) ? { icon: raw.icon } : {}),
   };
 }
 
@@ -302,6 +334,7 @@ export function abilityLine(world, a) {
     a.price ? `Preis: ${a.price}.` : "",
     a.uses ? `Einsätze: ${a.uses.left} von ${a.uses.max}${a.uses.per ? `, ${a.uses.per}` : ""}.` : "",
     a.rule ? `Verfahren: ${a.rule}.` : "",
+    a.craft ? `Lehre: ${a.craft}.` : "",
   ].filter(Boolean).join(" ");
 }
 
@@ -380,6 +413,38 @@ export function normalizeFacts(rawFacts, entryKnown) {
   return facts;
 }
 
+/** An entry's profile: short named particulars, each known or still to be found out. */
+export function normalizeProps(raw, entryKnown = true) {
+  const props = [];
+  for (const p of list(raw).slice(0, 12)) {
+    const name = str(p?.name, 40), text = str(p?.text, 240);
+    if (!name || !text || props.some((x) => slug(x.name) === slug(name))) continue;
+    props.push({ name, text, known: entryKnown && p?.known !== false });
+  }
+  return props;
+}
+
+const SIZES = PLACE_SIZES.map(([id]) => id);
+
+/**
+ * What an entry carries beyond its facts, depending on what it is: a profile, where it lies
+ * or is, when it happened, its wording, how many there are. Ids are kept as written and
+ * settled once everything is written.
+ */
+export function shapeExtras(entry, raw, known = true) {
+  const props = normalizeProps(raw.props, known);
+  if (props.length) entry.props = props;
+  if (raw.in) entry.in = slug(raw.in);
+  if (raw.at) entry.at = slug(raw.at);
+  if (SIZES.includes(raw.size)) entry.size = raw.size;
+  if (str(raw.when, 80)) entry.when = str(raw.when, 80);
+  const ago = Math.round(minutesOf(raw.ago));
+  if (ago > 0) entry.ago = ago;
+  if (str(raw.body, 6000)) { entry.body = str(raw.body, 6000); entry.bodyKnown = known && raw.bodyKnown !== false; }
+  if (raw.count != null && Number.isFinite(Number(raw.count))) entry.count = int(raw.count, 0, 1000000, 1);
+  return entry;
+}
+
 /**
  * Takes an entry as written. Returns it in the world's shape, or null if it cannot be used.
  * The id is made from the entry's name, not taken from the writer: an id is visible to
@@ -404,6 +469,7 @@ export function addEntry(world, raw, stage) {
     facts: normalizeFacts(raw.facts, known),
     stage,
   };
+  shapeExtras(entry, raw, known);
   world.entries.push(entry);
   return entry;
 }
@@ -625,7 +691,7 @@ export const shownName = (entry) => entry.seenAs || entry.name;
 /** An ability as the page shows it. */
 function abilityView(world, a) {
   const trait = a.cost && (world.traits || []).find((t) => t.id === a.cost.trait);
-  return { id: a.id, name: a.name, text: a.text, mode: a.mode, when: a.when, cost: trait ? { trait: trait.id, name: trait.name, amount: a.cost.amount } : null, price: a.price, uses: a.uses ? { ...a.uses } : null, rule: a.rule };
+  return { id: a.id, name: a.name, text: a.text, mode: a.mode, when: a.when, cost: trait ? { trait: trait.id, name: trait.name, amount: a.cost.amount } : null, price: a.price, uses: a.uses ? { ...a.uses } : null, rule: a.rule, craft: a.craft || null, icon: a.icon || null };
 }
 
 export function playerView(world, { common = false } = {}) {
@@ -669,18 +735,39 @@ export function playerView(world, { common = false } = {}) {
             return t && e.values?.[id] != null ? { trait: id, name: t.name, form: t.form, value: e.values[id], min: b?.min ?? t.min, max: b?.max ?? t.max, core: t.core === true || t.origin === "premise" } : null;
           })
           .filter(Boolean),
-        props: (e.props || []).map((p) => ({ name: p.name, text: open(p.text) })),
+        props: (e.props || []).filter((p) => p.known !== false).map((p) => ({ name: p.name, text: open(p.text) })),
+        sealedProps: (e.props || []).filter((p) => p.known === false).length,
+        // Where it lies or is, as far as the figure knows both ends.
+        in: e.in && knownIds.has(e.in) ? e.in : null,
+        size: e.size || null,
+        at: e.at && e.atKnown && knownIds.has(e.at) ? e.at : null,
+        when: e.when || "",
+        ago: e.ago ?? null,
+        happened: e.happened ?? null,
+        // A wording shows once the figure has read or heard it; until then the page only says that there is one.
+        body: e.body && e.bodyKnown ? open(e.body) : "",
+        hasBody: !!e.body,
+        count: e.count ?? null,
+        worn: !!e.worn,
         // What it can do: all of it for the figure, of others only what the figure has learned of.
         abilities: (e.abilities || []).filter((a) => e.figure || a.known).map((a) => ({ ...abilityView(world, a), since: a.since ?? null, source: a.source || "" })),
-        states: (e.states || []).map((x) => ({ id: x.id, name: x.name, text: open(x.text), effect: x.effect || "", until: x.until || "", tone: x.tone || "mark", grade: x.grade || 1, since: x.since })),
+        states: (e.states || []).map((x) => ({ id: x.id, name: x.name, text: open(x.text), effect: x.effect || "", until: x.until || "", tone: x.tone || "mark", grade: x.grade || 1, since: x.since, icon: x.icon || null })),
         open: e.open || [],
         holder: e.holder && knownIds.has(e.holder) ? e.holder : null,
         history: (e.history || []).filter((h) => h.known).map((h) => ({ unit: h.unit, text: open(h.text) })),
       })),
-    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text, who, origin, core, group, base }) => ({ id, name, form, min, max, text, who: who || "", core: core === true || origin === "premise", group: group || "", base: base || "" })),
+    traits: (world.traits || []).filter((t) => !blank && (!world.game || usedTraits.has(t.id))).map(({ id, name, form, min, max, text, who, origin, core, group, base, icon }) => ({ id, name, form, min, max, text, who: who || "", core: core === true || origin === "premise", group: group || "", base: base || "", icon: icon || null })),
     rules: (world.rules || []).filter((r) => r.known && (!blank || r.general)).map((r) => ({ id: r.id, name: r.name, general: r.general, when: r.when, uses: r.uses || [], how: r.how, outcomes: r.outcomes, status: r.status, look: r.look || null })),
     // What can be learned or had in this world, as far as the figure knows of it.
     abilities: (world.abilities || []).filter((a) => a.known && !blank).map((a) => ({ ...abilityView(world, a), uses: a.uses ? { max: a.uses.max, per: a.uses.per } : null, who: a.who || "" })),
+    // How entries hang together, as far as the figure knows of it and of both ends.
+    ties: (world.ties || []).filter((t) => {
+      if (t.ended || blank) return false;
+      const a = world.entries.find((e) => e.id === t.a), b = world.entries.find((e) => e.id === t.b);
+      return !!a && !!b && t.known && knownIds.has(a.id) && knownIds.has(b.id);
+    }).map((t) => ({ id: t.id, a: t.a, b: t.b, sort: t.sort, word: t.word || "", back: t.back || "", role: t.role || "", text: open(t.text || ""), level: t.level ?? null, minutes: t.minutes || 0, along: t.along !== false })),
+    works: (world.works || []).filter((w) => w.known && !w.dropped && !blank).map((w) => ({ id: w.id, name: w.name, text: open(w.text || ""), kind: w.kind, at: w.at, of: w.of, by: w.by && knownIds.has(w.by) ? w.by : null, about: w.about && knownIds.has(w.about) ? w.about : null, done: !!w.done, moves: !!w.every })),
+    conditions: blank ? [] : (world.conditions || []).map((x) => ({ id: x.id, name: x.name, text: open(x.text), effect: x.effect || "", until: x.until || "", tone: x.tone || "mark", grade: x.grade || 1, since: x.since })),
     events: world.events.filter((e) => e.known && !blank).map((e) => ({ id: e.id, when: e.when, title: e.title, text: open(e.text), status: e.status, done: e.done ? { unit: e.done.unit } : null })),
     threads: world.threads.filter((t) => t.known && !blank).map((t) => ({ id: t.id, title: t.title, question: t.question, stakes: t.stakes, closed: t.closed || null })),
     roles: world.roles.map((r) => ({ ...r, text: open(r.text), place: knownIds.has(r.place) ? r.place : null })),
