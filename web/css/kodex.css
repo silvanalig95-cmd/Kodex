@@ -375,6 +375,7 @@ p.blurb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}p.blurb .lei
 .vorhaben .stand{margin-left:auto;font:var(--tw) 18px/1.2 var(--titel)}.vorhaben .balken{margin:7px 0 2px;color:var(--wald)}.vorhaben.threat .balken{color:var(--knopf)}.vorhaben .balken i{height:11px}
 .vorhaben.sealed{border-left-style:dashed}
 .stueck.tief{margin-left:calc(var(--tiefe,1) * 22px);border-left:1px solid var(--linie);padding-left:12px}
+.liste.baum{grid-template-columns:minmax(0,640px)}.liste.baum .kapitel{grid-column:auto}.liste.baum .stueck{padding:7px 0 8px}.liste.baum .stueck.tief{padding-left:12px}
 .anzahl{font-weight:400;color:var(--leise)}
 .hinweis.stand-alt{display:block;border-left:5px solid var(--knopf);padding:12px 16px;margin:10px 0 6px}.hinweis.stand-alt strong{font:var(--tw) 19px/1.25 var(--titel)}
 .hinweis.stand-alt p{margin:6px 0 0;max-width:70ch}.hinweis.stand-alt .reihe{margin-top:10px;align-items:center}.hinweis.stand-alt span{flex:1 1 220px;font-weight:400}

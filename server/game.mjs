@@ -11,7 +11,7 @@ import { hasIcon } from "../web/js/icons.js";
 import { mapRefs } from "../web/js/refs.js";
 import { FORMS, TIE_SORTS } from "../web/js/vocab.js";
 import { DAY, dayTime, minutesOf } from "../web/js/zeit.js";
-import { addTie, addWork, advanceWorks, companions, findTie, findWork, isWorldRef, setWhere, stepWork, tieLine, tieStory, tieWords, workLine, worldHolder } from "./fabric.mjs";
+import { addTie, addWork, advanceWorks, companions, findTie, findWork, isWorldRef, setWhere, stepWork, tieLine, tiePlain, tieStory, workLine, worldHolder } from "./fabric.mjs";
 import { abilityLine, addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, settleBases, settleClock, shapeAbility, shapeExtras, shownName, slug, str, tally, uniqueId, unitSpan } from "./world.mjs";
 
 export const KNOWLEDGE = ["little", "some", "much"];
@@ -433,8 +433,7 @@ function record(world, text, { entry, known = true } = {}) {
 function tieNote(world, tie) {
   const a = findEntry(world, tie.a), b = findEntry(world, tie.b);
   if (!a?.known || !b?.known) return null;
-  const label = TIE_SORTS[tie.sort]?.label || "Verbindung";
-  return { kind: "tie", entry: (a.figure ? b : a).id, tie: tie.id, text: `${label}: ${a.figure ? "du" : shownName(a)} ${tieWords(tie, a.id, b.figure ? "dich" : shownName(b), true)}` };
+  return { kind: "tie", entry: (a.figure ? b : a).id, tie: tie.id, text: tiePlain(tie, shownName(a), shownName(b)) };
 }
 
 /** Settles where an entry made in play lies or is, and when it happened. */
@@ -928,7 +927,7 @@ const OPS = {
     const fresh = world.ties.length > count ? "Neue Verbindung" : "Verbindung geändert";
     record(world, `${fresh}: ${tieLine(world, tie)}${because(op)}.`);
     // On the pages of both ends the names stand as links: the player reads each as the figure knows it.
-    for (const e of [a, b]) (e.history ||= []).push({ unit: world.game.clock.unit, turn: world.game.turn, text: `${fresh}: ${tieStory(world, tie)}${because(op)}.`, known: tie.known && a.known && b.known });
+    for (const e of [a, b]) (e.history ||= []).push({ unit: world.game.clock.unit, turn: world.game.turn, text: `${fresh === "Neue Verbindung" ? "Neu" : "Geändert"}: ${tieStory(world, tie)}${because(op)}.`, known: tie.known && a.known && b.known });
     // A companion who is along is where the figure is.
     if (tie.sort === "company" && b.figure && tie.along !== false && world.game.place) { a.at = world.game.place; a.atKnown = true; }
     const note = tie.known ? tieNote(world, tie) : null;
@@ -944,11 +943,11 @@ const OPS = {
     if (!tie || tie.ended) refuse("Diese Verbindung gibt es nicht (mehr).");
     const a = findEntry(world, tie.a), b = findEntry(world, tie.b);
     const line = `Verbindung zu Ende: ${tieLine(world, tie)}${because(op)}.`;
-    const story = `Verbindung zu Ende: ${tieStory(world, tie)}${because(op)}.`;
+    const story = `Zu Ende: ${tieStory(world, tie)}${because(op)}.`;
     tie.ended = { unit: world.game.clock.unit, why: str(op.why, 240) };
     for (const e of [a, b]) if (e) (e.history ||= []).push({ unit: world.game.clock.unit, turn: world.game.turn, text: story, known: tie.known && !!a?.known && !!b?.known });
     world.game.log.push({ turn: world.game.turn, unit: world.game.clock.unit, text: line });
-    if (tie.known && a?.known && b?.known) notes.push({ kind: "tie", entry: (a.figure ? b : a).id, text: `Zu Ende: ${a.figure ? "du" : shownName(a)} ${tieWords(tie, a.id, b.figure ? "dich" : shownName(b), true)}` });
+    if (tie.known && a?.known && b?.known) notes.push({ kind: "tie", entry: (a.figure ? b : a).id, text: `Zu Ende: ${tiePlain(tie, shownName(a), shownName(b))}` });
   },
 
   /** Something that takes steps is begun, moves on, or is given up. */

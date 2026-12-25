@@ -190,6 +190,14 @@ Was sonst gilt:
 - **Darstellung am Spieltisch.** Würfel, Ziehungen, Wahlen, Gebote und Vergleiche haben eine eigene
   Darstellung. Verfahren tragen ein Stichwort für ihr Aussehen; fehlt dafür eine Darstellung, zeigt
   die Seite das Ergebnis schlicht und merkt den Wunsch vor.
+- **Das Gefüge der Welt.** Der Kodex hält nicht nur Einträge fest, sondern auch, wie sie
+  zusammenhängen: worin ein Ort liegt (Kammer im Haus, Stadt im Land) und wer oder was sich dort
+  aufhält, wer zu wem gehört und in welchem Rang, wer mit wem verwandt ist, wie jemand zu jemandem
+  steht (von Todfeind bis verbündet), wer worüber verfügt, wer dich begleitet, welche Wege es gibt
+  und wie lange sie dauern. Dazu Steckbriefe (Alter, Beruf, Einwohner), Wortlaute von Schriften,
+  Mengen, Vorhaben mit Schritten, Bedrohungen, die mit der Zeit von selbst vorrücken, und Umstände,
+  die überall gelten (Wetter, Krieg, Seuche). Du siehst davon, was deine Figur weiss; der Rest
+  bleibt versiegelt, bis sie es erfährt. Der ganze Katalog steht in `docs/ASPEKTE.md`.
 - **Das Buch der fehlenden Bausteine.** `saves/wishes.json` hält fest, was im Spiel gefehlt hat:
   Darstellungen, die die Seite nicht hatte, und alles, wonach der Erzähler gegriffen hat, ohne dass
   das Programm es kannte oder annahm (eine unbekannte Folge, eine Frage an den Spieltisch, die es
@@ -202,6 +210,16 @@ Jede Welt ist eine Datei mit ihrem Spiel darin: `saves/<Kennung>/world.json`, im
 Repositorys. Daneben liegt `desk.json` (wie deine Fenster zuletzt standen). Der Ordner
 `saves` wird nicht zu GitHub hochgeladen und bleibt bei einer Aktualisierung des Programms
 unberührt. Weggelegte Welten liegen in `saves/.papierkorb`.
+
+**Ältere Welten.** Lernt das Programm etwas Neues, spielst du eine früher geschriebene Welt
+einfach weiter; neue Folgen des Erzählers gelten in ihr sofort. Was die Welt selbst noch nicht hat
+(etwa Lage, Verbindungen, Steckbriefe, Vorgeschichte), trägt der Weltenbauer auf Wunsch nach: Das
+Titelblatt der Welt und das Fenster «Ansicht» bieten dann «Auf den neuesten Stand bringen» an. Er
+liest die Welt, wie sie dasteht, mit allem Erspielten, und ergänzt nur, was aus ihren Texten
+hervorgeht. Nichts Geschriebenes wird geändert, der Spielstand bleibt, und deine Figur sieht von
+den Ergänzungen nur, was sie schon wusste. Der Stand davor liegt als
+`saves/<Kennung>/world.stand-<n>.json` daneben. Das kostet eine grössere Anfrage (im Versuch gut
+eine Minute) und macht den Text, den der Erzähler bei jedem Zug liest, etwas länger.
 
 Mit der Umgebungsvariable `KODEX_SAVES` legst du einen anderen Ordner fest, zum Beispiel einen, den
 ein Synchronisierungsdienst auf mehrere Geräte verteilt.
@@ -277,6 +295,9 @@ startet den Server und schickt eine kurze echte Anfrage an Claude.
 | `server/turn.mjs` | der Ablauf eines Zuges |
 | `server/narrate.mjs` | was der Erzähler erfährt und wie seine Antwort gelesen wird |
 | `server/game.mjs` | die Bücher: was eine Folge ändern darf, die Uhr, das Wissen der Figur |
+| `server/fabric.mjs` | das Gefüge: Verbindungen, Lage, Vorhaben, Umstände |
+| `server/upgrade.mjs` | ältere Welten auf den neuesten Stand bringen |
+| `docs/ASPEKTE.md` | Katalog: was eine Welt enthalten kann und womit Kodex es festhält |
 | `server/table.mjs` | Würfel und Ziehungen |
 | `server/ingredients.mjs` | die Zutatenstapel |
 | `server/store.mjs` | Spielstände |

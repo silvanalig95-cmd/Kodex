@@ -7,7 +7,7 @@
 import { PLAIN_PLAY, STYLE_RULE, TABLE_HELP, TIME_HELP, VALUE_FORMS } from "./prompts.mjs";
 import { dueEvents, figureOf, valueOf } from "./game.mjs";
 import { companions, presentAt, tieLine, tiesOf, tieWords, trail, workLine } from "./fabric.mjs";
-import { FORMS, PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
+import { FORMS, PLACE_SIZE_HELP, PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
 import { abilityLine, elapsed, SEGMENTS, settleClock, shownName, styleOf, unitSpan } from "./world.mjs";
 import { agoWords, spanAtLeast, spanWords } from "../web/js/zeit.js";
 
@@ -77,7 +77,7 @@ Zeit, in jeder Antwort mit @effects genau einmal:
 Ort (die Spielfigur geht irgendwohin; wer sie begleitet, kommt von selbst mit):
 {"op":"move","to":"kennung"}
 {"op":"move","entry":"kennung","to":"kennung eines Ortes"}   jemand anderes, ein Wesen oder ein Ding ist jetzt woanders; "known":false, wenn die Figur es nicht mitbekommt; "to":null, wenn niemand mehr weiss, wo
-{"op":"move","entry":"kennung eines Ortes","to":"kennung des grösseren Ortes","size":"raum"}   ein Ort liegt in einem anderen: die Kammer im Haus, das Haus im Dorf, das Dorf im Tal. "size": ${PLACE_SIZES.map(([id]) => id).join(", ")}
+{"op":"move","entry":"kennung eines Ortes","to":"kennung des grösseren Ortes","size":"raum"}   ein Ort liegt in einem anderen: die Kammer im Haus, das Haus im Dorf, das Dorf im Tal. "size": ${PLACE_SIZE_HELP}
 Wissen (stand schon geschrieben, die Figur erfährt es jetzt):
 {"op":"reveal","entry":"kennung","facts":["f1","f3"],"how":"seen","from":"kennung der Quelle"}   "how": seen, heard oder guessed. Zusätze: "as":"wie die Figur es vorerst nennt", "name":true (sie erfährt den Namen), "summary":true (bei versiegelten Einträgen wird die Kurzbeschreibung sichtbar).
 {"op":"reveal","thread":"kennung"}   ebenso mit "event", "rule", "tie" (eine Verbindung, etwa "t4") oder "work" (ein Vorhaben)

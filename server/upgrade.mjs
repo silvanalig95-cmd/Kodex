@@ -8,7 +8,7 @@
 //                 they hang together, profiles, what happened before, headings for the sheet.
 // Nothing that is written is changed or taken away. The upgrade only adds.
 
-import { PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
+import { PLACE_SIZE_HELP, PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
 import { addTie, setWhere, settleFabric } from "./fabric.mjs";
 import { figureOf } from "./game.mjs";
 import { renderWorld } from "./narrate.mjs";
@@ -30,7 +30,7 @@ export function settleShape(world) {
 /** Whether there is something the builder could add to this world. */
 export const canUpgrade = (world) => world.status === "ready" && levelOf(world) < LEVEL;
 
-const SIZES = PLACE_SIZES.map(([id, name]) => `${id} (${name})`).join(", ");
+const SIZES = PLACE_SIZE_HELP;
 
 export function upgradePrompt(world) {
   const played = !!world.game;

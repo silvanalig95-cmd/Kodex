@@ -3,7 +3,7 @@
 
 import { STORY_ICONS } from "../web/js/icons.js";
 import { KODEX_THEMEN } from "../web/js/themen.js";
-import { FORMS, FORM_ICON_GROUPS, PIGMENTS, PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
+import { FORMS, FORM_ICON_GROUPS, PIGMENTS, PLACE_SIZE_HELP, TIE_SORTS } from "../web/js/vocab.js";
 import { spanWords } from "../web/js/zeit.js";
 import { writtenId } from "./world.mjs";
 
@@ -132,6 +132,12 @@ const TIE_RULES = `- "a" und "b" sind ids von Einträgen, geschriebenen oder sol
 
 const kindLines = (kinds) => kinds.map((k) => `- ${k.plural} (kind "${k.id}"): ${k.text}`).join("\n");
 const entryLines = (entries) => entries.map((e) => json({ id: writtenId(e), kind: e.kind, name: e.name, summary: e.summary, known: e.known, ...(e.in ? { in: e.in } : {}), ...(e.size ? { size: e.size } : {}), ...(e.at ? { at: e.at } : {}), ...(e.when ? { when: e.when } : {}), facts: e.facts.map((f) => ({ text: f.text, status: f.status, known: f.known })) })).join("\n");
+/** The teachings written for this world, for the task that writes what one can do: an ability may belong to one. */
+const craftsBlock = (world) => {
+  const ids = new Set(world.premise.kinds.filter((k) => k.form === "craft").map((k) => k.id));
+  const crafts = world.entries.filter((e) => ids.has(e.kind));
+  return crafts.length ? `## Lehren dieser Welt (für "craft" beim Können)\n${crafts.map((e) => `- ${writtenId(e)} · ${e.name}: ${e.summary}`).join("\n")}\n\n` : "";
+};
 const truthBlock = (world) => json({ backstory: world.truth.backstory, secrets: world.truth.secrets, threads: world.threads });
 const iconBlock = (kinds) => `## Symbole (für "icon")\nDie Gruppierung ist nur eine Hilfe. Fehlt "icon", nimmt das Programm das Symbol der Art.\n${iconHelp([...new Set(kinds.map((k) => k.form))])}`;
 
@@ -152,7 +158,7 @@ ${truthBlock(world)}
 
 ${ENTRY_RULES}
 - Orte: Wie kommt man hin, was fällt als Erstes auf, wer ist dort anzutreffen, was kann man dort tun?
-- Orte liegen ineinander: Jeder Ort, der in einem grösseren liegt, nennt dessen id mit "in" (die Kammer im Haus, das Haus im Dorf, das Dorf im Tal) und seine eigene Grösse mit "size": ${PLACE_SIZES.map(([id, name]) => `${id} (${name})`).join(", ")}. Der grösste Ort, in dem alles liegt, hat kein "in". Was im selben Gebäude liegt, ist ein Raum dieses Gebäudes und kein Ort daneben.
+- Orte liegen ineinander: Jeder Ort, der in einem grösseren liegt, nennt dessen id mit "in" (die Kammer im Haus, das Haus im Dorf, das Dorf im Tal) und seine eigene Grösse mit "size": ${PLACE_SIZE_HELP}. Der grösste Ort, in dem alles liegt, hat kein "in". Was im selben Gebäude liegt, ist ein Raum dieses Gebäudes und kein Ort daneben.
 - Dinge: "at" nennt die id des Ortes, an dem es liegt oder steht, wenn es einen festen Platz hat. Gibt es mehrere davon (Münzen, Pfeile, Fässer), steht die Zahl in "count".
 - Ereignisse: "when" sagt in den Worten dieser Welt, wann es war („im Jahr des Hochwassers", „vor drei Wintern"), "ago" als Spanne, wie lange vor Beginn der Geschichte ("12 Jahre", "3 Monate"). Die Tatsachen sagen, was geschah, wer beteiligt war und was davon geblieben ist.
 - Schriften: "body" ist der Wortlaut, so wie er dasteht oder gesungen wird, höchstens etwa 120 Wörter, im Ton dessen, der ihn verfasst hat. Kennt zu Beginn niemand den Inhalt, kommt "bodyKnown":false dazu. Die Tatsachen sagen, was es mit der Schrift auf sich hat.
@@ -343,7 +349,7 @@ Der Kalender dieser Welt zählt in ${p.time?.unitPlural || "Zeiteinheiten"}${p.t
 ${json({ title: p.title, pitch: p.pitch, tone: p.tone, scale: p.scale, time: p.time, pressure: p.pressure, kinds: p.kinds.map((k) => ({ id: k.id, plural: k.plural, form: k.form, text: k.text })) })}
 
 ${p.stats.length ? `## Werte der Spielfigur, die schon feststehen\nSie bleiben, wie sie sind, und werden nicht wiederholt. Verfahren dürfen sie nutzen.\n${p.stats.map((x) => `- ${x.id} = ${x.name} (${x.min} bis ${x.max}, Start ${x.start}): ${x.text}`).join("\n")}\n\n` : ""}## Die Geschichte (versiegelt)
-${truthBlock(world)}
+${craftsBlock(world)}${truthBlock(world)}
 
 ## Einträge (nur Namen)
 ${world.entries.filter((e) => !e.unwritten).map((e) => `${e.name} (${e.kind})`).join(", ")}
@@ -363,9 +369,9 @@ Ein einziges JSON-Objekt mit genau diesen Feldern:
 {
   "traits": [{"id": "kurz-und-klein", "name": "Name", "form": "stufe", "min": 0, "max": 5, "start": 2, "core": false, "group": "Fertigkeiten", "base": "id der zugehörigen Eigenschaft oder null", "who": "wer diesen Wert hat", "text": "ein bis zwei nüchterne Sätze: was er ist, wofür man ihn braucht und was an seinen Grenzen geschieht"}],
   "rules": [{"id": "kurz-und-klein", "name": "Name", "general": false, "known": true, "when": "ein Satz: wann es gilt", "uses": ["ids der Werte"], "how": "drei bis sechs Sätze: der genaue Ablauf mit Zahlen", "outcomes": ["jeder mögliche Ausgang als ein Satz"], "look": "ein Stichwort"}],
-  "abilities": [{"id": "kurz-und-klein", "name": "Name", "mode": "active", "when": "wenige Wörter: wann es einsetzbar ist oder wirkt", "text": "ein bis zwei Sätze: was es genau bewirkt, mit Zahlen", "cost": {"trait": "id eines Vorrats", "amount": 1}, "price": "ein Preis, der keine Zahl ist", "uses": {"max": 2, "per": "wodurch die Einsätze zurückkommen"}, "rule": "id eines Verfahrens", "who": "wer es hat oder wie man dazu kommt", "known": true}]
+  "abilities": [{"id": "kurz-und-klein", "name": "Name", "mode": "active", "when": "wenige Wörter: wann es einsetzbar ist oder wirkt", "text": "ein bis zwei Sätze: was es genau bewirkt, mit Zahlen", "cost": {"trait": "id eines Vorrats", "amount": 1}, "price": "ein Preis, der keine Zahl ist", "uses": {"max": 2, "per": "wodurch die Einsätze zurückkommen"}, "rule": "id eines Verfahrens", "craft": "id der Lehre, zu der es gehört, oder null", "who": "wer es hat oder wie man dazu kommt", "known": true}]
 }
-- "abilities": "mode" ist active oder passive. "cost", "price", "uses" und "rule" stehen nur, wo sie gelten, sonst null.
+- "abilities": "mode" ist active oder passive. "cost", "price", "uses" und "rule" stehen nur, wo sie gelten, sonst null. "craft" nur, wenn unten Lehren dieser Welt aufgeführt sind und das Können zu einer davon gehört; der Kodex zeigt es dann bei dieser Lehre.
 - "general": true tragen nur die Verfahren, die zur Spielweise selbst gehören und die jede Spielerin von Anfang an kennen muss, auch wenn ihre Figur in dieser Welt fremd ist. Bräuche und Einrichtungen der Welt sind nicht allgemein.
 - "look": ein einzelnes kleingeschriebenes Wort dafür, wie dieses Verfahren am Spieltisch aussieht (etwa wuerfel, karten, duell, waage, uhr, gebot, auszaehlung, ritual). Das Programm sucht danach eine passende Darstellung.
 - "start": der Startwert der Spielfigur, oder null, wenn die Spielfigur diesen Wert nicht hat (etwa ein Wert für Orte oder Wesen). Bei "merkmal" entfallen min, max und start.`;

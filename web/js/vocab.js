@@ -39,7 +39,18 @@ export const TIE_SORTS = {
 export const STANCE_WORDS = { "-3": "Todfeind", "-2": "feindlich", "-1": "abgeneigt", 0: "gleichgültig", 1: "gewogen", 2: "freundlich", 3: "verbündet" };
 
 /** How large a place is, from the smallest to the largest. A place lies in a larger one. */
-export const PLACE_SIZES = [["raum", "Raum"], ["gebaeude", "Gebäude"], ["ort", "Ort"], ["gegend", "Gegend"], ["land", "Land"], ["erdteil", "Erdteil"], ["welt", "Welt"]];
+export const PLACE_SIZES = [
+  ["raum", "Raum", "Zimmer, Kammer, Abteil, Deck"],
+  ["gebaeude", "Gebäude", "Haus, Turm, Schiff, Zug, Höhle"],
+  ["quartier", "Quartier", "Teil einer Ortschaft: Gasse, Platz, Hafen, Viertel, Hof"],
+  ["ort", "Ort", "Dorf, Stadt, Station, Lager"],
+  ["gegend", "Gegend", "Tal, Wald, Küste, Strecke"],
+  ["land", "Land", "Reich, Provinz, grosse Insel"],
+  ["erdteil", "Erdteil", ""],
+  ["welt", "Welt", "auch eine andere Ebene oder ein Planet"],
+];
+/** The sizes with what each is meant for, for the instructions to the narrator and the builder. */
+export const PLACE_SIZE_HELP = PLACE_SIZES.map(([id, name, hint]) => `${id} (${name}${hint ? `: ${hint}` : ""})`).join("; ");
 
 /** Colours a kind can take, named after the pigments of medieval book painting. */
 export const PIGMENTS = {

@@ -51,11 +51,11 @@ export const findTie = (world, ref) => (world.ties || []).find((t) => t.id === S
 export const tiesOf = (world, id) => (world.ties || []).filter((t) => !t.ended && (t.a === id || t.b === id));
 
 /** How a tie reads from one of its ends: "gehört zu Zunft der Lotsen (Schreiberin)". `name` names the other end. */
-export function tieWords(tie, from, name, plain = false) {
+export function tieWords(tie, from, name) {
   const sort = TIE_SORTS[tie.sort] || TIE_SORTS.other;
   const forth = tie.a === from;
   const verb = forth ? tie.word || sort.word : tie.back || (UNORDERED.has(tie.sort) ? tie.word || sort.back : sort.back || `(${tie.word || sort.word})`);
-  const extra = [tie.role, tie.sort === "stance" ? (plain ? STANCE_WORDS[tie.level] || "" : `Stufe ${tie.level > 0 ? "+" : ""}${tie.level}`) : "", tie.sort === "way" && tie.minutes ? spanWords(tie.minutes) : "", tie.sort === "company" && tie.along === false ? "gerade nicht dabei" : ""].filter(Boolean).join(", ");
+  const extra = [tie.role, tie.sort === "stance" ? `Stufe ${tie.level > 0 ? "+" : ""}${tie.level}` : "", tie.sort === "way" && tie.minutes ? spanWords(tie.minutes) : "", tie.sort === "company" && tie.along === false ? "gerade nicht dabei" : ""].filter(Boolean).join(", ");
   return `${verb} ${name}${extra ? ` (${extra})` : ""}`;
 }
 
@@ -66,7 +66,17 @@ export function tieWords(tie, from, name, plain = false) {
 export function tieStory(world, tie) {
   const a = findEntry(world, tie.a), b = findEntry(world, tie.b);
   const ref = (e, id) => (e ? `[[${e.id}|${e.name}]]` : id);
-  return `${ref(a, tie.a)} ${tieWords(tie, tie.a, ref(b, tie.b), true)}${tie.text ? `: ${tie.text}` : ""}`;
+  return `${tiePlain(tie, ref(a, tie.a), ref(b, tie.b))}${tie.text ? ` (${tie.text})` : ""}`;
+}
+
+/**
+ * A tie for the player in a form that reads right whatever the two are called, with or without an
+ * article: "Haltung: Gustav Pichler → Mara: abgeneigt", "Weg: Dorf – Pass: 3 Stunden".
+ */
+export function tiePlain(tie, aName, bName) {
+  const sort = TIE_SORTS[tie.sort] || TIE_SORTS.other;
+  const detail = [tie.sort === "stance" ? STANCE_WORDS[tie.level] : "", tie.word, tie.role, tie.sort === "way" && tie.minutes ? spanWords(tie.minutes) : "", tie.sort === "company" && tie.along === false ? "gerade nicht dabei" : ""].filter(Boolean).join(", ");
+  return `${sort.label}: ${aName} ${UNORDERED.has(tie.sort) ? "–" : "→"} ${bName}${detail ? `: ${detail}` : ""}`;
 }
 
 /** One line about a tie for the log and for the narrator. */

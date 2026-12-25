@@ -81,7 +81,8 @@ export function createWindows(ctx) {
     const level = e.unwritten ? 0 : levelOf(e);
     const cls = formClass(book, e);
     const words = commas([
-      e.unwritten ? term("Erwähnt", wordTip("mentioned")) : book.kinds.has(e.kind) ? term(kindName(book, e), kindTip(book, e.kind)) : kindName(book, e),
+      // A place says how large it is, where that is known: "Quartier" tells more than "Ort".
+      e.unwritten ? term("Erwähnt", wordTip("mentioned")) : SIZE_NAMES[e.size] ? term(SIZE_NAMES[e.size], wordTip("size")) : book.kinds.has(e.kind) ? term(kindName(book, e), kindTip(book, e.kind)) : kindName(book, e),
       !e.unwritten && term(LEVELS[level], wordTip(`level${level}`)),
       !e.unwritten && counted(book) && totalCount(e) > 0 && term(`${knownCount(e)} von ${totalCount(e)}`, wordTip("known")),
       e.figure && term("deine Figur", wordTip("figure")),
@@ -136,6 +137,7 @@ export function createWindows(ctx) {
       found.sort((a, b) => (state.sort === "az" ? a.name.localeCompare(b.name, "de") : state.sort === "viel" ? size(b) - size(a) : ctx.isNew(b.id) - ctx.isNew(a.id) || b.index - a.index));
       if (!found.length) return rows.replaceChildren(empty("Nichts gefunden."));
       const out = [];
+      rows.classList.toggle("baum", state.sort === "lage"); // a tree reads in one column
       if (state.sort === "lage") {
         // The largest first, and under each what lies in it. A place whose larger place is not in the list stands at the top.
         const shown = new Set(found.map((e) => e.id));
@@ -453,6 +455,7 @@ export function createWindows(ctx) {
   return { describe, content, exists };
 }
 
+const SIZE_NAMES = Object.fromEntries(PLACE_SIZES);
 const UPGRADE_WORDS = { places: ["Ort eingeordnet", "Orte eingeordnet"], where: ["Aufenthalt", "Aufenthalte"], props: ["Steckbrief", "Steckbriefe"], ties: ["Verbindung", "Verbindungen"], entries: ["Eintrag zur Vorgeschichte", "Einträge zur Vorgeschichte"], traits: ["Wert mit Überschrift", "Werte mit Überschrift"] };
 const addedWords = (added) => Object.entries(UPGRADE_WORDS).filter(([key]) => added?.[key] > 0).map(([key, [one, many]]) => `${added[key]} ${added[key] === 1 ? one : many}`).join(", ");
 /** Worlds being brought up to date right now, so that a redrawn window still shows it. */
