@@ -11,6 +11,8 @@
 //   GET    /api/worlds/:id/events       news while a world is being written (server-sent events)
 //   POST   /api/worlds/:id/resume       continue a world that was interrupted
 //   POST   /api/worlds/:id/stop         stop writing; what is finished stays
+//   POST   /api/worlds/:id/upgrade      bring a world written for an earlier level of the framework up to
+//                                       the newest: the builder adds what is missing, nothing written changes
 //   DELETE /api/worlds/:id              move a world to the trash folder
 //   GET    /api/worlds/:id/desk         what the interface keeps with a world (map, windows)
 //   PUT    /api/worlds/:id/desk         replace it
@@ -34,6 +36,7 @@ import { drawIngredients } from "./ingredients.mjs";
 import { aheadDue } from "./game.mjs";
 import { createPlay, PLAYERS } from "./turn.mjs";
 import { fullView, newWorld, playerView, setStyle, slug, summaryOf } from "./world.mjs";
+import { summaryWords, upgradeWorld as bringUpToDate } from "./upgrade.mjs";
 import { resetStage, upgradeWorld, WRITERS, writeWorld } from "./worldgen.mjs";
 
 const MAX_BODY = 4 * 1024 * 1024;
@@ -325,6 +328,22 @@ export function createApp({ claude, store, webDir, port, model = "sonnet", effor
     if (action === "stop" && req.method === "POST") {
       jobs.get(id)?.controller.abort();
       return json(res, 200, { ok: true });
+    }
+    if (action === "upgrade" && req.method === "POST") {
+      if (!claude.version()) return json(res, 503, { error: "Claude Code was not found on this computer.", code: "no-cli" });
+      await settling.get(id)?.catch(() => {});
+      if (playing.has(id) || running() === id) return json(res, 409, { error: "This world is busy.", code: "busy" });
+      // Under the same lock as a turn: nothing plays while the world is being added to.
+      playing.add(id);
+      try {
+        const fresh = upgradeWorld(await store.load(id));
+        const result = await bringUpToDate(fresh, { ask: claude.ask, save: store.save, backup: store.backup, writer: writers.people });
+        return json(res, 200, { ok: true, ...result, words: summaryWords(result.added), world: { ...playerView(fresh), status: stateOf(fresh) } });
+      } catch (err) {
+        return json(res, err?.code && !["failed", "shape"].includes(err.code) ? 409 : 502, { error: String(err?.message || err).slice(0, 600), code: err?.code || "failed", limits: err?.limits });
+      } finally {
+        playing.delete(id);
+      }
     }
     if (action === "resume" && req.method === "POST") {
       if (world.status === "ready") return json(res, 200, { ok: true });

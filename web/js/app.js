@@ -234,6 +234,7 @@ function worldContext() {
     trash: async () => { if (await trashAfterAsking(session.id)) location.hash = "#/"; },
     setWorld,
     reload,
+    say: (text) => desk.say(text),
     closeGameOpened: () => desk.closeGameOpened(),
   };
 }

@@ -38,6 +38,7 @@ function worldCard(w) {
     h("span", { class: "sigils" }, (w.sigils || []).map((sig) => glyph(sig.icon))),
     ready && w.playing && h("span", { class: "book-run" }, `Es spielt: ${w.playing.figure || "deine Figur"}, ${plural(w.playing.turns || 0, "Zug", "Züge")}`),
     ready && !w.playing && w.runs > 0 && h("span", { class: "book-run" }, `${plural(w.runs, "Figur", "Figuren")} bisher`),
+    ready && w.upgradable && h("span", { class: "leise book-alt" }, "Älterer Stand, lässt sich nachführen"),
     h("span", { class: "leise book-foot" }, ready ? counts : [h("b", {}, STATE_WORDS[w.status] || w.status), " · "], day(w.createdAt)));
 }
 

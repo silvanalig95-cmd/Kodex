@@ -9,7 +9,7 @@ import { dueEvents, figureOf, valueOf } from "./game.mjs";
 import { companions, presentAt, tieLine, tiesOf, tieWords, trail, workLine } from "./fabric.mjs";
 import { FORMS, PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
 import { abilityLine, elapsed, SEGMENTS, settleClock, shownName, styleOf, unitSpan } from "./world.mjs";
-import { spanAtLeast, spanWords } from "../web/js/zeit.js";
+import { agoWords, spanAtLeast, spanWords } from "../web/js/zeit.js";
 
 export const NARRATOR = `Du bist der Erzähler von Kodex, einem Erzählspiel für eine Person.
 
@@ -211,10 +211,10 @@ export function entryBlock(world, e) {
   if (values) lines.push(`Werte: ${values}`);
   for (const s of e.states || []) lines.push(`Zustand ${s.id}: ${s.name}. ${s.text}${s.effect ? ` Wirkung: ${s.effect}.` : ""}${s.until ? ` Bis: ${s.until}.` : ""}`);
   for (const a of e.abilities || []) lines.push(`Können ${a.id}: ${abilityLine(world, a)}${e.figure || a.known ? "" : " [der Figur unbekannt]"}`);
-  for (const p of e.props || []) lines.push(`${p.name}: ${p.text}${p.known === false ? " [der Figur unbekannt]" : ""}`);
+  if (e.props?.length) lines.push(`Steckbrief: ${e.props.map((p) => `${p.name}: ${p.text}${p.known === false ? " [der Figur unbekannt]" : ""}`).join("; ")}`);
   if (e.in || e.size) lines.push(`Lage: ${[e.size ? SIZE_WORDS[e.size] : "", e.in ? `liegt in ${[e.in, ...trail(world, e).slice(1).map((x) => x.id)].join(" > ")}` : ""].filter(Boolean).join(", ")}`);
   if (e.at) lines.push(`Aufenthalt: ${e.at}${e.atKnown ? "" : " [der Figur unbekannt]"}`);
-  if (e.when || e.ago != null) lines.push(`Wann: ${[e.when, e.ago != null ? `vor ${spanWords(e.ago)}, vom Beginn der Geschichte gerechnet` : ""].filter(Boolean).join("; ")}`);
+  if (e.when || e.ago != null) lines.push(`Wann: ${[e.when, e.ago != null ? `${agoWords(e.ago)}, vom Beginn der Geschichte gerechnet` : ""].filter(Boolean).join("; ")}`);
   if (e.holder) lines.push(`Bei: ${e.holder}${e.worn ? " (angelegt)" : ""}`);
   if (e.count != null) lines.push(`Anzahl: ${e.count}`);
   if (e.body) lines.push(`Wortlaut [${e.bodyKnown ? "bekannt" : "der Figur unbekannt"}]:\n${e.body}`);
@@ -237,7 +237,7 @@ function tiesBlock(world) {
 /** Everything that is written, at one moment. Kept unchanged for a whole scene. */
 export function renderWorld(world) {
   const p = world.premise;
-  const figure = figureOf(world);
+  const figure = world.game ? figureOf(world) : null; // before a game there is nobody yet (the world as the builder reads it)
   const rules = world.rules.map(
     (r) =>
       `### ${r.id} · ${r.name}${r.general ? " [Grundregel]" : ""} [${r.known ? "bekannt" : "der Figur unbekannt"}]${r.status === "active" ? "" : r.status === "suspended" ? " [AUSSER KRAFT]" : " [GILT NICHT MEHR]"}\nWann: ${r.when}\nAblauf: ${r.how}\nAusgänge:\n${bullet(r.outcomes)}`,

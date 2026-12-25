@@ -355,3 +355,28 @@ p.blurb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}p.blurb .lei
 .verbrauch-fenster{margin:10px 0}.verbrauch-fenster .reihe{gap:10px;align-items:baseline;flex-wrap:wrap}
 .pegel{height:9px;background:var(--linie);margin-top:5px}.pegel i{display:block;height:100%;background:var(--knopf)}.pegel.voll i{background:var(--text)}
 .verlauf{display:block;width:100%;height:56px;margin:12px 0 4px;border-bottom:1px solid var(--linie)}.verlauf .neu{fill:var(--knopf)}.verlauf .alt{fill:var(--leise);opacity:.45}
+
+/* ---- The fabric: where things lie, how they hang together, what is under way ---- */
+.lage{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 10px;font-family:var(--ui);font-size:15px}
+.lage .groesse{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--leise);border:1px solid var(--linie);padding:1px 7px}
+.lage .pfad{min-width:0}.lage .pfad b{font-weight:600}
+.bande{margin-top:4px}.bande h3{margin-bottom:2px}
+.zeile.band{align-items:baseline;flex-wrap:wrap;gap:4px 14px}.zeile.band .wer{display:inline-flex;align-items:center;gap:7px;flex:0 1 auto;min-width:0}.zeile.band .was{flex:1 1 160px;min-width:0;color:var(--leise)}
+.zeile.band .was .plain{font-weight:400}.rang{font-weight:600;color:var(--text)}
+.glyph.klein{width:18px;height:18px;flex:none}.glyph.klein svg{width:18px;height:18px}
+.marken{display:flex;flex-wrap:wrap;gap:6px 8px;margin:6px 0 0;padding:0}.marke{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;background:var(--blatt2);border:1px solid var(--linie)}
+.haltung{display:inline-flex;align-items:center;gap:9px;color:var(--text)}.haltung b{font-weight:600}
+.haltung .stufen{display:inline-flex;gap:2px;align-items:center}.haltung .stufen i{width:9px;height:9px;border:1.5px solid var(--leise)}.haltung .stufen i.mitte{height:13px}
+.haltung .stufen i.an{background:var(--leise)}.haltung.harm .stufen i.an{background:var(--knopf);border-color:var(--knopf)}.haltung.help .stufen i.an{background:var(--wald);border-color:var(--wald)}
+.schrift{margin:8px 0 2px;padding:14px 18px;background:var(--blatt2);border:1.5px solid var(--linie);border-left:4px double var(--leise);font-family:var(--lese);font-style:italic;line-height:1.6;max-width:70ch}
+.schrift p{margin:0}.schrift p+p{margin-top:.6em}
+.vorhaben{margin-top:8px;padding:9px 12px;background:var(--blatt2);border:1.5px solid var(--linie);border-left-width:4px}.vorhaben p{margin:3px 0 0}
+.vorhaben.threat{border-left-color:var(--knopf)}.vorhaben.work{border-left-color:var(--wald)}.vorhaben.voll{opacity:.75}
+.vorhaben .stand{margin-left:auto;font:var(--tw) 18px/1.2 var(--titel)}.vorhaben .balken{margin:7px 0 2px;color:var(--wald)}.vorhaben.threat .balken{color:var(--knopf)}.vorhaben .balken i{height:11px}
+.vorhaben.sealed{border-left-style:dashed}
+.stueck.tief{margin-left:calc(var(--tiefe,1) * 22px);border-left:1px solid var(--linie);padding-left:12px}
+.anzahl{font-weight:400;color:var(--leise)}
+.hinweis.stand-alt{display:block;border-left:5px solid var(--knopf);padding:12px 16px;margin:10px 0 6px}.hinweis.stand-alt strong{font:var(--tw) 19px/1.25 var(--titel)}
+.hinweis.stand-alt p{margin:6px 0 0;max-width:70ch}.hinweis.stand-alt .reihe{margin-top:10px;align-items:center}.hinweis.stand-alt span{flex:1 1 220px;font-weight:400}
+.knopf.wartet{animation:wait 1.4s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.knopf.wartet{animation:none}}
+.book-alt{display:block;font-size:13px;margin-top:4px}

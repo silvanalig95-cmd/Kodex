@@ -3,11 +3,12 @@
 
 import { readGame } from "./game.js";
 import { parseRefs, plainText } from "./refs.js";
+import { TIE_SORTS } from "./vocab.js";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 
 /** The design's six colours, by the form of a kind. A theme sets them; a world never does. */
-export const FORM_CLASS = { person: "p", place: "o", group: "f", thing: "g", being: "w", lore: "e" };
+export const FORM_CLASS = { person: "p", place: "o", group: "f", thing: "g", being: "w", lore: "e", event: "e", text: "g", folk: "f", craft: "e" };
 
 export const LEVELS = ["Randvermerk", "Abschnitt", "Kapitel"];
 
@@ -15,7 +16,7 @@ export const LEVELS = ["Randvermerk", "Abschnitt", "Kapitel"];
 function readAbility(x) {
   const uses = x?.uses && Number(x.uses.max) > 0 ? { max: Number(x.uses.max), left: x.uses.left == null ? null : Math.max(0, Number(x.uses.left) || 0), per: x.uses.per || "" } : null;
   const cost = x?.cost && x.cost.trait ? { trait: x.cost.trait, name: x.cost.name || x.cost.trait, amount: Number(x.cost.amount) || 0 } : null;
-  return { id: x.id, name: x.name || x.id || "", text: x.text || "", mode: x.mode === "passive" ? "passive" : "active", when: x.when || "", cost, price: x.price || "", uses, rule: x.rule || null, since: x.since ?? null, source: x.source || "", who: x.who || "" };
+  return { id: x.id, name: x.name || x.id || "", text: x.text || "", mode: x.mode === "passive" ? "passive" : "active", when: x.when || "", cost, price: x.price || "", uses, rule: x.rule || null, since: x.since ?? null, source: x.source || "", who: x.who || "", craft: x.craft || null, icon: x.icon || null, known: x.known !== false };
 }
 
 function readEntry(raw, world) {
@@ -42,9 +43,23 @@ function readEntry(raw, world) {
     facts,
     sealedFacts: Number(raw.sealedFacts) || facts.filter((f) => !f.known).length,
     values,
-    props: list(raw.props).map((p) => ({ name: p.name || "", text: p.text || "" })),
+    props: list(raw.props).map((p) => ({ name: p.name || "", text: p.text || "", known: p.known !== false })),
+    sealedProps: Number(raw.sealedProps) || 0,
+    // Where a place lies and how large it is; where anything else is, as far as that is known.
+    in: raw.in || null,
+    size: raw.size || null,
+    at: raw.at || null,
+    atKnown: raw.atKnown !== false,
+    when: raw.when || "",
+    ago: typeof raw.ago === "number" ? raw.ago : null,
+    happened: typeof raw.happened === "number" ? raw.happened : null,
+    body: raw.body || "",
+    hasBody: raw.hasBody === true || !!raw.body,
+    bodyKnown: raw.bodyKnown !== false,
+    count: typeof raw.count === "number" ? raw.count : null,
+    worn: !!raw.worn,
     states: list(raw.states).map((x) => ({ id: x.id, name: x.name || "", text: x.text || "", effect: x.effect || "", until: x.until || "",
-      tone: ["harm", "help", "mark"].includes(x.tone) ? x.tone : "mark", grade: Math.min(3, Math.max(1, Math.round(Number(x.grade)) || 1)), since: x.since ?? null })),
+      tone: ["harm", "help", "mark"].includes(x.tone) ? x.tone : "mark", grade: Math.min(3, Math.max(1, Math.round(Number(x.grade)) || 1)), since: x.since ?? null, icon: x.icon || null })),
     abilities: list(raw.abilities).map(readAbility),
     open: list(raw.open).map(String).filter(Boolean),
     holder: raw.holder || null,
@@ -72,6 +87,10 @@ export function readBook(world) {
     threads: list(world.threads).map((t) => ({ ...t, known: t.known !== false })),
     roles: list(world.roles),
     annals: list(world.annals),
+    // How entries hang together. Behind the curtain all of it shows, marked where the figure does not know.
+    ties: list(world.ties).filter((t) => !t.ended && byId.has(t.a) && byId.has(t.b)).map((t) => ({ id: t.id, a: t.a, b: t.b, sort: TIE_SORTS[t.sort] ? t.sort : "other", word: t.word || "", back: t.back || "", role: t.role || "", text: t.text || "", level: typeof t.level === "number" ? t.level : null, minutes: Number(t.minutes) || 0, along: t.along !== false, known: t.known !== false })),
+    works: list(world.works).filter((w) => !w.dropped).map((w) => ({ id: w.id, name: w.name || "", text: w.text || "", kind: w.kind === "threat" ? "threat" : "work", at: Number(w.at) || 0, of: Math.max(1, Number(w.of) || 1), by: w.by || null, about: w.about || null, done: !!w.done, moves: !!(w.moves || w.every), known: w.known !== false })),
+    conditions: list(world.conditions).map((x) => ({ id: x.id, name: x.name || "", text: x.text || "", effect: x.effect || "", until: x.until || "", tone: ["harm", "help", "mark"].includes(x.tone) ? x.tone : "mark", grade: Math.min(3, Math.max(1, Math.round(Number(x.grade)) || 1)), since: x.since ?? null, icon: x.icon || null })),
     abilities: list(world.abilities).map(readAbility),
     written: world.written && typeof world.written === "object" ? world.written : null,
     sealed: world.sealed || {},
@@ -99,6 +118,49 @@ export const counted = (book) => book.full === true || book.preview === "alles";
 /** What is known of an entry, and how much there is: for "4 von 9 bekannt". */
 export const knownCount = (e) => e.facts.filter((f) => f.known).length;
 export const totalCount = (e) => e.facts.filter((f) => f.known).length + e.sealedFacts;
+
+// ---- The fabric: how entries hang together ---------------------------------------------------
+
+/** The ties an entry has part in. */
+export const tiesOf = (book, id) => book.ties.filter((t) => t.a === id || t.b === id);
+
+/** The larger places a place lies in, from the nearest outwards. */
+export function trailOf(book, e) {
+  const chain = [];
+  const seen = new Set([e.id]);
+  for (let x = e; x?.in; ) {
+    const outer = book.byId.get(x.in);
+    if (!outer || seen.has(outer.id)) break;
+    seen.add(outer.id);
+    chain.push(outer);
+    x = outer;
+  }
+  return chain;
+}
+
+/** The places that lie directly in a place. */
+export const insideOf = (book, e) => book.entries.filter((x) => x.in === e.id);
+
+/** Who and what is at a place, as far as the figure knows; behind the curtain, all of it. */
+export const presentAt = (book, e) => book.entries.filter((x) => x.at === e.id && (book.full || x.atKnown) && x.id !== book.figure?.id);
+
+/** Those who belong to the figure's company, with their ties. */
+export const companyOf = (book) => (book.figure ? book.ties.filter((t) => t.sort === "company" && t.b === book.figure.id).map((t) => ({ tie: t, entry: book.byId.get(t.a) })).filter((x) => x.entry) : []);
+
+/** The abilities that belong to a teaching: what the world has written and what the figure knows others can do. */
+export function abilitiesOfCraft(book, e) {
+  const seen = new Set();
+  const out = [];
+  for (const a of [...book.abilities, ...book.entries.flatMap((x) => x.abilities)]) {
+    if (a.craft !== e.id || seen.has(a.id)) continue;
+    seen.add(a.id);
+    out.push(a);
+  }
+  return out;
+}
+
+/** What happened before the story began, oldest first: entries that say how long ago they were. */
+export const pastOf = (book) => book.entries.filter((e) => e.ago != null && (e.known || book.full)).sort((a, b) => b.ago - a.ago);
 
 /** The parts an entry has grown, with how much each holds. */
 export function partsOf(e) {
@@ -144,7 +206,7 @@ export const searchText = (e) => `${e.name} ${plainText(e.summary)}`.toLowerCase
 
 // ---- What changed between two states of a world --------------------------------------------
 
-const weight = (e) => e.facts.length + e.values.length + e.props.length + e.states.length + e.abilities.length + e.history.length + (e.unwritten ? 0 : 1);
+const weight = (e) => e.facts.length + e.values.length + e.props.length + e.states.length + e.abilities.length + e.history.length + (e.body ? 1 : 0) + (e.unwritten ? 0 : 1);
 
 /**
  * Compares the world before and after a turn: `{ entries: [ids that are new or grew], threads: [ids], events: [ids],
@@ -152,11 +214,12 @@ const weight = (e) => e.facts.length + e.values.length + e.props.length + e.stat
  */
 export function newsBetween(before, after) {
   const entries = [];
+  const tied = (book, id) => book.ties.filter((t) => t.a === id || t.b === id).length;
   for (const e of after.entries) {
     // The player's own figure changes with nearly every step and shows it in the status line.
     if (e.id === after.game?.figure) continue;
     const old = before.byId.get(e.id);
-    if (old && weight(old) >= weight(e) && old.holder === e.holder) continue;
+    if (old && weight(old) >= weight(e) && old.holder === e.holder && old.at === e.at && old.in === e.in && tied(before, e.id) >= tied(after, e.id)) continue;
     entries.push(e.id);
   }
   // A thread or an event is news when the figure knows of it now and did not before.

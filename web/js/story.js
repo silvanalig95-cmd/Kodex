@@ -287,6 +287,9 @@ export function createStory(ctx) {
     thread: () => ["Aufgaben zeigen", () => ctx.open("aufgaben")],
     state: (id) => ["Eintrag zeigen", () => ctx.open(`eintrag:${id}`)],
     ability: (id) => ["Eintrag zeigen", () => ctx.open(`eintrag:${id}`)],
+    tie: (id) => ["Eintrag zeigen", () => ctx.open(`eintrag:${id}`)],
+    work: () => ["Aufgaben zeigen", () => ctx.open("aufgaben")],
+    condition: () => ["Chronik zeigen", () => ctx.open("chronik")],
   };
 
   function itemEl(book, item, live) {
@@ -296,7 +299,7 @@ export function createStory(ctx) {
     // How much time an answer took: a quiet line under it, not a box.
     if (item.t === "note" && item.kind === "span") return h("p", { class: "zeit" }, h("span", {}, item.text), item.now && h("span", {}, `Jetzt: ${item.now}`));
     if (item.t === "note") {
-      const needsEntry = ["place", "entry", "value", "state", "ability"].includes(item.kind);
+      const needsEntry = ["place", "entry", "value", "state", "ability", "tie"].includes(item.kind);
       // The map only for what lies on it: anything else called a place opens as an entry.
       const noted = book.byId.get(item.entry);
       const carried = noted && book.figure && noted.holder === book.figure.id;

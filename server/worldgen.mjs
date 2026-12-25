@@ -6,7 +6,7 @@ import { plainText } from "../web/js/refs.js";
 import { STAGES } from "../web/js/vocab.js";
 import { calendarPrompt, groundPrompt, peoplePrompt, premisePrompt, repairPrompt, rulesPrompt, SYSTEM, truthPrompt } from "./prompts.mjs";
 import { addTie, settleFabric } from "./fabric.mjs";
-import { addEntry, addEvent, addKind, addRole, coverOf, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleLinks, ShapeError } from "./world.mjs";
+import { addEntry, addEvent, addKind, addRole, coverOf, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleKinds, settleLinks, ShapeError } from "./world.mjs";
 
 /** Which model writes which stage. The first two decide what the world is; the rest fill it in. */
 export const WRITERS = {
@@ -266,6 +266,11 @@ export function upgradeWorld(world) {
   world.traits ||= [];
   world.rules ||= [];
   world.abilities ||= [];
+  world.ties ||= [];
+  world.works ||= [];
+  world.conditions ||= [];
+  // A world written before a kind existed gets it now; it stays empty until something is written for it.
+  if (world.premise) settleKinds(world);
   world.seed.play ||= "free";
   if (missing && world.status === "ready") world.status = "paused";
   return world;

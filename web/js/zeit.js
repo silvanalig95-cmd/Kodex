@@ -82,6 +82,9 @@ export function shareWords(share) {
 }
 
 /** A guess at how long a unit lasts, from its name alone; zero when the name does not say. */
+/** A span after "vor": "vor 9 Jahren", "vor 3 Tagen". */
+export const agoWords = (minutes) => `vor ${spanWords(minutes).replace(/\b(Jahre|Monate|Tage)\b/g, "$1n")}`;
+
 /**
  * A span rounded up to what `spanWords` can say: whoever lets that much time pass has let at
  * least `minutes` pass. For «the next day begins in …».

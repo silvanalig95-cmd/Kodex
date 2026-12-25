@@ -243,3 +243,19 @@ test("a tie whose other end nobody wrote is dropped when the world is settled", 
   settleFabric(world);
   assert.ok(!world.ties.some((t) => t.b === "niemand"));
 });
+
+test("who the figure knows only by sight is not named by a tie, on either page", () => {
+  const world = play("little");
+  const jon = world.entries.find((e) => e.id === "jon");
+  run(world, { op: "reveal", entry: "jon", as: "ein Säumer mit zwei Maultieren" });
+  assert.ok(jon.known && jon.seenAs, "the figure knows him by sight only");
+  run(world, { op: "tie", a: "jon", b: "figur", sort: "company", role: "Führer" }, { op: "tie", a: "jon", b: "figur", sort: "stance", level: 2 });
+  const view = playerView(world);
+  const figure = view.entries.find((e) => e.figure);
+  const lines = [...figure.history, ...view.entries.find((e) => e.id === "jon").history].map((h) => h.text).join("\n");
+  assert.match(lines, /Säumer mit zwei Maultieren/);
+  assert.doesNotMatch(lines, /\bJon\b/, "his name stays out of what the player reads");
+  assert.match(lines, /freundlich/, "a stance stands as a word");
+  assert.doesNotMatch(lines, /Stufe/);
+  assert.doesNotMatch(JSON.stringify(view), /\bJon\b/);
+});

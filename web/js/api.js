@@ -22,6 +22,8 @@ export const loadDesk = (id) => api(`${worldPath(id)}/desk`).catch(() => ({}));
 export const saveDesk = (id, desk) => send(`${worldPath(id)}/desk`, desk, "PUT");
 export const saveStyle = (id, style) => send(`${worldPath(id)}/style`, { style }, "PUT");
 export const trashWorld = (id) => api(worldPath(id), { method: "DELETE" });
+/** Brings a world written for an earlier level up to the newest. Takes a minute or more; answers with what was added. */
+export const upgradeWorld = (id) => send(`${worldPath(id)}/upgrade`);
 export const resumeWorld = (id) => send(`${worldPath(id)}/resume`);
 export const stopWorld = (id) => send(`${worldPath(id)}/stop`);
 export const eventsUrl = (id) => `${worldPath(id)}/events`;

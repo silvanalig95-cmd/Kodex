@@ -137,6 +137,7 @@ export function clockTip(book) {
       para("Verweilst du lange, wartet die Welt nicht ewig: Etwas Fälliges tritt ein, jemand kommt auf dich zu, oder es wird einfach später."),
       para(`Der Kalender dieser Welt zählt in der Einheit «${unit}»${c.lasts && c.lasts !== `1 ${unit}` ? ` (Dauer: ${c.lasts})` : ""}. ${c.label} ${c.shareWords === "hat eben begonnen" ? c.shareWords : `ist ${c.shareWords}`}. Ist eine Einheit um, geschieht, was im Kalender für sie fällig war: mit deiner Figur oder ohne sie.`),
       horizon > 0 && para(`Der Kalender ist für etwa ${horizon} Einheiten geschrieben.`),
+      ...book.conditions.flatMap((x) => [lead("Überall gilt", h("b", {}, x.name), x.text && [". ", rich(book, x.text)]), x.effect && lead("Wirkt", rich(book, x.effect)), x.until && lead("Endet", rich(book, x.until))]),
     ];
   };
 }
@@ -185,6 +186,25 @@ const WORDS = {
   entries: ["Einträge entdeckt", "Wie viele Einträge des Kodex die Figur kennengelernt hat, von allen, die für diese Welt geschrieben sind."],
   facts: ["Tatsachen aufgedeckt", "Wie viele einzelne Tatsachen die Figur erfahren hat, von allen, die geschrieben sind. Der Rest bleibt versiegelt, auch für die nächste Figur."],
   threads: ["Fäden", "Offene Fragen und Vorhaben dieser Welt: wie viele die Figur zu Ende gebracht hat und von wie vielen sie überhaupt wusste."],
+  "tie-member": ["Zugehörigkeit", "Wer zu welcher Gruppe, welchem Volk oder welcher Lehre gehört, mit Rang oder Amt, soweit deine Figur davon weiss. Es kann sich im Spiel ändern: Man tritt bei, steigt auf, wird ausgestossen."],
+  "tie-kin": ["Verwandtschaft und Nähe", "Wer mit wem verwandt, befreundet, verfeindet oder sonst eng verbunden ist. Solche Bande erklären oft, warum jemand etwas tut oder verschweigt."],
+  "tie-stance": ["Haltung", "Wie jemand zu einem anderen steht, auf sieben Stufen von Todfeind bis verbündet. Die Haltung gilt nur in eine Richtung und ändert sich durch das, was geschieht. Der Erzähler richtet sich danach, wie jemand reagiert."],
+  "tie-standing": ["Ansehen", "Wie andere zu diesem Eintrag stehen, auf sieben Stufen von Todfeind bis verbündet. Bei deiner Figur: was du dir bei Leuten und Gruppen erworben oder verspielt hast."],
+  "tie-rule": ["Herrschaft und Besitz", "Wer über einen Ort, eine Gruppe oder ein Ding verfügt: regiert, besitzt, führt oder bewacht."],
+  "tie-company": ["Gefolge", "Wer mit jemandem zieht oder für ihn arbeitet. Wer dabei ist, kommt von selbst mit, wenn deine Figur den Ort wechselt; wer zurückbleibt, bleibt, wo er ist. Gefolge hat eigene Köpfe: Es kann sich weigern, gehen oder sterben."],
+  "tie-way": ["Wege", "Die Wege zwischen Orten, mit der gewöhnlichen Dauer. Ein Weg zeigt sich, sobald deine Figur von ihm erfährt oder ihn gegangen ist. Unterwegs vergeht die Zeit entsprechend."],
+  "tie-other": ["Weitere Verbindungen", "Was sonst zwei Einträge verbindet, in den Worten dieser Welt."],
+  size: ["Grösse eines Ortes", "Orte liegen ineinander: der Raum im Gebäude, das Gebäude im Ort, der Ort in der Gegend, die Gegend im Land. Die Zeile zeigt, worin dieser Ort liegt. In der Liste der Orte steht jeder unter dem, in dem er liegt."],
+  inside: ["Darin", "Die Orte, die in diesem liegen, soweit deine Figur sie kennt."],
+  whereabouts: ["Aufenthalt", "Wo jemand oder etwas zuletzt war, soweit deine Figur es weiss. Leute bleiben nicht stehen: Der Stand kann veraltet sein."],
+  when: ["Wann", "Wann das war, in den Worten dieser Welt, und wie lange vor Beginn deiner Geschichte."],
+  past: ["Was vorher war", "Ereignisse aus der Zeit vor deiner Geschichte, soweit deine Figur von ihnen weiss, die ältesten zuerst."],
+  wording: ["Wortlaut", "Was hier wörtlich geschrieben steht oder gesungen wird. Du siehst ihn, sobald deine Figur ihn gelesen oder gehört hat."],
+  work: ["Vorhaben", "Etwas, das mehrere Schritte braucht: ein Bau, eine Reise, eine Heilung, das Vertrauen von jemandem. Der Balken zeigt, wie weit es ist. Was es voranbringt, ergibt sich aus dem, was deine Figur tut."],
+  threat: ["Bedrohung", "Etwas, das näher rückt, ob deine Figur hinsieht oder nicht. Ist der Balken voll, tritt es ein. Manche Bedrohung lässt sich aufhalten oder abwenden."],
+  moves: ["Rückt von selbst vor", "Das Programm zählt mit der Zeit der Welt mit: Nach jeder Frist kommt ein Schritt dazu, auch wenn deine Figur gerade etwas anderes tut."],
+  condition: ["Was überall gilt", "Umstände, die für die ganze Welt gelten: Wetter, Jahreszeit, Krieg, Seuche, ein Erlass. Der Erzähler rechnet mit ihnen, solange sie anhalten."],
+  profile: ["Steckbrief", "Kurze Angaben auf einen Blick. Was deine Figur noch nicht weiss, fehlt."],
 };
 
 const options = (list) => h("ul", {}, list.map((x) => h("li", {}, h("b", {}, `${x.label}: `), x.text)));

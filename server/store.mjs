@@ -37,6 +37,18 @@ export function createStore(dir) {
     }
   }
 
+  /** Keeps a copy of a world as it is saved now, beside it: `world.<name>.json`. An earlier copy of that name stays. */
+  async function backup(world, name) {
+    if (!ID.test(world.id) || !/^[a-z0-9-]{1,40}$/.test(name)) throw new Error("bad backup name");
+    const copy = path.join(dir, world.id, `world.${name}.json`);
+    try {
+      await writeFile(copy, await readFile(fileOf(world.id)), { flag: "wx" });
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
+    }
+    return copy;
+  }
+
   async function list() {
     const names = await readdir(dir, { withFileTypes: true }).catch(() => []);
     const worlds = await Promise.all(names.filter((n) => n.isDirectory() && ID.test(n.name)).map((n) => load(n.name)));
@@ -102,5 +114,5 @@ export function createStore(dir) {
     return next;
   }
 
-  return { dir, load, save, list, trash, loadDesk, saveDesk, wishes, wish };
+  return { dir, load, save, backup, list, trash, loadDesk, saveDesk, wishes, wish };
 }

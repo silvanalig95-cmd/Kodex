@@ -699,7 +699,14 @@ export function playerView(world, { common = false } = {}) {
   // empty. What everyone in this world knows can be asked for on its own (common).
   const blank = !world.game && !common;
   const knownIds = new Set(blank ? [] : world.entries.filter((e) => e.known).map((e) => e.id));
-  const open = (text) => mapRefs(text, (part) => (knownIds.has(part.ref) ? part : part.text));
+  // Whom the figure knows only by a description is never named: where a text calls such an entry by its
+  // true name, the description stands instead.
+  const unnamed = new Map(blank ? [] : world.entries.filter((e) => e.known && e.seenAs).map((e) => [e.id, e]));
+  const open = (text) => mapRefs(text, (part) => {
+    if (!knownIds.has(part.ref)) return part.text;
+    const e = unnamed.get(part.ref);
+    return e && part.text.trim().toLowerCase() === e.name.toLowerCase() ? { ...part, text: e.seenAs } : part;
+  });
   const figureId = world.game?.figure;
   const shownValues = (e) => (e.figure || (figureId && e.holder === figureId) ? Object.keys(e.values || {}) : e.shown || []);
   const usedTraits = new Set(world.entries.filter((e) => knownIds.has(e.id)).flatMap(shownValues));
@@ -709,6 +716,9 @@ export function playerView(world, { common = false } = {}) {
     status: world.status,
     error: world.error,
     createdAt: world.createdAt,
+    // A world written for an earlier level of the framework can be brought up to the newest.
+    level: Number(world.level) || 1,
+    upgradable: upgradable(world),
     seed: world.seed,
     style: styleOf(world),
     stages: stagesView(world),
@@ -775,6 +785,7 @@ export function playerView(world, { common = false } = {}) {
     written: writtenCounts(world),
     game: gameView(world, open),
     usage: usageView(world),
+    upgrades: upgradesView(world),
     // Earlier figures in this world and what became of them.
     annals: (world.annals || []).map((a) => ({ name: a.name, from: a.from, until: a.until, kind: a.kind, end: open(a.end), tally: a.tally })),
   };
@@ -784,16 +795,23 @@ export function playerView(world, { common = false } = {}) {
 export function fullView(world) {
   // A kind nothing was written for is not part of this world.
   const premise = world.premise && { ...world.premise, kinds: world.premise.kinds.filter((k) => world.entries.some((e) => e.kind === k.id)) };
-  return { ...world, premise, view: "full", sealed: sealedCounts(world), usage: usageView(world) };
+  return { ...world, premise, view: "full", sealed: sealedCounts(world), usage: usageView(world), upgradable: upgradable(world), upgrades: upgradesView(world) };
 }
 
 /** One line for the library. */
+/** Whether the builder could add to this world what the framework has learnt since it was written. */
+export const upgradable = (world) => world.status === "ready" && (Number(world.level) || 1) < LEVEL;
+
+/** What earlier upgrades added, for the page: when, and how much of what. */
+const upgradesView = (world) => (world.upgrades || []).map((u) => ({ from: u.from, to: u.to, at: u.at, added: u.added || {} }));
+
 export function summaryOf(world) {
   return {
     id: world.id,
     status: world.status,
     error: world.error,
     createdAt: world.createdAt,
+    upgradable: upgradable(world),
     title: world.premise?.title || null,
     tagline: world.premise?.tagline || null,
     glimpse: world.premise?.glimpse || null,

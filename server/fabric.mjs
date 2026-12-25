@@ -3,7 +3,7 @@
 // as a whole. The world decides what all this means; the program only keeps it, shows it
 // and lets a few things follow from it (companions travel along, threats advance with time).
 
-import { PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
+import { PLACE_SIZES, STANCE_WORDS, TIE_SORTS } from "../web/js/vocab.js";
 import { minutesOf, spanWords } from "../web/js/zeit.js";
 import { findEntry, formOf, int, list, slug, str, uniqueId } from "./world.mjs";
 
@@ -51,12 +51,22 @@ export const findTie = (world, ref) => (world.ties || []).find((t) => t.id === S
 export const tiesOf = (world, id) => (world.ties || []).filter((t) => !t.ended && (t.a === id || t.b === id));
 
 /** How a tie reads from one of its ends: "gehört zu Zunft der Lotsen (Schreiberin)". `name` names the other end. */
-export function tieWords(tie, from, name) {
+export function tieWords(tie, from, name, plain = false) {
   const sort = TIE_SORTS[tie.sort] || TIE_SORTS.other;
   const forth = tie.a === from;
   const verb = forth ? tie.word || sort.word : tie.back || (UNORDERED.has(tie.sort) ? tie.word || sort.back : sort.back || `(${tie.word || sort.word})`);
-  const extra = [tie.role, tie.sort === "stance" ? `Stufe ${tie.level > 0 ? "+" : ""}${tie.level}` : "", tie.sort === "way" && tie.minutes ? spanWords(tie.minutes) : "", tie.sort === "company" && tie.along === false ? "gerade nicht dabei" : ""].filter(Boolean).join(", ");
+  const extra = [tie.role, tie.sort === "stance" ? (plain ? STANCE_WORDS[tie.level] || "" : `Stufe ${tie.level > 0 ? "+" : ""}${tie.level}`) : "", tie.sort === "way" && tie.minutes ? spanWords(tie.minutes) : "", tie.sort === "company" && tie.along === false ? "gerade nicht dabei" : ""].filter(Boolean).join(", ");
   return `${verb} ${name}${extra ? ` (${extra})` : ""}`;
+}
+
+/**
+ * One line about a tie for the pages of the two entries it joins. Names stand as links, so that the player's
+ * view can show each as the figure knows it; a stance stands as a word.
+ */
+export function tieStory(world, tie) {
+  const a = findEntry(world, tie.a), b = findEntry(world, tie.b);
+  const ref = (e, id) => (e ? `[[${e.id}|${e.name}]]` : id);
+  return `${ref(a, tie.a)} ${tieWords(tie, tie.a, ref(b, tie.b), true)}${tie.text ? `: ${tie.text}` : ""}`;
 }
 
 /** One line about a tie for the log and for the narrator. */

@@ -190,6 +190,25 @@ const NEW_RULE = line({
  * `replay` is a saved world (all of it); a new world is written by reading it back.
  * `pace` is the pause between pieces of an answer, in milliseconds.
  */
+/**
+ * Stands in for the builder when an older world is brought up to date: places the places it finds in the
+ * first of them, puts the people there, and joins the first few. Enough to see the page take it in.
+ */
+function upgradeAnswer(prompt) {
+  const heads = [...prompt.matchAll(/^### ([a-z0-9-]+) · (.+?) \((Ort|Person|Gruppe|Ding)\)/gm)].map((m) => ({ id: m[1], name: m[2], form: m[3] }));
+  const of = (form) => heads.filter((x) => x.form === form);
+  const places = of("Ort"), people = of("Person"), groups = of("Gruppe");
+  const out = [];
+  places.forEach((p, i) => out.push({ type: "place", id: p.id, size: i === 0 ? "gegend" : "ort", ...(i > 0 ? { in: places[0].id } : {}) }));
+  people.forEach((p, i) => places.length && out.push({ type: "where", id: p.id, at: places[Math.min(i, places.length - 1)].id, known: true }));
+  people.slice(0, 6).forEach((p) => out.push({ type: "props", id: p.id, props: [{ name: "Erscheinung", text: "wie beschrieben (Vorschau)", known: true }] }));
+  if (places.length > 2) out.push({ type: "tie", sort: "way", a: places[1].id, b: places[2].id, lasts: "2 Stunden", known: true, common: true });
+  if (people.length > 1) out.push({ type: "tie", sort: "stance", a: people[0].id, b: people[1].id, level: 1, text: "kennen sich lange (Vorschau)", known: true, common: true });
+  if (people.length && groups.length) out.push({ type: "tie", sort: "member", a: people[0].id, b: groups[0].id, role: "Mitglied", known: true, common: true });
+  for (const [, id] of prompt.matchAll(/^6\. .*?: (.+)$/gm)) for (const part of id.split(", ")) out.push({ type: "trait", id: part.split(" ")[0], group: "Eigenschaften", base: null });
+  return out.map((o) => JSON.stringify(o)).join("\n");
+}
+
 export function createStandin({ replay = null, pace = 20 } = {}) {
   const worldAnswers = replay ? replayAnswers(replay) : null;
   return {
@@ -200,6 +219,7 @@ export function createStandin({ replay = null, pace = 20 } = {}) {
       if (task === "vorausschreiben") text = ahead(system, prompt);
       else if (task === "Fragen zur Spielfigur") text = sheet(prompt);
       else if (task === "ein neues Verfahren mitten im Spiel") text = NEW_RULE;
+      else if (task === "Eine bestehende Welt nachführen") text = upgradeAnswer(prompt);
       else if (task) {
         const answer = worldAnswers?.[task.replace(/ \(nochmal\)$/, "")];
         if (!answer) throw Object.assign(new Error("Die Vorschau kann keine neue Welt schreiben: Es fehlt eine gespeicherte Welt zum Nachspielen."), { code: "failed" });
