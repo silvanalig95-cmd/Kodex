@@ -14,6 +14,7 @@ import { mapRefs, parseRefs } from "../web/js/refs.js";
 import { KODEX_THEMEN } from "../web/js/themen.js";
 import { FORMS, FORM_ICON, PIGMENTS, STAGES } from "../web/js/vocab.js";
 import { DAY, guessUnit, minutesOf, shareWords, spanWords } from "../web/js/zeit.js";
+import { usageView } from "./usage.mjs";
 
 const UMLAUTS = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
 
@@ -686,6 +687,7 @@ export function playerView(world, { common = false } = {}) {
     sealed: sealedCounts(world),
     written: writtenCounts(world),
     game: gameView(world, open),
+    usage: usageView(world),
     // Earlier figures in this world and what became of them.
     annals: (world.annals || []).map((a) => ({ name: a.name, from: a.from, until: a.until, kind: a.kind, end: open(a.end), tally: a.tally })),
   };
@@ -695,7 +697,7 @@ export function playerView(world, { common = false } = {}) {
 export function fullView(world) {
   // A kind nothing was written for is not part of this world.
   const premise = world.premise && { ...world.premise, kinds: world.premise.kinds.filter((k) => world.entries.some((e) => e.kind === k.id)) };
-  return { ...world, premise, view: "full", sealed: sealedCounts(world) };
+  return { ...world, premise, view: "full", sealed: sealedCounts(world), usage: usageView(world) };
 }
 
 /** One line for the library. */

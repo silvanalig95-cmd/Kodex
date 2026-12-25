@@ -11,6 +11,7 @@ import { applyOps, dueEvents, endCover, figureOf, KNOWLEDGE, startGame, takeAhea
 import { actTask, aheadTask, backTask, calendarTask, changesSince, createStepReader, entryBlock, inventPrompt, NARRATOR, openingTask, renderWorld, resultTask, sheetPrompt, stepPrompt, unseenEndTask } from "./narrate.mjs";
 import { SYSTEM as BUILDER } from "./prompts.mjs";
 import { createTable, parseDice } from "./table.mjs";
+import { countRequest, noteLimits, tallyRequest } from "./usage.mjs";
 import { spanWords } from "../web/js/zeit.js";
 import { askView, elapsed, findEntry, int, list, slug, str } from "./world.mjs";
 import { parseObject } from "./worldgen.mjs";
@@ -68,25 +69,20 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       if (!held) emit({ t: "delta", text: piece });
     });
     const who = players[todo.kind === "opening" ? "opening" : "step"];
+    const prompt = stepPrompt(world, todo.text, { refused: g.refused || [] });
     const meta = await claude.ask(
-      { system: `${NARRATOR}\n\n${g.base.text}`, prompt: stepPrompt(world, todo.text, { refused: g.refused || [] }), model: who.model, effort: who.effort, signal },
+      { system: `${NARRATOR}\n\n${g.base.text}`, prompt, model: who.model, effort: who.effort, signal },
       (piece) => { fed += piece.length; reader.feed(piece); },
     );
     if (!fed) reader.feed(meta.text || "");
-    count(g, meta);
+    count(g, meta, NARRATOR.length + g.base.text.length + prompt.length);
     const reply = reader.end();
     if (!reply.text && !reply.effects.length && !reply.ask && reply.ruling.kind !== "invent") throw new PlayError("empty", "Der Erzähler hat nichts Brauchbares geantwortet.");
     return reply;
   }
 
-  function count(g, meta) {
-    g.usage.steps += 1;
-    g.usage.ms += meta.totalMs || 0;
-    g.usage.listPriceUsd = Math.round((g.usage.listPriceUsd + (meta.listPriceUsd || 0)) * 1e6) / 1e6;
-    // The last few requests in detail, to see what a turn costs and whether the world text was reused.
-    (g.usage.recent ||= []).push({ turn: g.turn, ms: meta.totalMs || 0, firstMs: meta.firstTextMs ?? null, input: meta.tokens?.input || 0, cached: meta.tokens?.cached || 0, output: meta.tokens?.output || 0, usd: meta.listPriceUsd || 0 });
-    if (g.usage.recent.length > 12) g.usage.recent.shift();
-    if (meta.limits) g.usage.limits = meta.limits;
+  function count(g, meta, sent = 0) {
+    countRequest(g.usage, meta, { turn: g.turn, sent, world: g.base?.text?.length || 0 });
   }
 
   /** Has a new rule written, for something the world had no procedure for. */
@@ -401,10 +397,8 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       const taken = takeAhead(world, items, (entry) => entryBlock(world, entry));
       g.ahead = { turn: mark.turn, scene: mark.scene, place: mark.place, taken: (g.ahead?.taken || 0) + taken };
       if (meta) {
-        const u = (g.usage.ahead ||= { requests: 0, ms: 0, listPriceUsd: 0 });
-        u.requests += 1;
-        u.ms += meta.totalMs || 0;
-        u.listPriceUsd = Math.round((u.listPriceUsd + (meta.listPriceUsd || 0)) * 1e6) / 1e6;
+        tallyRequest((g.usage.ahead ||= { requests: 0, ms: 0, listPriceUsd: 0 }), meta);
+        if (meta.limits) noteLimits(g.usage, meta.limits);
       }
       await save(world);
       return taken;

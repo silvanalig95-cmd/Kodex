@@ -135,12 +135,14 @@ export function createDesk({ surface, bar, toast, drop, onBeforeChange = () => {
     for (const b of bar.querySelectorAll("[data-auf]")) {
       const id = b.dataset.auf;
       b.setAttribute("aria-pressed", String(one ? active === id : open.includes(id)));
+      // A button whose window cannot exist yet (no figure before a game) stays out of the bar.
+      b.hidden = id !== MAIN && !b.classList.contains("immer") && !cfg.exists(id);
     }
   }
 
   function drawBar() {
     bar.replaceChildren(...cfg.menu.map((m) => {
-      const cls = `${m.bottom ? "luft" : ""} ${m.phoneOnly ? "nurhandy" : ""}`.trim();
+      const cls = `${m.bottom ? "luft" : ""} ${m.phoneOnly ? "nurhandy" : ""} ${m.always === false ? "" : "immer"}`.trim();
       const hint = `${m.label}${m.key ? `, Taste ${m.key.toUpperCase()}` : ""}`;
       if (m.href) return h("a", { class: cls, href: m.href, title: m.hint || m.label }, line(m.icon), m.label);
       return h("button", { type: "button", class: cls, "data-auf": m.id, title: hint }, line(m.icon), m.label);

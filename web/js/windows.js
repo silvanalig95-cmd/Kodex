@@ -10,6 +10,7 @@ import { link, rich } from "./links.js";
 import { api, saveStyle } from "./api.js";
 import { LANDSCAPES } from "./mapview.js";
 import { STYLE_NOTE, styleField } from "./style.js";
+import { usageBlock } from "./usage.js";
 import { hint, term } from "./peek.js";
 import { sheetOf } from "./sheet.js";
 import { PREVIEW_NAME, PREVIEW_NOTE, previewField } from "./preview.js";
@@ -29,7 +30,7 @@ export const PLANS = {
   alles: { name: "Überblick", columns: [["geschichte"], ["karte", "aufgaben"], ["personen", "gepaeck"]], widths: [0.4, 0.32, 0.28], picture: [[0, 0, 34, 46, true], [37, 0, 25, 27], [37, 29, 25, 17], [65, 0, 25, 22], [65, 24, 25, 22]] },
 };
 
-const TITLES = { karte: "Karte", personen: "Personen", orte: "Orte", kodex: "Kodex", gepaeck: "Gepäck", aufgaben: "Aufgaben", chronik: "Chronik", ansicht: "Ansicht", welt: "Titelseite", wahrheit: "Die Wahrheit" };
+const TITLES = { figur: "Figur", karte: "Karte", personen: "Personen", orte: "Orte", kodex: "Kodex", gepaeck: "Gepäck", aufgaben: "Aufgaben", chronik: "Chronik", ansicht: "Ansicht", welt: "Titelseite", wahrheit: "Die Wahrheit" };
 const LIST_FORM = { personen: "person", orte: "place", kodex: null };
 const EMPTY_LIST = {
   personen: "Noch kennst du niemanden. Wer dir begegnet, steht hier.",
@@ -300,28 +301,6 @@ export function createWindows(ctx) {
 
   // ---- The world's title page ----------------------------------------------------------------
 
-  /** How the world is told from now on: the wish shows and can be changed. */
-  function styleBlock(book) {
-    if (book.full) return null;
-    const field = styleField(`style-${book.id}`, book.world.style || "");
-    const asked = typeof book.world.seed?.style === "string" ? book.world.seed.style.trim() : "";
-    const status = h("span", { class: "leise", role: "status" });
-    const save = async () => {
-      try {
-        const answer = await saveStyle(book.id, field.read());
-        book.world.style = typeof answer?.style === "string" ? answer.style : field.read();
-        status.textContent = book.world.style ? "Übernommen. Gilt ab dem nächsten Zug." : "Übernommen. Es gilt wieder der eigene Ton der Welt.";
-      } catch (err) {
-        status.textContent = err?.code === "busy" || err?.status === 409 ? "Gerade wird erzählt. Versuch es nach diesem Zug noch einmal." : "Das hat nicht geklappt. Der Stil bleibt, wie er war.";
-      }
-    };
-    return [h("h3", {}, "Erzählstil"), h("div", { class: "field style-field" },
-      h("label", { for: field.input.id }, "Wie soll erzählt werden? Leer heisst: im eigenen Ton dieser Welt."), field.input, field.chips,
-      h("div", { class: "reihe" }, h("button", { type: "button", class: "knopf", onclick: save }, "Übernehmen"), status),
-      asked && asked !== (book.world.style || "") && h("p", { class: "leise fine" }, `Beim Schreiben der Welt gewünscht: «${asked}».`),
-      h("p", { class: "leise fine" }, `Gilt ab dem nächsten Zug. Was schon geschrieben ist, bleibt, wie es geschrieben ist. ${STYLE_NOTE}`))];
-  }
-
   function worldView() {
     const book = ctx.book();
     const p = book.premise || {};
@@ -390,6 +369,7 @@ export function createWindows(ctx) {
       const clock = book.game?.clock;
       return { title: book.premise?.title || "Geschichte", note: clock ? `${clock.label}${clock.now ? ` · ${clock.now}` : ""}` : "", noteTip: clock ? clockTip(book) : null };
     }
+    if (type === "figur") return book.figure ? { title: book.figure.name, head: "Deine Figur", headTip: wordTip("figure") } : { title: "Figur" };
     if (type === "eintrag") {
       const e = book.byId.get(rest);
       // The name stands large in the window itself, so the header names the kind only.
@@ -402,6 +382,7 @@ export function createWindows(ctx) {
     const [type, rest] = [id.split(":")[0], id.slice(id.indexOf(":") + 1)];
     if (type in LIST_FORM) return listView(type);
     if (type === "eintrag") return entryView(rest);
+    if (type === "figur") return entryView(ctx.book().figure?.id);
     if (type === "gepaeck") return packView();
     if (type === "aufgaben") return tasksView();
     if (type === "chronik") return chronicleView();
@@ -415,10 +396,33 @@ export function createWindows(ctx) {
     const type = id.split(":")[0];
     if (type === "eintrag") return ctx.book().byId.has(id.slice(8));
     if (type === "wahrheit") return ctx.book().full;
+    if (type === "figur") return !!ctx.book().figure;
     return type === "karte" || type in TITLES;
   };
 
   return { describe, content, exists };
+}
+
+/** How the world is told from now on: the wish shows and can be changed. */
+function styleBlock(book, where = "welt") {
+  if (book.full) return null;
+  const field = styleField(`style-${where}-${book.id}`, book.world.style || "");
+  const asked = typeof book.world.seed?.style === "string" ? book.world.seed.style.trim() : "";
+  const status = h("span", { class: "leise", role: "status" });
+  const save = async () => {
+    try {
+      const answer = await saveStyle(book.id, field.read());
+      book.world.style = typeof answer?.style === "string" ? answer.style : field.read();
+      status.textContent = book.world.style ? "Übernommen. Gilt ab dem nächsten Zug." : "Übernommen. Es gilt wieder der eigene Ton der Welt.";
+    } catch (err) {
+      status.textContent = err?.code === "busy" || err?.status === 409 ? "Gerade wird erzählt. Versuch es nach diesem Zug noch einmal." : "Das hat nicht geklappt. Der Stil bleibt, wie er war.";
+    }
+  };
+  return [h("h3", {}, "Erzählstil"), h("div", { class: "field style-field" },
+    h("label", { for: field.input.id }, "Wie soll erzählt werden? Leer heisst: im eigenen Ton dieser Welt."), field.input, field.chips,
+    h("div", { class: "reihe" }, h("button", { type: "button", class: "knopf", onclick: save }, "Übernehmen"), status),
+    asked && asked !== (book.world.style || "") && h("p", { class: "leise fine" }, `Beim Schreiben der Welt gewünscht: «${asked}».`),
+    h("p", { class: "leise fine" }, `Gilt ab dem nächsten Zug. Was schon geschrieben ist, bleibt, wie es geschrieben ist. ${STYLE_NOTE}`))];
 }
 
 // ---- Ansicht: themes, layouts, text size -------------------------------------------------------
@@ -479,6 +483,7 @@ export function viewSettings(ctx = {}) {
     box.replaceChildren(...[
       inWorld && [h("h3", {}, "Anordnung"), h("div", { class: "wahlen plans" }, Object.entries(PLANS).map(([key, plan]) => h("button", { type: "button", class: "knopf plan", onclick: () => ctx.plan(key) },
         s("svg", { viewBox: "0 0 90 46", preserveAspectRatio: "none", "aria-hidden": "true" }, plan.picture.map(([x, y, width, height, main]) => s("rect", { x, y, width, height, class: main ? "h" : null }))), plan.name)))],
+      inWorld && styleBlock(book, "ansicht"),
       inWorld && [h("h3", {}, "Fenster, die das Spiel öffnet"), h("div", { class: "reihe" }, [["ask", "Nur vorschlagen"], ["auto", "Karte und Gepäck öffnen"]].map(([key, name]) => h("button", { type: "button", class: "knopf", "aria-pressed": pressed(settings.open === key), onclick: () => { settings.open = key; saveSettings(); draw(); } }, name))),
         h("p", { class: "leise" }, "Einträge wie Personen öffnet das Spiel nie von selbst: Ein Klick auf den Namen im Text zeigt sie.")],
       h("h3", {}, "Schriftgrösse"),
@@ -495,6 +500,7 @@ export function viewSettings(ctx = {}) {
       inWorld && [h("h3", {}, PREVIEW_NAME),
         h("p", { class: "leise" }, "Wie viel diese Welt von sich zeigt, bevor deine Figur es erfährt. ", PREVIEW_NOTE, " Was deine Figur kennt, steht immer da."),
         previewField(book.preview, (value) => ctx.setPreview?.(value))],
+      inWorld && usageBlock(book),
       inWorld && [h("h3", {}, "Zum Prüfen"),
         h("p", { class: "leise" }, book.full
           ? "Der Vorhang ist offen: Du siehst alles, was in dieser Welt versiegelt ist. Das ist ein Werkzeug zum Prüfen, nicht zum Spielen."

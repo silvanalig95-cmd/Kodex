@@ -352,3 +352,6 @@ p.blurb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}p.blurb .lei
 .fortschritt p{margin:0 0 5px;display:flex;gap:16px;justify-content:space-between;align-items:baseline}
 .fortschritt .stark,.fortschritt b{font:var(--tw) 18px/1.2 var(--titel)}
 .fortschritt .balken+.balken{margin-top:4px}
+.verbrauch-fenster{margin:10px 0}.verbrauch-fenster .reihe{gap:10px;align-items:baseline;flex-wrap:wrap}
+.pegel{height:9px;background:var(--linie);margin-top:5px}.pegel i{display:block;height:100%;background:var(--knopf)}.pegel.voll i{background:var(--text)}
+.verlauf{display:block;width:100%;height:56px;margin:12px 0 4px;border-bottom:1px solid var(--linie)}.verlauf .neu{fill:var(--knopf)}.verlauf .alt{fill:var(--leise);opacity:.45}

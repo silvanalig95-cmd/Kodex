@@ -31,6 +31,7 @@ const SHELF_MENU = [
 ];
 const WORLD_MENU = [
   { id: MAIN, label: "Spiel", icon: LINES.story, phoneOnly: true },
+  { id: "figur", label: "Figur", key: "f", icon: LINES.figure, always: false },
   { id: "karte", label: "Karte", key: "k", icon: LINES.map },
   { id: "personen", label: "Personen", key: "p", icon: LINES.people },
   { id: "orte", label: "Orte", key: "o", icon: LINES.places },
@@ -155,7 +156,7 @@ function setWorld(world, items = []) {
       for (const id of REGISTERS) if (session.seen.has(id) || desk.isVisible(id)) seenIn(id, neu, before);
       const news = newsBetween(before, book);
       const fresh = new Set(neu.entries);
-      for (const id of news.entries) if (!desk.isVisible(`eintrag:${id}`)) fresh.add(id);
+      for (const id of news.entries) if (!desk.isVisible(entryWindow(id))) fresh.add(id);
       neu.entries = [...fresh].filter((id) => book.byId.has(id));
       neu.threads = [...new Set([...neu.threads, ...news.threads])];
       neu.events = [...new Set([...neu.events, ...news.events])];
@@ -195,6 +196,9 @@ async function curtain(open) {
   } catch { desk.say("Das hat nicht geklappt."); }
 }
 
+/** The window that shows an entry: the player's own figure has one of its own, which no other entry replaces. */
+const entryWindow = (id) => (session?.book.figure?.id === id ? "figur" : `eintrag:${id}`);
+
 /** Arranges the windows as one of the ready-made layouts. */
 function plan(key) {
   const p = PLANS[key];
@@ -202,7 +206,7 @@ function plan(key) {
   const entry = session.lastEntry && book.byId.has(session.lastEntry) ? session.lastEntry : book.figure?.id || book.entries.find((e) => !e.unwritten)?.id;
   let clock = 1;
   const columns = p.columns
-    .map((ids, i) => ({ b: p.widths?.[i] ?? 1, ids: ids.map((id) => (id === "eintrag" ? entry && `eintrag:${entry}` : id)).filter(Boolean) }))
+    .map((ids, i) => ({ b: p.widths?.[i] ?? 1, ids: ids.map((id) => (id === "eintrag" ? entry && entryWindow(entry) : id)).filter(Boolean) }))
     .filter((col) => col.ids.length);
   desk.setLayout({ uhr: 9, spalten: columns.map((col) => ({ b: col.b, felder: col.ids.map((id) => ({ id, h: 1 / col.ids.length, fest: id === MAIN, spiel: false, zeit: clock++ })) })) });
 }
@@ -212,7 +216,7 @@ function worldContext() {
     book: () => session.book,
     isNew: (id) => session.data.neu.entries.includes(id),
     news: () => session.data.neu,
-    open: (id, opt) => desk.open(id, opt),
+    open: (id, opt) => desk.open(id.startsWith("eintrag:") ? entryWindow(id.slice(8)) : id, opt),
     showPlace,
     theme: {
       suggested: () => (isTheme(session.book.premise?.theme) ? session.book.premise.theme : null),
@@ -236,7 +240,7 @@ function worldContext() {
 
 /** A route inside a world names a window to open. */
 function followRoute(route) {
-  if (route.name === "entry" && session.book.byId.has(route.entry)) desk.open(`eintrag:${route.entry}`);
+  if (route.name === "entry" && session.book.byId.has(route.entry)) desk.open(entryWindow(route.entry));
   else if (route.name === "kalender") desk.open("chronik");
   else if (route.name === "faeden") desk.open("aufgaben");
   else if (route.name === "wahrheit") curtain(true).then(() => { if (session?.book.full) desk.open("wahrheit"); });
@@ -344,7 +348,7 @@ document.addEventListener("click", (ev) => {
   if (!target || !session) return;
   ev.preventDefault();
   hideTips();
-  if (session.book.byId.has(target.dataset.e)) desk.open(`eintrag:${target.dataset.e}`, { neben: ev.ctrlKey || ev.metaKey });
+  if (session.book.byId.has(target.dataset.e)) desk.open(entryWindow(target.dataset.e), { neben: ev.ctrlKey || ev.metaKey });
 });
 
 document.addEventListener("keydown", (ev) => {
