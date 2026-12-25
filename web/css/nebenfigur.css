@@ -1,0 +1,64 @@
+/* nebenfigur.css: the figure beside the story. Where the story window has room, the figure's
+   sheet stands next to the text in small and takes the place of the line above the field:
+   from 980px in the column of «In dieser Szene», which steps back, from 1400px in a column of its
+   own on the left, with «In dieser Szene» on the right again. Below 980px the line stays.
+   What counts is the width of the window, not of the screen. Colours and fonts come from
+   themen.css only, through its variables. */
+
+/* Both the column and the line ask the window itself how wide it is, so that never both show or neither. */
+.geschichte{container-name:geschichte}
+/* The column must not grow taller than what is seen of the story: that height is this box's. */
+.geschichte .inhalt{container-type:size}
+
+.nebenfigur{display:none}
+@container geschichte (min-width:980px){
+  .lauf.mit-figur{grid-template-columns:minmax(0,1fr) 290px}
+  .mit-figur>.text{margin:0;justify-self:end}
+  .mit-figur>.rand{display:none}
+  .mit-figur>.nebenfigur{display:block;grid-column:2;grid-row:1;position:sticky;top:22px;align-self:start;max-height:calc(100cqh - 40px);overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--linie) transparent;scrollbar-gutter:stable;container-type:inline-size}
+  .inhalt:has(>.mit-figur)~.eingabe .stand{display:none}
+}
+/* Three columns: the text takes its reading width first, the two beside it share what is left, up to 290px each. */
+@container geschichte (min-width:1400px){
+  .lauf.mit-figur{grid-template-columns:minmax(230px,1fr) minmax(0,70ch) minmax(230px,1fr);max-width:none}
+  .mit-figur>.nebenfigur{grid-column:1;justify-self:end;width:100%;max-width:290px}
+  .mit-figur>.text{grid-column:2;grid-row:1}
+  .mit-figur>.rand{display:block;grid-column:3;grid-row:1;width:100%;max-width:290px}
+}
+
+/* The sheet in small: the same parts as in the figure's window, drawn for a narrow column.
+   What a value means stands one hover away, so the line under each number is left out. */
+.nebenfigur>header .name strong{font:var(--tw) 26px/1.1 var(--titel);overflow-wrap:break-word}
+.nebenfigur>header .marken{margin:8px 0 0}.nebenfigur .marken .stand-state{margin-left:0}
+.nebenfigur .fortschritt{max-width:none;margin:8px 0 0}
+.nebenfigur .fortschritt .stark,.nebenfigur .fortschritt b{font-size:16px}
+.nebenfigur .bogen{gap:13px;margin:14px 0 0}
+.nebenfigur .bogen-teil>h3{margin-bottom:4px;padding-bottom:3px}
+.nebenfigur .bogen .sinn{display:none}
+.nebenfigur .bogen .werte{gap:0}
+.nebenfigur .bogen .wert{flex:1 1 100%;padding:4px 0;background:none;border:0;border-bottom:1px solid var(--linie)}
+.nebenfigur .bogen .wert.kern{border-left:0}
+.nebenfigur .bogen .wert.sealed{padding-left:10px}
+.nebenfigur .bogen .kopfzeile b{font-size:20px}
+.nebenfigur .bogen .kopfzeile b small{font-size:14px}
+.nebenfigur .bogen .kopfzeile .benannt>:last-child{white-space:normal;overflow:visible}
+.nebenfigur .bogen .wert .balken{margin:4px 0 3px}.nebenfigur .bogen .wert .balken i{height:7px}
+/* A tile: sign and number side by side, the name beneath. */
+.nebenfigur .bogen .kacheln{gap:5px;margin-top:6px}
+.nebenfigur .bogen .kachel{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:start;align-items:center;gap:1px 6px;padding:5px 2px}
+.nebenfigur .bogen .kachel b{font-size:21px;justify-self:start}
+.nebenfigur .bogen .kachel .zeichen{width:20px;height:20px;margin:0;justify-self:end}.nebenfigur .bogen .kachel .zeichen svg{width:20px;height:20px}
+.nebenfigur .bogen .kachel .nm{grid-column:1/-1;margin:0;font-size:12.5px;line-height:1.2;overflow-wrap:break-word}
+.nebenfigur .bogen .posten{gap:8px;padding:3px 0}
+.nebenfigur .bogen .posten .nm{overflow-wrap:break-word;hyphens:auto}
+.nebenfigur .bogen .posten .zu{display:none}
+.nebenfigur .bogen .rest{margin-top:5px;font-size:13.5px;line-height:1.4}
+.nebenfigur .bogen .skalen{grid-template-columns:minmax(0,1fr);gap:5px}
+.nebenfigur .bogen .skala .kopfzeile b{font-size:16px}
+.nebenfigur .bogen .stufen{margin-top:2px}.nebenfigur .bogen .stufen i{height:6px}
+.nebenfigur .bogen .zeile{gap:10px;padding:4px 0}.nebenfigur .bogen .zeile dt{flex:1 1 auto}.nebenfigur .bogen .zeile dd{flex:none;text-align:right}
+.nebenfigur .bogen .zeile:first-child{border-top:0}
+.nebenfigur .bogen-teil>.name{width:auto;font-weight:600}.nebenfigur .bogen-teil>dl+.name{margin-top:8px}
+.nebenfigur .bogen-teil>.marken{margin:6px 0 0}
+.nebenfigur .stand-can{min-height:36px;max-width:100%;padding:4px 10px;white-space:normal;text-align:left}
+@media(pointer:coarse){.nebenfigur .stand-can,.nebenfigur .name{min-height:44px}}

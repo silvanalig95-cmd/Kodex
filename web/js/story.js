@@ -11,6 +11,7 @@ import { glyph, h, paragraphs, plural } from "./dom.js";
 import { act, answer, continueGame, DIFFICULTY, KNOWLEDGE, loadSheet, startGame } from "./game.js";
 import { rich } from "./links.js";
 import { plainText } from "./refs.js";
+import { CORE, flowMark, sheetOf } from "./sheet.js";
 import { noteAsk, showGauges, showMatchBoard, showOptionRolls, showRollAsk, showTable } from "./show.js";
 import { speechButton } from "./speech.js";
 import { FIGURE_WISHES, wishForm } from "./vorgaben.js";
@@ -42,7 +43,10 @@ function sync(box, wanted) {
 export function createStory(ctx) {
   const text = h("div", { class: "text" });
   const rail = h("aside", { class: "rand", "aria-label": "In dieser Szene" });
-  const inner = h("div", { class: "inhalt", tabindex: "-1" }, h("div", { class: "lauf" }, text, rail));
+  // The figure's sheet in small, beside the text where the window has room for it (nebenfigur.css).
+  const side = h("aside", { class: "nebenfigur", "aria-label": "Deine Figur" });
+  const lane = h("div", { class: "lauf" }, text, rail, side);
+  const inner = h("div", { class: "inhalt", tabindex: "-1" }, lane);
   const form = h("form", { class: "eingabe" });
   const field = h("input", { id: "act", type: "text", "aria-label": "Eigene Handlung", autocomplete: "off", maxlength: "2000", placeholder: "Oder etwas ganz anderes: Ich …" });
   const nameField = h("input", { id: "figure-name", type: "text", autocomplete: "off", maxlength: "60", placeholder: "Wie heisst du?" });
@@ -79,6 +83,7 @@ export function createStory(ctx) {
   let pinned = 0; // where the program last scrolled to, to notice the player scrolling away
   let restUntil = 0; // when the dice and cards of the turn in flight have come to rest
   let from = 0; // the first element of the latest turn
+  let sideOf = null; // the world the figure beside the story was last drawn from
 
   const keyOf = (item) => (item.n != null ? `item:${item.n}:${item.t}` : JSON.stringify(item));
   /** Builds once per key. Texts are built again when the world changed, because names may link now. */
@@ -399,12 +404,24 @@ export function createStory(ctx) {
     field.setSelectionRange(field.value.length, field.value.length);
   }
 
-  /** How the figure stands, in one line above the field. */
+  /** A number in a line: what it is called, how much of it there is, and whether it changes by itself. */
+  const valueMark = (book, v, e, sign = null) => hint(h("span", { class: "stand-value" }, sign && glyph(sign, "klein zeichen"), h("span", { class: "leise" }, `${v.name} `), h("b", {}, amountOf(v)), flowMark(v)), traitTip(book, v.trait, { value: v, entry: e }));
+  const stateMarks = (book, f) => f.states.map((x) => hint(h("span", { class: `stand-state ${x.tone}` }, signOf(x) && glyph(signOf(x), "klein zeichen"), x.name), stateTip(book, x, f)));
+  /** What the figure can do by its own will, ready to be put into words: the player finishes the sentence. */
+  const canButtons = (book, f) => f.abilities.filter((a) => a.mode === "active").map((a) => hint(h("button", { type: "button", class: `stand-can ${spent(f, a) ? "spent" : ""}`, onclick: () => useAbility(a) },
+    a.name, a.uses && a.uses.left != null && h("span", { class: "leise" }, ` ${a.uses.left}/${a.uses.max}`)), abilityTip(book, a, f)));
+  /** The stores of the place the figure is in, and of the places around it: the air of a ship, the grain of a camp. */
+  function storesOf(book) {
+    const here = book.game?.place ? book.byId.get(book.game.place) : null;
+    return (here ? [here, ...trailOf(book, here)] : []).map((x) => ({ x, values: x.values.filter((v) => !v.sealed && typeof v.value === "number").slice(0, 3) })).filter((s) => s.values.length).slice(0, 2);
+  }
+  const placeName = (book, x) => h("button", { type: "button", class: `name ${formClass(book, x)}`, "data-e": x.id, title: "Vorräte am Ort" }, x.name);
+
+  /** How the figure stands, in one line above the field. Where the figure stands beside the story, the line is not shown. */
   function standing(book) {
     const f = book.figure;
     if (!f) return null;
     // Numbers fit in a line; what a value says in words stands in the figure's own entry.
-    const amount = amountOf;
     const traitOf = (v) => book.traits.find((t) => t.id === v.trait);
     // A figure may have dozens of values. The line shows the world's few own ones; the rest stands in the entry.
     const open = f.values.filter((v) => !v.sealed);
@@ -412,22 +429,47 @@ export function createStory(ctx) {
     const core = numbers.filter((v) => v.core);
     const shown = core.length ? core : numbers.length > 6 ? numbers.slice(0, 5) : numbers;
     const more = open.length - shown.length;
-    // What sinks or rises by itself says so with a small arrow.
-    const flowing = (v) => v.flow && h("span", { class: "fluss", role: "img", "aria-label": v.flow.by < 0 ? "sinkt von selbst" : "steigt von selbst" }, v.flow.by < 0 ? "↓" : "↑");
-    // The stores of the place the figure is in, and of the places around it: the air of a ship, the grain of a camp.
-    const here = book.game?.place ? book.byId.get(book.game.place) : null;
-    const stores = (here ? [here, ...trailOf(book, here)] : []).map((x) => ({ x, values: x.values.filter((v) => !v.sealed && typeof v.value === "number").slice(0, 3) })).filter((s) => s.values.length).slice(0, 2);
     return h("div", { class: "stand" },
       h("button", { type: "button", class: `name ${formClass(book, f)}`, "data-e": f.id, title: "Deine Figur" }, h("strong", {}, f.name)),
-      shown.map((v) => { const n = signOf({ icon: traitOf(v)?.icon, name: v.name, text: traitOf(v)?.text }); return hint(h("span", { class: "stand-value" }, n && glyph(n, "klein zeichen"), h("span", { class: "leise" }, `${v.name} `), h("b", {}, amount(v)), flowing(v)), traitTip(book, v.trait, { value: v, entry: f })); }),
-      f.states.map((x) => hint(h("span", { class: `stand-state ${x.tone}` }, signOf(x) && glyph(signOf(x), "klein zeichen"), x.name), stateTip(book, x, f))),
-      // What the figure can do by its own will, ready to be put into words: the player finishes the sentence.
-      f.abilities.filter((a) => a.mode === "active").slice(0, 3).map((a) => hint(h("button", { type: "button", class: `stand-can ${spent(f, a) ? "spent" : ""}`, onclick: () => useAbility(a) },
-        a.name, a.uses && a.uses.left != null && h("span", { class: "leise" }, ` ${a.uses.left}/${a.uses.max}`)), abilityTip(book, a, f))),
+      shown.map((v) => valueMark(book, v, f, signOf({ icon: traitOf(v)?.icon, name: v.name, text: traitOf(v)?.text }))),
+      stateMarks(book, f),
+      canButtons(book, f).slice(0, 3),
       more > 0 && h("button", { type: "button", class: "stand-more", "data-e": f.id, "aria-label": `${plural(more, "weiterer Wert", "weitere Werte")}: Eintrag der Figur öffnen` }, `+ ${plural(more, "Wert", "Werte")}`),
-      stores.map(({ x, values }) => h("span", { class: "stand-ort" },
-        h("button", { type: "button", class: `name ${formClass(book, x)}`, "data-e": x.id, title: "Vorräte am Ort" }, x.name),
-        values.map((v) => hint(h("span", { class: "stand-value" }, h("span", { class: "leise" }, `${v.name} `), h("b", {}, amount(v)), flowing(v)), traitTip(book, v.trait, { value: v, entry: x }))))));
+      storesOf(book).map(({ x, values }) => h("span", { class: "stand-ort" }, placeName(book, x), values.map((v) => valueMark(book, v, x)))));
+  }
+
+  /**
+   * The figure beside the story: its sheet in small. What the line above the field offers stands first
+   * (name, states, core values, abilities, the stores of the place), the rest of the sheet below it.
+   * It stands there as long as the story of a figure is shown, and is drawn anew when the world changed.
+   */
+  function drawSide(book) {
+    const f = (!starting(book) && book.figure) || null;
+    const world = f ? book : null;
+    if (world === sideOf) return;
+    sideOf = world;
+    lane.classList.toggle("mit-figur", !!f);
+    if (!f) return side.replaceChildren();
+    const part = (title, ...kids) => h("section", { class: "bogen-teil" }, h("h3", {}, h("span", {}, title)), kids);
+    const row = (v, e) => h("div", { class: `zeile ${v.sealed ? "sealed" : ""}` }, h("dt", {}, term(v.name, traitTip(book, v.trait, { value: v, entry: e }))), h("dd", {}, amountOf(v), flowMark(v)));
+    const rows = (values, e) => values.length > 0 && h("dl", {}, values.map((v) => row(v, e)));
+    // A world whose values carry no heading keeps the plain list.
+    const sheet = sheetOf(book, f);
+    const core = sheet ? sheet.sections.filter((s) => s.dataset.teil === CORE) : rows(f.values.filter((v) => v.core), f);
+    const rest = sheet ? sheet.sections.filter((s) => s.dataset.teil !== CORE) : rows(f.values.filter((v) => !v.core), f);
+    // Abilities start a sentence in the field: they are offered while there is a field to act with.
+    const can = book.full || book.game.over ? [] : canButtons(book, f);
+    const stores = storesOf(book);
+    side.replaceChildren(
+      h("header", {},
+        h("button", { type: "button", class: `name ${formClass(book, f)}`, "data-e": f.id, title: "Deine Figur" }, h("strong", {}, f.name)),
+        f.states.length > 0 && h("p", { class: "marken" }, stateMarks(book, f)),
+        sheet?.head),
+      h("div", { class: "bogen" },
+        core,
+        can.length > 0 && part("Können", h("div", { class: "marken" }, can)),
+        stores.length > 0 && part(term("Vorräte am Ort", wordTip("stores")), stores.map(({ x, values }) => [placeName(book, x), rows(values, x)])),
+        rest));
   }
 
   /** Whether the figure may leave a question at the table and do something else instead. */
@@ -562,6 +604,23 @@ export function createStory(ctx) {
     inner.scrollTop = Math.max(0, Math.min(inner.scrollHeight - inner.clientHeight, top));
     pinned = inner.scrollTop;
   }
+  // The line above the field comes and goes with the width of the window and takes its height from the text:
+  // who reads at the end stays at the end when the window changes its size.
+  let atEnd = false;
+  const endOf = () => inner.scrollHeight - inner.clientHeight;
+  const noteEnd = () => { atEnd = endOf() > 0 && endOf() - inner.scrollTop <= 4; };
+  inner.addEventListener("scroll", noteEnd, { passive: true });
+  const sized = new ResizeObserver((changes) => {
+    if (!inner.clientHeight) return; // not shown
+    if (atEnd && changes.some((c) => c.target === inner)) {
+      const held = Math.abs(inner.scrollTop - pinned) <= 4;
+      inner.scrollTop = endOf();
+      if (held) pinned = inner.scrollTop;
+    }
+    noteEnd();
+  });
+  sized.observe(inner);
+  sized.observe(lane);
 
   async function run(kind, payload) {
     const book = ctx.book();
@@ -626,6 +685,7 @@ export function createStory(ctx) {
     const shown = new Set(wanted);
     for (const [key, entry] of made) if (!shown.has(entry.el)) made.delete(key);
     drawRail(book);
+    drawSide(book);
     drawForm(book);
   }
 

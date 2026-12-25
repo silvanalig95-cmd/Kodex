@@ -9,8 +9,10 @@ import { traitTip } from "./explain.js";
 import { rich } from "./links.js";
 import { term } from "./peek.js";
 
+/** The heading of what counts first. Each section says which heading it is (`data-teil`), for a page that shows it apart. */
+export const CORE = "kernwerte";
 /** The headings every sheet knows, in the order a sheet shows them. A world's own come after. */
-const USUAL = ["kernwerte", "eigenschaften", "fertigkeiten", "ansehen"];
+const USUAL = [CORE, "eigenschaften", "fertigkeiten", "ansehen"];
 /** What stands beside the name instead of in a section of its own. */
 const HEAD = "fortschritt";
 const REST = "Weitere Werte";
@@ -18,6 +20,8 @@ const REST = "Weitere Werte";
 const keyOf = (name) => String(name || "").trim().toLowerCase();
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 const shown = (v, low) => (low < 0 ? signed(v.value) : String(v.value));
+/** What sinks or rises by itself says so with a small arrow beside its number. */
+export const flowMark = (v) => (v.flow ? h("span", { class: "fluss", role: "img", "aria-label": v.flow.by < 0 ? "sinkt von selbst" : "steigt von selbst" }, v.flow.by < 0 ? "↓" : "↑") : null);
 /** Which sections stand unfolded, by entry and heading. Kept while the page is open. */
 const unfolded = new Set();
 
@@ -87,22 +91,22 @@ export function sheetOf(book, e) {
     const { v } = item;
     const low = v.min ?? 0;
     return h("div", { class: `wert breit ${v.core ? "kern" : ""} ${v.sealed ? "sealed" : ""}` },
-      h("div", { class: "kopfzeile" }, named(item), h("b", {}, String(v.value), h("small", {}, ` / ${v.max}`))),
+      h("div", { class: "kopfzeile" }, named(item), h("b", {}, String(v.value), h("small", {}, ` / ${v.max}`), flowMark(v))),
       segments(v.value - low, v.max - low),
       line(item));
   };
   const number = (item) => h("div", { class: `wert ${item.v.sealed ? "sealed" : ""}` },
-    h("div", { class: "kopfzeile" }, named(item), h("b", {}, shown(item.v, item.v.min ?? 0))),
+    h("div", { class: "kopfzeile" }, named(item), h("b", {}, shown(item.v, item.v.min ?? 0), flowMark(item.v))),
     line(item));
   const tile = (item) => {
     const low = item.v.min ?? 0;
-    return h("div", { class: `kachel ${item.v.sealed ? "sealed" : ""}` }, sign(item, "mittel"), h("b", { class: item.v.value < 0 ? "neg" : "" }, shown(item.v, low)), name(item, "nm"));
+    return h("div", { class: `kachel ${item.v.sealed ? "sealed" : ""}` }, sign(item, "mittel"), h("b", { class: item.v.value < 0 ? "neg" : "" }, shown(item.v, low), flowMark(item.v)), name(item, "nm"));
   };
   const scale = (item) => {
     const { v } = item;
     const steps = Array.from({ length: v.max - v.min + 1 }, (_, i) => v.min + i);
     return h("div", { class: `skala ${v.sealed ? "sealed" : ""}` },
-      h("div", { class: "kopfzeile" }, named(item), h("b", {}, signed(v.value))),
+      h("div", { class: "kopfzeile" }, named(item), h("b", {}, signed(v.value), flowMark(v))),
       h("span", { class: "stufen", "aria-hidden": "true" }, steps.map((n) => h("i", { class: n === v.value ? "hier" : n === 0 ? "null" : "" }))),
       line(item));
   };
@@ -114,6 +118,7 @@ export function sheetOf(book, e) {
       name(item, "nm"),
       base && term(base.name, traitTip(book, base.id), "zu"),
       v.max != null && h("span", { class: "punkte", "aria-hidden": "true" }, Array.from({ length: v.max - (v.min ?? 0) }, (_, i) => h("i", { class: i < v.value - (v.min ?? 0) ? "an" : "" }))),
+      flowMark(v),
       h("b", {}, String(v.value)));
   };
   const text = (item) => h("div", { class: "zeile" }, h("dt", {}, name(item)), h("dd", {}, String(item.v.value)));
@@ -142,7 +147,7 @@ export function sheetOf(book, e) {
     const listed = list.length ? rows(g, list) : null;
     const sameRange = scales.length === g.items.length && scales.every((x) => x.v.min === scales[0].v.min && x.v.max === scales[0].v.max);
     const note = listed?.note || (sameRange ? `von ${signed(scales[0].v.min)} bis ${signed(scales[0].v.max)}` : "");
-    return h("section", { class: "bogen-teil" },
+    return h("section", { class: "bogen-teil", "data-teil": g.key },
       h("h3", {}, h("span", {}, g.name), note && h("span", { class: "notiz" }, note)),
       cards.length > 0 && h("div", { class: "werte" }, cards.map((item) => (item.look === "bar" ? bar(item) : number(item)))),
       tiles.length > 0 && h("div", { class: "kacheln", style: perRow(tiles.length) }, tiles.map(tile)),
@@ -154,7 +159,7 @@ export function sheetOf(book, e) {
   // Level and experience stand beside the name: numbers on one line, tracks beneath it.
   const progress = groups.get(HEAD)?.items || [];
   const head = progress.length > 0 && h("div", { class: "fortschritt" },
-    h("p", {}, progress.map((item) => h("span", {}, name(item, item.look === "bar" ? "" : "stark"), " ", item.look === "bar" ? `${item.v.value}/${item.v.max}` : h("b", {}, String(item.v.value))))),
+    h("p", {}, progress.map((item) => h("span", {}, name(item, item.look === "bar" ? "" : "stark"), " ", item.look === "bar" ? `${item.v.value}/${item.v.max}` : h("b", {}, String(item.v.value)), flowMark(item.v)))),
     progress.filter((item) => item.look === "bar").map((item) => segments(item.v.value - (item.v.min ?? 0), item.v.max - (item.v.min ?? 0))));
   return { head: head || null, sections: sections.map(section) };
 }
