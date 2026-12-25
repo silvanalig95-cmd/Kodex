@@ -16,25 +16,33 @@ festhält. Er ist Arbeitsgrundlage: Was hier «offen» heisst, ist noch nicht en
   Programm nicht versteht, landet im Wunschbuch (`saves/wishes.json`).
 - **Entdeckerblick.** Jeder Baustein kennt «bekannt» und «versiegelt». Verbindungen, Wege,
   Wortlaute und Vorhaben erscheinen erst, wenn die Figur davon erfährt.
+- **Alles an seinem Platz.** Nicht jeder Aspekt ist eine Rubrik. Die Regel, in dieser Reihenfolge:
+  1. Eine Eigenschaft oder Beziehung *einer* Sache wird eine Zeile an ihrem Eintrag (Rang bei der
+     Zugehörigkeit, Preis beim Angebot, Frist bei der Schuld).
+  2. Was man zusammen mit etwas anschaut, wird ein Abschnitt in dessen Fenster («Was hier gilt» am
+     Ort, «Bietet an» bei der Händlerin, «Spuren» bei der offenen Frage, «Braucht» beim Können).
+  3. Einen eigenen Knopf in der Leiste bekommt nur, was man für sich als Liste durchblättert. Es
+     bleibt bei acht: Figur, Karte, Personen, Orte, Kodex, Gepäck, Aufgaben, Chronik.
 
 ## Die Bausteine
 
 | Baustein | Was er trägt | Wie er sich zeigt |
 |---|---|---|
 | **Eintrag** | Alles, was einen Namen hat. Zehn Formen: Person, Ort, Gruppe, Ding, Wesen, Wissen, Ereignis, Schrift, Volk, Lehre. Welten legen eigene Arten an, jede hat eine Form. | Fenster mit Symbol und Farbe der Form, Verweis im Text |
-| **Tatsache** | Ein Satz über einen Eintrag: fest oder beeinflussbar, bekannt oder versiegelt, mit Quelle (gesehen, gehört, vermutet) | «Bekannt» im Eintrag |
+| **Tatsache** | Ein Satz über einen Eintrag: fest oder beeinflussbar, bekannt oder versiegelt, mit Quelle (gesehen, gehört, vermutet). Eine Tatsache kann **gelten**: als Gesetz, Sitte, Verbot oder Hausregel eines Ortes oder einer Gruppe | «Bekannt» im Eintrag; was gilt, als «Was hier gilt» am Ort oder bei der Gruppe, vererbt an alles, was darin liegt |
 | **Steckbrief** | Kurze benannte Angaben: Alter, Beruf, Herrschaftsform, Währung, Klima, Gewicht | Tabelle unter dem Namen |
-| **Wert** | Zahl oder Wort mit Grenzen: Stufe, Vorrat, Leiste, Merkmal; mit Überschrift und Symbol | Bogen |
+| **Wert** | Zahl oder Wort mit Grenzen: Stufe, Vorrat, Leiste, Merkmal; mit Überschrift und Symbol. Ein Wert kann sich **mit der Zeit von selbst ändern** (Luft, Lampenöl, Hunger); auch Orte, Fahrzeuge und Dinge haben Werte | Bogen; Pfeil am Wert; die Vorräte des Ortes, an dem die Figur ist, in der Zeile unter der Geschichte |
 | **Zustand** | Was an jemandem oder etwas haftet: Wunde, Fluch, Gunst, Belagerung, Sturm. Auch an Orten, Gruppen und an der Welt selbst (**Umstand**) | Karte im Bogen und im Eintrag; ein Umstand der Welt steht im Kopf der Geschichte und in der Chronik |
-| **Können** | Was jemand tun kann und andere nicht: aktiv oder passiv, mit Kosten, Einsätzen, Verfahren; gehört auf Wunsch zu einer **Lehre** | Karten im Bogen und bei der Lehre |
-| **Verbindung** | Wie zwei Einträge zueinander stehen. Sieben Sorten: gehört zu (mit Rang), Verwandtschaft und Nähe, Haltung (feindlich bis verbündet), herrscht über oder besitzt, begleitet (Gefolge), Weg (mit Dauer), freie Verbindung | Abschnitte in beiden Einträgen (Gehört zu, Verwandtschaft, Haltung als Skala, Verfügt über, Gefolge, Wege), auch im Fenster der Figur |
+| **Können** | Was jemand tun kann und andere nicht: aktiv oder passiv, mit Kosten, Einsätzen, Verfahren und dem, was es **braucht** (Stoff, Werkzeug, Rang, Ort); gehört auf Wunsch zu einer **Lehre** | Karten im Bogen und bei der Lehre |
+| **Verbindung** | Wie zwei Einträge zueinander stehen. Neun Sorten: gehört zu (mit Rang), Verwandtschaft und Nähe, Haltung (feindlich bis verbündet), herrscht über oder besitzt, begleitet (Gefolge), Weg (mit Dauer), **Schuld und Versprechen** (mit Betrag und Frist), **Angebot** (mit Preis und Bestand), freie Verbindung | Abschnitte in beiden Einträgen (Gehört zu, Verwandtschaft, Haltung als Skala, Verfügt über, Gefolge, Wege, Schuldet und hat zugesagt, Hat zugut, Bietet an), auch im Fenster der Figur; ihre eigenen Schulden und Guthaben zudem unter Aufgaben |
 | **Lage** | Worin ein Ort liegt und wie gross er ist (Raum, Gebäude, Quartier, Ort, Gegend, Land, Erdteil, Welt); wo sich jemand oder etwas aufhält | Pfad am Ort, Ortsliste als Baum, «Darin», «Hier anzutreffen» und «Hier liegt» am Ort |
 | **Besitz und Menge** | Wer ein Ding hat, wie viele es sind, ob es angelegt ist | Gepäck |
 | **Vorhaben** | Was Schritte braucht: Bau, Reise, Forschung, Heilung, Belagerung; auch Bedrohungen, die von selbst vorrücken | Leiste unter Aufgaben |
 | **Kalender** | Was zu einer bestimmten Zeit geschieht, abwendbar oder nicht | Chronik |
 | **Zeitleiste** | Was war: Ereignisse mit Zeitangabe, vor und während der Geschichte | Chronik |
-| **Faden** | Eine offene Frage mit Einsatz und möglichen Enden | Aufgaben |
+| **Faden** | Eine offene Frage mit Einsatz und möglichen Enden, und den **Spuren**, die die Figur dazu gefunden hat | Aufgaben |
 | **Regel** | Ein Verfahren am Spieltisch: würfeln, ziehen, bieten, wählen | Spieltisch |
+| **Partie** | Ein Verfahren über mehrere gleichartige Runden, das das Programm selbst ausspielt: Zähler, Kartenstapel und Hände, Wahlen mit ihren Würfen, eine Gegenseite mit festem Verhalten, Enden | Spieltisch, in einer von acht Darstellungen: Würfel, Karten, Duell, Leiste, Uhr, Strecke, Waage, Gebot |
 | **Schrift** | Ein Wortlaut, den man lesen kann: Brief, Inschrift, Lied, Vertrag | Gesetzter Text im Eintrag |
 | **Uhr** | Wie viel Zeit vergeht und welcher Zeitpunkt ist | Kopf der Geschichte |
 | **Vorzeichen** | Woran eine tödliche Gefahr zu erkennen war | Nachruf |
@@ -86,11 +94,11 @@ Bausteinen getragen, ohne eigenen · ✎ offen, eigener Baustein denkbar.
 | Herrschaft und Besitz (wer regiert, wem gehört) | Verbindung «herrscht über» | ● |
 | Ruf der Spielfigur bei Gruppen und Leuten | Verbindung «Haltung» zur Figur; Wert | ● |
 | Völker, Arten, Kulturen, Stände | Eintrag (Volk), Zugehörigkeit als Verbindung | ● |
-| Familie, Freundschaft, Liebe, Lehrverhältnis, Schuld | Verbindung «Verwandtschaft und Nähe» | ● |
-| Gesetze, Bräuche, Tabus, Etikette | Eintrag (Wissen) | ✔ |
+| Familie, Freundschaft, Liebe, Lehrverhältnis | Verbindung «Verwandtschaft und Nähe» | ● |
+| Gesetze, Bräuche, Tabus, Etikette | Tatsache, die gilt («Was hier gilt»); Eintrag (Wissen) für ein ganzes Recht | ● |
 | Sprachen und Schriften | Eintrag (Wissen); wer sie kann: freie Verbindung oder Können | ○ |
 | Ämter, Titel, Stände | Rang in der Verbindung; Steckbrief | ● |
-| Regierungsform, Recht, Strafe | Steckbrief und Tatsachen der Gruppe | ○ |
+| Regierungsform, Recht, Strafe | Steckbrief der Gruppe; was gilt | ● |
 | Feste und Rituale | Kalender; Eintrag (Ereignis oder Wissen) | ● |
 | Nachrichten, Gerüchte, öffentliche Meinung | Tatsachen mit Quelle; Umstand | ○ |
 
@@ -101,10 +109,11 @@ Bausteinen getragen, ohne eigenen · ✎ offen, eigener Baustein denkbar.
 | Magie, Technik, Wissenschaft, Kampfkunst als System | Eintrag (Lehre) mit ihrem Können | ● |
 | Zauber, Gaben, Implantate, Kniffe | Können | ✔ |
 | Quellen und Preise der Kraft | Wert (Vorrat), Kosten und Preis des Könnens | ✔ |
+| Zutaten, Werkzeug, Voraussetzungen | «Braucht» am Können | ● |
 | Religionen, Kulte, Weltanschauungen | Eintrag (Wissen oder Lehre); Kirche als Gruppe; Gottheit als Wesen | ● |
 | Wer woran glaubt, wer was beherrscht | Verbindung «gehört zu» | ● |
 | Bücher, Briefe, Inschriften, Lieder, Verträge mit Wortlaut | Eintrag (Schrift) | ● |
-| Geheimnisse und Spuren | versiegelte Tatsachen, Wahrheit | ✔ |
+| Geheimnisse und Spuren | versiegelte Tatsachen, Wahrheit; Spuren bei der offenen Frage | ● |
 | Rätsel, Codes | Schrift; offene Frage | ○ |
 | Erfindungen, Rezepte, Baupläne | Eintrag (Wissen oder Schrift); Vorhaben | ○ |
 
@@ -119,8 +128,11 @@ Bausteinen getragen, ohne eigenen · ✎ offen, eigener Baustein denkbar.
 | Geld, Vorräte, Treibstoff als Zahl | Wert (Vorrat) | ✔ |
 | Wo ein Ding liegt | Lage | ● |
 | Artefakte mit eigener Kraft | Ding mit Können und Zustand | ✔ |
-| Preise, Löhne, Schulden | Steckbrief; Verbindung; Faden | ○ |
-| Handel mit Angebot und Kaufknopf | — | ✎ |
+| Schulden, Löhne, Pfänder | Verbindung «Schuld und Versprechen» mit Betrag und Frist | ● |
+| Preise und Angebote | Verbindung «Angebot» mit Preis und Bestand; gekauft wird im Spiel | ● |
+| Kaufen per Knopf | — | ✎ |
+| Vorräte eines Schiffs, Hauses, Lagers | Wert am Eintrag des Ortes, sichtbar, solange die Figur dort ist | ● |
+| Was sich von selbst verbraucht | Wert, der sich mit der Zeit ändert | ● |
 | Herstellen nach Rezept | Vorhaben | ○ / ✎ |
 | Fahrzeuge, Reittiere | Ding oder Wesen im Gefolge; als Schauplatz ein Ort | ● |
 | Haus, Lager, Stützpunkt der Figur | Ort mit Verbindung «besitzt» | ○ / ✎ |
@@ -159,7 +171,8 @@ Bausteinen getragen, ohne eigenen · ✎ offen, eigener Baustein denkbar.
 | Fristen und was ohne die Figur geschieht | Kalender | ✔ |
 | Was sich zuspitzt | Vorhaben als Bedrohung, das mit der Zeit vorrückt | ● |
 | Eigene Unternehmungen über längere Zeit | Vorhaben | ● |
-| Versprechen, Schwüre, Schulden | Verbindung; Faden | ○ |
+| Versprechen, Schwüre, Gefallen | Verbindung «Schuld und Versprechen»; läuft die Frist ab, erfährt es der Erzähler | ● |
+| Spuren, Beweise, Aussagen | Spur bei der offenen Frage | ● |
 | Vorzeichen und faire Härte | Vorzeichen, angesagtes Wagnis | ✔ |
 | Enden: Tod, Verlust, Abschied, Abschluss | Ende mit Nachruf | ✔ |
 | Szenen und ihr Wechsel | Szene, Chronik | ✔ |
@@ -170,12 +183,16 @@ Bausteinen getragen, ohne eigenen · ✎ offen, eigener Baustein denkbar.
 | Aspekt | Baustein | Stand |
 |---|---|---|
 | Proben, Wettstreit, Glück | Regel am Spieltisch | ✔ |
-| Kampf in Runden | Regel mit gebündelten Würfen | ✔ |
+| Kampf in Runden | Partie (Duell) oder Regel mit gebündelten Würfen | ● |
+| Kartenspiel, Würfelspiel, Wette | Partie mit Kartenstapel, Händen und Einsatz | ● |
+| Sich weiter wagen oder aufhören | Partie mit steigendem Einsatz | ● |
+| Versteigerung, Feilschen | Partie mit Geboten und verdeckter Grenze | ● |
 | Gegner mit eigenen Werten und Zuständen | Eintrag mit Werten | ✔ |
 | Wer anwesend ist | Lage (Aufenthalt) | ● |
 | Stellung, Deckung, Entfernung | Zustand; Tatsachen | ○ / ✎ |
 | Moral, Gesinnung einer Gruppe | Wert der Gruppe; Haltung | ○ |
-| Verhandlung, Verhör, Verfolgung | Regel; Vorhaben für den Fortschritt | ○ |
+| Verhandlung, Verhör, Verfolgung | Partie (Waage, Strecke); Vorhaben für den Fortschritt über Züge | ● |
+| Schloss, Falle, Arbeit gegen die Zeit | Partie (Erfolge sammeln, Uhr) | ● |
 | Massenkampf, Belagerung | Vorhaben, Umstand | ○ |
 
 ### Die Spielfigur
@@ -233,7 +250,9 @@ Ideen ohne Entscheid, in der Reihenfolge, in der sie am meisten bringen dürften
 1. **Karte aus der Lage.** Räume und Gebäude sind keine eigenen Punkte, Wege werden gezeichnet,
    Gewässer und Gebirge folgen den Einträgen. Die Daten dafür (Lage, Grösse, Wege) sind da.
 2. **Beziehungsnetz als Bild:** die Verbindungen eines Eintrags als kleines Netz.
-3. **Handel:** Angebote eines Ortes mit Preis und Kaufknopf.
-4. **Aufstellung im Kampf:** Zonen oder Reihen statt nur Worte.
-5. **Stützpunkt:** ein eigener Ort mit Ausbau, Vorräten und Leuten.
-6. **Roguelike:** Anliegen, Kapitel, Nachlass (besprochen, zurückgestellt).
+3. **Kaufknopf:** Angebote stehen im Kodex; gekauft wird noch mit Worten.
+4. **Aufstellung im Kampf:** Stellungen auf einem kleinen Feld, wie im Schach; hängt an der Karte.
+5. **Rätselschlösser:** Das Programm kennt die Lösung und prüft Versuche.
+6. **Würfel in 3D** mit Physik (die gezeichneten sind gebaut).
+7. **Stützpunkt:** ein eigener Ort mit Ausbau und Leuten (Vorräte trägt der Ort schon).
+8. **Roguelike:** Anliegen, Kapitel, Nachlass (besprochen, zurückgestellt).

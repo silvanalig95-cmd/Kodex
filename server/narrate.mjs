@@ -133,6 +133,15 @@ Regeln und Welt:
 Vorzeichen (nur für dich und das Programm; die Spielerin sieht die Meldung nicht):
 {"op":"sign","text":"woran die Gefahr zu erkennen war, ein Satz aus Sicht der Figur","about":"kennung","threat":"death"}   jedes Mal, wenn deine Erzählung die Figur ein Anzeichen einer Gefahr wahrnehmen lässt, die sie das Leben ("death") oder alles ("loss") kosten kann; das Anzeichen muss in deinem @text stehen
 
+Bevor du abschliesst, prüfe, ob in diesem Zug eines davon geschah. Wenn ja, melde es: Was du nicht meldest, steht nicht im Buch, und beim nächsten Mal weisst auch du es nicht mehr.
+- Jemand schliesst sich der Figur an, tritt in ihren Dienst oder verlässt sie: "tie" mit "company".
+- Etwas beginnt, das mehr als einen Zug braucht, oder etwas rückt näher (Verfolger, Wasser, ein Urteil, eine Krankheit): "work"; in jedem Zug, in dem es vorankommt, ein Schritt.
+- Was überall gilt, ändert sich (das Wetter schlägt um, eine Sperre wird verhängt, Krieg bricht aus): "state" mit "entry":"welt".
+- Etwas wird geliehen, versprochen, geschuldet oder zum Kauf angeboten: "tie" mit "due" oder "offer".
+- Die Figur erfährt, was an einem Ort oder in einer Gruppe gilt: "fact" mit "holds".
+- Die Figur findet etwas zu einer offenen Frage: "clue".
+- Etwas verbraucht sich von jetzt an mit der Zeit: "flow".
+
 Formen für Werte:
 ${VALUE_FORMS}
 

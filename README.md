@@ -182,14 +182,29 @@ Was sonst gilt:
 - **Ganze Runden.** Eine Frage kann mehrere Würfe tragen, jeden mit eigenem Ziel, auch Würfe der
   Gegenseite und solche, die nur fallen, wenn ein früherer gelingt. Eine Wahl kann ihre Würfe
   gleich mitbringen. So braucht eine Kampfrunde eine einzige Antwort von dir.
+- **Partien.** Was über mehrere gleichartige Runden geht (ein Kampf, eine Kartenpartie, eine
+  Verfolgung, ein Schloss, eine Verhandlung, eine Versteigerung), spielt das Programm selbst aus.
+  Die Welt oder der Erzähler legt einmal fest, wie eine Runde geht, wie sich die Gegenseite
+  verhält, was auf dem Spiel steht und wann Schluss ist. Danach folgt Runde auf Runde sofort, ohne
+  Wartezeit; der Erzähler kommt am Ende zurück, oder früher, wenn etwas Vereinbartes eintritt.
+  Die Bausteine dafür: Zähler (Erfolge sammeln, Strecke in Abschnitten, Waage, Uhr), sich weiter
+  wagen, ein Kartenstapel mit Händen, verdeckt gleichzeitig wählen, reihum bieten mit verdeckter
+  Grenze. Zwischen den Runden stehen vorbereitete Sätze, keine frisch geschriebene Erzählung, und
+  eine Partie hat höchstens zwölf Runden.
+- **Etwas anderes tun.** Eine Frage am Spieltisch, die kein Zwang ist, kannst du stehen lassen:
+  Schreib, was deine Figur stattdessen tut.
 - **Enden.** Eine Geschichte endet, wenn die Welt es hergibt: Tod, Scheitern, Abschied, oder weil
   ihre Fäden zu Ende gebracht sind. Danach zeigt eine Bilanz, wie lange die Figur durchgehalten und
   wie viel sie herausgefunden hat, und ein Rückblick: woran es lag, was es angekündigt hat, was du
   gewagt hast und was liegen blieb. Die Welt bleibt, wie sie nun ist, und eine neue Figur kann in
   ihr beginnen. Sie weiss nichts von dem, was die frühere erfahren hat.
-- **Darstellung am Spieltisch.** Würfel, Ziehungen, Wahlen, Gebote und Vergleiche haben eine eigene
-  Darstellung. Verfahren tragen ein Stichwort für ihr Aussehen; fehlt dafür eine Darstellung, zeigt
-  die Seite das Ergebnis schlicht und merkt den Wunsch vor.
+- **Darstellung am Spieltisch.** Würfel werden von der Seite auf den Tisch geworfen und zeigen
+  ihre Zahl erst, wenn sie liegen; die Summe zählt hoch, Zuschläge kommen einzeln dazu, das
+  Ergebnis fällt wie ein Stempel. Höchster Wurf und Eins sind markiert. Ein Klick oder eine Taste
+  springt ans Ende; wer Bewegung im System abgestellt hat, sieht sofort das Ergebnis. Verfahren
+  tragen ein Stichwort für ihr Aussehen: Würfel, Karten, Duell (zwei Seiten gegenüber), Leiste,
+  Uhr, Strecke, Waage, Gebot. Fehlt für etwas eine Darstellung, zeigt die Seite das Ergebnis
+  schlicht und merkt den Wunsch vor.
 - **Das Gefüge der Welt.** Der Kodex hält nicht nur Einträge fest, sondern auch, wie sie
   zusammenhängen: worin ein Ort liegt (Kammer im Haus, Stadt im Land) und wer oder was sich dort
   aufhält, wer zu wem gehört und in welchem Rang, wer mit wem verwandt ist, wie jemand zu jemandem
@@ -198,6 +213,15 @@ Was sonst gilt:
   Mengen, Vorhaben mit Schritten, Bedrohungen, die mit der Zeit von selbst vorrücken, und Umstände,
   die überall gelten (Wetter, Krieg, Seuche). Du siehst davon, was deine Figur weiss; der Rest
   bleibt versiegelt, bis sie es erfährt. Der ganze Katalog steht in `docs/ASPEKTE.md`.
+- **Alles an seinem Platz.** Was zu einem Eintrag gehört, steht bei ihm und bekommt keine eigene
+  Rubrik. Eine Schuld, ein Versprechen oder ein Gefallen steht bei beiden Beteiligten, mit Betrag
+  und Frist; deine eigenen dazu unter Aufgaben. Was jemand anbietet, steht mit Preis und Bestand
+  bei ihm («Bietet an») und beim Ding. Gesetze, Sitten und Verbote stehen als «Was hier gilt» am
+  Ort oder bei der Gruppe und gelten auch in allem, was darin liegt. Spuren sammeln sich bei der
+  offenen Frage, zu der sie gehören. Ein Können sagt, was es braucht. Ein Wert kann sich mit der
+  Zeit von selbst verbrauchen (Luft, Lampenöl, Kostgeld); die Vorräte des Ortes, an dem deine
+  Figur ist, stehen in der Zeile unter der Geschichte. Fristen und Verbrauch zählt das Programm
+  mit der Uhr der Welt.
 - **Zeichen.** Rund 650 Symbole stehen bereit. Werte, Zustände und Können tragen ein Zeichen,
   das sich aus ihrem Namen ergibt (Lebenspunkte ein Kreuz, Verteidigung ein Schild, Stärke ein
   Arm), und ein Eintrag ohne eigenes Symbol bekommt eines, das zu seinem Namen passt. Was die
@@ -305,6 +329,10 @@ startet den Server und schickt eine kurze echte Anfrage an Claude.
 | `web/js/symbole.js` | welches Zeichen zu einem Namen passt (Werte, Zustände, Können, Einträge) |
 | `scripts/build-icons.mjs` | baut `web/js/icons.js` aus dem Symbolsatz; die Liste der Namen steht darin |
 | `server/table.mjs` | Würfel und Ziehungen |
+| `server/rolls.mjs` | was bei einer Frage oder in einer Runde fällt: Würfe, Ziehungen, Hände |
+| `server/match.mjs` | Partien: Verfahren, die das Programm Runde für Runde selbst ausspielt |
+| `web/js/wuerfel.js`, `web/css/wuerfel.css` | die Würfel und wie sie fallen |
+| `web/js/tisch.js` | Darstellungen am Spieltisch: Duell, Karten, Leiste, Uhr, Strecke, Waage, Gebot |
 | `server/ingredients.mjs` | die Zutatenstapel |
 | `server/store.mjs` | Spielstände |
 | `web/` | die Seiten |
