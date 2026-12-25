@@ -2,7 +2,7 @@
 // the world's title page, the view settings, and the truth behind the curtain.
 // The story window lives in story.js, the map in mapview.js.
 
-import { abilitiesOfCraft, counted, entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, pastOf, searchText, signOf, spent, totalCount, trailOf } from "./book.js";
+import { abilitiesOfCraft, amountOf, counted, entriesOfForm, formClass, formOf, iconOf, kindName, knownCount, LEVELS, levelOf, packOf, partsOf, pastOf, searchText, signOf, spent, totalCount, trailOf } from "./book.js";
 import { hereSections, normsSection, sumParts, tieCount, tieSections, whenLine, whereLine, wordingSection, workCard } from "./gefuege.js";
 import { agoWords } from "./zeit.js";
 import { glyph, h, line, LINES, paragraphs, plural, s } from "./dom.js";
@@ -244,7 +244,7 @@ export function createWindows(ctx) {
     const things = packOf(book);
     if (!things.length) return { nodes: [h("div", { class: "inhalt pad" }, empty(book.game ? "Du trägst nichts bei dir." : "Noch trägst du nichts. Das Gepäck füllt sich im Spiel."))] };
     things.sort((a, b) => Number(b.worn) - Number(a.worn));
-    const side = (e) => [e.worn && "angelegt", ...e.values.slice(0, 2).map((v) => `${v.name} ${typeof v.value === "number" && v.max != null && v.form !== "stufe" ? `${v.value}/${v.max}` : v.value}`), ...e.states.map((x) => x.name)];
+    const side = (e) => [e.worn && "angelegt", ...e.values.slice(0, 2).map((v) => `${v.name} ${amountOf(v)}`), ...e.states.map((x) => x.name)];
     return { nodes: [h("div", { class: "inhalt" }, h("div", { class: "liste" }, things.map((e) => h("div", { class: "stueck" },
       glyph(iconOf(book, e), formClass(book, e)),
       h("div", {}, h("button", { type: "button", class: `name ${formClass(book, e)}`, "data-e": e.id }, h("strong", {}, e.name, e.count != null && h("span", { class: "anzahl" }, ` × ${e.count}`))), ctx.isNew(e.id) && [" ", freshMark()], e.summary && h("p", {}, rich(book, e.summary))),

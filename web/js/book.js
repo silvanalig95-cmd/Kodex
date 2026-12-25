@@ -123,6 +123,11 @@ export function iconOf(book, e) {
   return (kind && kept(`${kind.form}|${e.name}|${e.summary || ""}`, () => entrySign(kind.form, e.name, e.summary || ""))) || e.icon || kind?.icon || "secret-book";
 }
 /** The sign of a value, a state or an ability: its own, else one that fits its name; null where none does. */
+/**
+ * A value as a short text: with its upper bound where that bound says something. A grade has
+ * none to show, and a bound of a thousand or more only means "open at the top" (money, debts).
+ */
+export const amountOf = (v) => (typeof v.value !== "number" || v.form === "stufe" || v.max == null || v.max >= 1000 ? String(v.value) : `${v.value}/${v.max}`);
 export const signOf = (x) => x?.icon || (x?.name ? kept(`|${x.name}|${x.text || ""}`, () => signFor(x.name, x.text || "")) : null);
 export const kindName = (book, e) => (e.unwritten ? "Erwähnt" : kindOf(book, e)?.name || "Eintrag");
 

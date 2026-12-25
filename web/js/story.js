@@ -6,7 +6,7 @@
 import { explain } from "./api.js";
 import { abilityTip, ruleTip, stateTip, traitByName, traitTip, wordTip } from "./explain.js";
 import { hint, term } from "./peek.js";
-import { formClass, formOf, iconOf, linkedEntries, signOf, spent, trailOf } from "./book.js";
+import { amountOf, formClass, formOf, iconOf, linkedEntries, signOf, spent, trailOf } from "./book.js";
 import { glyph, h, paragraphs, plural } from "./dom.js";
 import { act, answer, continueGame, DIFFICULTY, KNOWLEDGE, loadSheet, startGame } from "./game.js";
 import { rich } from "./links.js";
@@ -399,7 +399,7 @@ export function createStory(ctx) {
     const f = book.figure;
     if (!f) return null;
     // Numbers fit in a line; what a value says in words stands in the figure's own entry.
-    const amount = (v) => (v.form === "stufe" || v.max == null ? String(v.value) : `${v.value}/${v.max}`);
+    const amount = amountOf;
     const traitOf = (v) => book.traits.find((t) => t.id === v.trait);
     // A figure may have dozens of values. The line shows the world's few own ones; the rest stands in the entry.
     const open = f.values.filter((v) => !v.sealed);

@@ -366,6 +366,7 @@ p.blurb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}p.blurb .lei
 .glyph.zeichen{vertical-align:-3px;margin-right:6px;color:var(--leise)}.glyph.zeichen.leer{visibility:hidden}
 .glyph.mittel{width:26px;height:26px}.glyph.mittel svg{width:26px;height:26px}
 .bogen .benannt{display:inline-flex;align-items:center;min-width:0}.bogen .benannt .glyph{flex:none}
+.bogen .kopfzeile .benannt{flex:1 1 0}.bogen .kopfzeile .benannt>:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bogen .kopfzeile b{flex:none}
 .bogen .wert.kern .benannt .zeichen{color:var(--knopf)}
 .bogen .kachel .zeichen{display:block;margin:0 auto 5px;color:var(--leise)}
 .bogen .posten .zeichen{margin-right:0}
