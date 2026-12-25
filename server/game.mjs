@@ -467,7 +467,7 @@ const entryOf = (world, ref, fallbackToFigure = false) => {
 const traitOf = (world, ref) =>
   (world.traits || []).find((t) => t.id === slug(ref)) || (world.traits || []).find((t) => slug(t.name) === slug(ref)) || refuse(`Es gibt keinen Wert „${ref}“. Lege ihn erst mit "trait" an.`);
 const ruleOf = (world, ref) => world.rules.find((r) => r.id === slug(ref)) || world.rules.find((r) => slug(r.name) === slug(ref)) || refuse(`Es gibt keine Regel „${ref}“.`);
-const boundsOf = (entry, trait) => ({ min: entry.bounds?.[trait.id]?.min ?? trait.min, max: entry.bounds?.[trait.id]?.max ?? trait.max });
+export const boundsOf = (entry, trait) => ({ min: entry.bounds?.[trait.id]?.min ?? trait.min, max: entry.bounds?.[trait.id]?.max ?? trait.max });
 const because = (op) => (str(op.why, 240) ? ` (${str(op.why, 240)})` : "");
 const sourceOf = (world, op) => ({ how: ["seen", "heard", "guessed"].includes(op.how) ? op.how : "seen", from: op.from ? findEntry(world, op.from)?.id || null : null, unit: world.game.clock.unit });
 

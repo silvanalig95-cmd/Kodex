@@ -289,6 +289,8 @@ export function addRule(world, raw, origin = "play") {
     outcomes: list(raw.outcomes).map((o) => str(o, 500)).filter(Boolean).slice(0, 8),
     uses: list(raw.uses).map((u) => slug(u)).filter(Boolean).slice(0, 12),
     look: slug(raw.look) || null, // a keyword for how the page may show it
+    // How the program plays it out round by round, if it is a procedure of rounds. Kept as written and checked when it is used.
+    ...(raw.match && typeof raw.match === "object" && !Array.isArray(raw.match) && JSON.stringify(raw.match).length <= 8000 ? { match: raw.match } : {}),
     origin,
     history: [],
   };
@@ -680,6 +682,8 @@ export function tally(world) {
 
 /** What the page may know of a question the table has put: never what is still hidden. */
 export function askView(ask) {
+  // A match holds what is hidden from the player; what may be seen of it is kept beside it.
+  if (ask.kind === "match") return ask.view;
   const { hidden, warnings, action, auto, ...shown } = ask;
   return shown;
 }

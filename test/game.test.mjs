@@ -205,7 +205,7 @@ test("a roll is asked for, rolled once by the program, and stands", async () => 
   assert.deepEqual(ask.rolls[0].add.map((a) => [a.label, a.value]), [["Mut", 3]], "the program reads the value from the books");
   assert.equal(ask.optional, true);
   assert.ok(!("hidden" in ask) && !("warnings" in ask));
-  await assert.rejects(() => t.play.act(t.world, "Ich gehe weg.", t.emit), { code: "asked" });
+  assert.equal(ask.free, true, "a roll the figure may leave says so");
 
   t.script.push(`@ruling {"kind":"rule","rule":"wagnis"}\n@text\nDie Tür gibt nach.\n@effects\n{"op":"settle","entry":"turm","fact":"f1","text":"Die Tür steht offen."}\n{"op":"settle","entry":"hafen","fact":"f1","text":"Hier liegt kein Boot."}\n{"op":"value","trait":"atem","by":-9,"why":"die Tür"}\n{"op":"time","segments":0}`);
   await t.play.answer(t.world, { id: ask.id, go: true }, t.emit);

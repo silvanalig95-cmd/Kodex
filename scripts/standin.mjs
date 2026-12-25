@@ -11,6 +11,10 @@
 //   wähl, entscheid                   a choice between three options
 //   biet, feilsch                     a bid against a hidden number
 //   vergleich                         a comparison without chance, settled at once
+//   schleuse / stollen / zweikampf    a match the program plays out: successes, pushing on, two sides
+//   kartenpartie / versteigerung      a match with a deck / with a hidden limit
+//   verfolgung / verhandlung / kerze  counters as a path / a balance / a clock
+//   kurz, blick (at an open question) the same question is put again
 //   plötzlich, finde ich              refused: that is not the player's to decide
 //   unmöglich, flieg                  refused: that cannot be done here
 //   duell, wettkampf, erfind          a new rule is written, then applied
@@ -57,6 +61,86 @@ function situation(system, prompt) {
   return { entries, rules, known, place: place ? { id: place[1], name: place[2] } : null, traits, due, now, turn, signs };
 }
 
+/** The matches the stand-in can start, one for each look of the table. */
+function matchFor(has, trait) {
+  const add = trait ? [{ label: trait.name, trait: trait.id }] : [];
+  if (has("schleuse", "erfolge")) return { text: "Das Rad der Schleuse sitzt fest im Rost. Drei Riegel halten sie, und jeder will einzeln überredet sein.", ask: {
+    kind: "match", label: "Die Schleuse öffnen", look: "leiste", stakes: "Der Weg dahinter.", price: "Zeit, und was das Rad dir antut.",
+    tracks: [{ id: "erfolge", name: "Riegel offen", max: 3 }, { id: "fehler", name: "Fehlschläge", max: 3 }],
+    options: [
+      { id: "kraft", label: "Mit Gewalt am Rad", rolls: [{ id: "wurf", label: "Kraft", dice: "1d20", add, target: 11 }] },
+      { id: "kopf", label: "Das Räderwerk lesen", note: "schwerer, aber leiser", rolls: [{ id: "wurf", label: "Verstand", dice: "1d20", add, target: 13 }] },
+      { id: "lassen", label: "Die Schleuse lassen", end: "gelassen" }],
+    after: [{ if: "wurf", track: "erfolge", by: 1, say: "Ein Riegel gibt nach." }, { if: "!wurf", track: "fehler", by: 1, say: "Das Rad schlägt zurück." }],
+    ends: [{ if: "erfolge>=3", outcome: "offen" }, { if: "fehler>=3", outcome: "verklemmt" }],
+    outcomes: [{ id: "offen", label: "Die Schleuse ist offen" }, { id: "verklemmt", label: "Die Schleuse hat sich verklemmt" }, { id: "gelassen", label: "Du lässt die Schleuse" }] } };
+  if (has("tauch", "gas", "stollen")) return { text: "Die Luft im Stollen steht. Jeder Schritt hinein ist einer, den du auch wieder hinaus musst.", ask: {
+    kind: "match", label: "Im Stollen", look: "uhr", stakes: "Was weiter hinten liegt.", price: "Deine Luft.", final: "death",
+    tracks: [{ id: "luft", name: "Luft", start: 6, max: 6, show: "uhr" }, { id: "funde", name: "Funde" }],
+    options: [
+      { id: "weiter", label: "Weiter hinein", note: "Jedes Mal wird es schwerer.", rolls: [{ id: "atem", label: "Durchhalten", dice: "1d20", add, target: 6, rise: 3 }],
+        then: [{ if: "atem", track: "funde", by: 1, say: "Du findest etwas im Schutt." }, { if: "!atem", track: "luft", by: -2, say: "Du hustest, und die Lampe flackert." }] },
+      { id: "um", label: "Umkehren", end: "heil" }],
+    after: [{ track: "luft", by: -1 }],
+    ends: [{ if: "luft<=0", outcome: "ohne-luft" }],
+    outcomes: [{ id: "heil", label: "Du kommst hinaus" }, { id: "ohne-luft", label: "Die Luft ist aufgebraucht" }] } };
+  if (has("zweikampf", "ringkampf", "fecht")) return { text: "Er zieht blank und nickt dir zu. Jemand macht Platz.", ask: {
+    kind: "match", label: "Zweikampf", look: "duell", stakes: "Wer stehen bleibt.", price: "Blut.", must: true,
+    tracks: [{ id: "du", name: "Deine Kraft", start: 8, max: 8 }, { id: "er", name: "Seine Kraft", start: 8, max: 8, by: "world" }],
+    set: { deckung: 12, seine: 4 },
+    options: [
+      { id: "hieb", label: "Zuschlagen", rolls: [{ id: "hieb", label: "Dein Hieb", dice: "1d20", add, target: "deckung" }, { id: "schaden", label: "Dein Schaden", dice: "1d6", when: "hieb" }], then: [{ if: "hieb", track: "er", by: "-schaden", say: "Dein Hieb sitzt." }, { if: "!hieb", say: "Dein Hieb geht ins Leere." }] },
+      { id: "lauern", label: "Lauern", note: "Sein Hieb fällt leichter, deiner später schwerer." , then: [{ say: "Du wartest auf die Lücke." }] },
+      { id: "aufgeben", label: "Die Waffe senken", end: "aufgegeben" }],
+    reply: [{ id: "gegen", label: "Sein Hieb", by: "world", dice: "1d20", add: [{ label: "Übung", value: "seine" }], target: 13 }, { id: "wunde", label: "Sein Schaden", by: "world", dice: "1d6", when: "gegen" }],
+    after: [{ if: "gegen", track: "du", by: "-wunde", say: "Seine Klinge findet dich." }],
+    ends: [{ if: "er<=0", outcome: "sieg" }, { if: "du<=0", outcome: "niederlage" }, { if: "du<=3", outcome: "angeschlagen", pause: true }],
+    outcomes: [{ id: "sieg", label: "Er liegt am Boden" }, { id: "niederlage", label: "Du gehst zu Boden" }, { id: "aufgegeben", label: "Du gibst auf" }, { id: "angeschlagen", label: "Du bist angeschlagen" }] } };
+  if (has("kartenpartie", "karten spielen", "poker")) return { text: "Man rückt für dich. Jemand mischt, ohne hinzusehen.", ask: {
+    kind: "match", label: "Kartenpartie", look: "karten", stakes: "Der Topf.", price: "Dein Einsatz.", deck: { standard: 32 },
+    tracks: [{ id: "gewinn", name: "Dein Gewinn", start: 0, min: -20 }], set: { einsatz: 2 },
+    deal: [{ id: "blatt", label: "Dein Blatt", cards: 3, score: "set" }, { id: "gegner", label: "Blatt der Gegenseite", by: "world", cards: 3, score: "set", hidden: true }],
+    options: [
+      { id: "mit", label: "Mitgehen", note: "Einsatz 2", then: [{ if: "blatt>gegner", track: "gewinn", by: "einsatz", say: "Dein Blatt ist besser." }, { if: "blatt<=gegner", track: "gewinn", by: "-einsatz", say: "Die Gegenseite streicht ein." }] },
+      { id: "hoch", label: "Erhöhen", ask: { label: "Um wie viel?", min: 1, max: 6 }, then: [{ if: "blatt>gegner", track: "gewinn", by: "zahl", say: "Du gewinnst den erhöhten Topf." }, { if: "blatt<=gegner", track: "gewinn", by: "-zahl", say: "Das war teuer." }] },
+      { id: "passen", label: "Passen", then: [{ say: "Du legst das Blatt weg." }] },
+      { id: "aus", label: "Vom Tisch aufstehen", end: "aufgestanden" }],
+    ends: [{ if: "runde>=6", outcome: "schluss" }],
+    outcomes: [{ id: "schluss", label: "Die Partie ist aus" }, { id: "aufgestanden", label: "Du stehst vom Tisch auf" }] } };
+  if (has("versteiger", "auktion")) return { text: "«Wer bietet?» Der Hammer liegt schon bereit.", ask: {
+    kind: "match", label: "Versteigerung", look: "gebot", stakes: "Das Stück.", price: "Was du bietest.",
+    set: { grenze: { value: 9, hidden: true, label: "Grenze der Gegenseite" } },
+    tracks: [{ id: "gebot", name: "Höchstes Gebot", start: 4 }],
+    options: [
+      { id: "bieten", label: "Überbieten", note: "ein Schritt höher", then: [{ track: "gebot", by: 1 }, { if: "gebot>=grenze", end: "zuschlag" }, { track: "gebot", by: 1, say: "Die Gegenseite überbietet." }] },
+      { id: "aus", label: "Aussteigen", end: "ausgestiegen" }],
+    outcomes: [{ id: "zuschlag", label: "Der Zuschlag geht an dich" }, { id: "ausgestiegen", label: "Du steigst aus" }] } };
+  if (has("verfolg", "wettlauf")) return { text: "Er rennt, bevor du etwas sagen kannst. Die Gasse ist lang.", ask: {
+    kind: "match", label: "Verfolgung", look: "strecke", stakes: "Ihn einholen.", price: "Atem.",
+    tracks: [{ id: "du", name: "Du", max: 6, show: "strecke" }, { id: "er", name: "Der Flüchtige", start: 2, max: 6, by: "world", show: "strecke" }],
+    options: [
+      { id: "rennen", label: "Rennen", rolls: [{ id: "lauf", label: "Dein Lauf", dice: "1d6" }], then: [{ track: "du", by: "lauf" }] },
+      { id: "abkuerzen", label: "Abkürzen", note: "gewagt", rolls: [{ id: "sprung", label: "Über die Mauer", dice: "1d20", add, target: 12 }], then: [{ if: "sprung", track: "du", by: 3, say: "Du kommst vor ihm heraus." }, { if: "!sprung", say: "Du bleibst hängen." }] },
+      { id: "lassen", label: "Ihn laufen lassen", end: "entkommen" }],
+    reply: [{ id: "flucht", label: "Sein Lauf", by: "world", dice: "1d4" }],
+    after: [{ track: "er", by: "flucht" }],
+    ends: [{ if: "du>=er", outcome: "eingeholt" }, { if: "er>=6", outcome: "entkommen" }],
+    outcomes: [{ id: "eingeholt", label: "Du holst ihn ein" }, { id: "entkommen", label: "Er entkommt" }] } };
+  if (has("verhandl", "überzeug")) return { text: "Sie verschränkt die Arme. «Dann überzeug mich.»", ask: {
+    kind: "match", label: "Verhandlung", look: "waage", stakes: "Ihr Wort.", price: "Deines.",
+    tracks: [{ id: "dafuer", name: "Für dich", start: 1 }, { id: "dagegen", name: "Gegen dich", start: 2, by: "world" }],
+    options: [
+      { id: "gruende", label: "Gründe nennen", rolls: [{ id: "wurf", label: "Überzeugen", dice: "1d20", add, target: 11 }], then: [{ if: "wurf", track: "dafuer", by: 1, say: "Sie nickt langsam." }, { if: "!wurf", track: "dagegen", by: 1, say: "Sie schüttelt den Kopf." }] },
+      { id: "druck", label: "Druck machen", note: "wirkt doppelt, in beide Richtungen", rolls: [{ id: "wurf", label: "Einschüchtern", dice: "1d20", add, target: 14 }], then: [{ if: "wurf", track: "dafuer", by: 2, say: "Sie weicht zurück." }, { if: "!wurf", track: "dagegen", by: 2, say: "Jetzt ist sie wütend." }] },
+      { id: "gehen", label: "Das Gespräch beenden", end: "abgebrochen" }],
+    ends: [{ if: "dafuer>=4", outcome: "einig" }, { if: "dagegen>=5", outcome: "abgelehnt" }],
+    outcomes: [{ id: "einig", label: "Ihr werdet euch einig" }, { id: "abgelehnt", label: "Sie lehnt ab" }, { id: "abgebrochen", label: "Du brichst ab" }] } };
+  if (has("kerze", "ritual")) return { text: "Die Kerze ist halb herunter. Solange sie brennt, hört dich, was du rufst.", ask: {
+    kind: "choose", prompt: "Was tust du, solange sie brennt?", look: "kerze", tracks: [{ name: "Kerze", value: 3, max: 8, show: "uhr" }, ...(trait ? [{ trait: trait.id }] : [])],
+    options: [{ id: "rufen", label: "Rufen" }, { id: "lesen", label: "Weiterlesen" }, { id: "loeschen", label: "Die Kerze löschen" }] } };
+  return null;
+}
+
 function step(system, prompt) {
   const s = situation(system, prompt);
   const general = s.rules.find((r) => r.general) || s.rules[0];
@@ -101,6 +185,12 @@ function step(system, prompt) {
       { id: "weichen", label: "Zurückweichen", note: "Du gibst den Platz auf." },
     ],
   });
+  // A match the program played out: told in one go at its end, or briefly where it halts.
+  if (/^Die Partie «[^»]+» hält nach Runde/.test(s.now)) return out({ text: "Einen Atemzug lang steht alles still. Dann geht es weiter.", effects: [{ op: "time", minutes: 1 }], ask: { again: true } });
+  if (/^Die Partie «/.test(s.now)) {
+    const how = /Ausgang: (.+?)\.$/m.exec(s.now)?.[1] || "Es ist vorbei";
+    return out({ ruling: { kind: "rule", rule: general?.id }, text: `${how}. Es ist still danach, wie immer, wenn etwas entschieden ist. Was es gekostet hat, merkst du erst jetzt.`, effects: [{ op: "time", minutes: 20 }], options });
+  }
   if (/^Ergebnis am Spieltisch/.test(s.now) && /Handgemenge/.test(s.now)) {
     if (/gewählt: Zurückweichen/.test(s.now)) return out({ text: "Du gibst Raum, Schritt um Schritt, bis nichts mehr zwischen euch ist als Abstand. Er setzt nicht nach.", effects: [{ op: "time", minutes: 40 }], options });
     const hit = /Dein Hieb: [^;]*→ erreicht/.test(s.now);
@@ -125,6 +215,10 @@ function step(system, prompt) {
   const has = (...words) => words.some((w) => said.includes(w));
   if (has("plötzlich", "finde ich")) return out({ ruling: { kind: "not-yours" }, text: "Was dort liegt oder geschieht, bestimmst nicht du. Du kannst nachsehen, suchen oder jemanden fragen." });
   if (has("unmöglich", "flieg")) return out({ ruling: { kind: "no" }, text: "Das geht in dieser Welt nicht. Du kannst es auf einem anderen Weg versuchen." });
+  // A question that was left open and only a small thing in between: the same question again.
+  if (/stelle dieselbe Frage wieder/.test(s.now) && has("kurz", "blick", "frage nach", "schaue")) return out({ text: "Du nimmst dir den Augenblick. Viel Neues zeigt er dir nicht, aber die Frage ist dieselbe geblieben.", effects: [{ op: "time", minutes: 1 }], ask: { again: true } });
+  const match = matchFor(has, trait);
+  if (match) return out({ ruling: { kind: "rule", rule: general?.id }, text: match.text, effects: [{ op: "time", minutes: 2 }], ask: match.ask });
   if (has("duell", "wettkampf", "erfind") && !s.rules.some((r) => r.id === "kraeftemessen") && !prompt.includes("kraeftemessen")) return `@ruling ${line({ kind: "invent", need: "Ein Kräftemessen zwischen zwei Leuten, in Runden." })}`;
   if (has("duell", "wettkampf", "erfind")) return out({ ruling: { kind: "rule", rule: "kraeftemessen" }, text: "Ihr stellt euch gegenüber. Jemand zählt an.", effects: [{ op: "time", minutes: 40 }], ask: { kind: "roll", rule: "kraeftemessen", label: "Erste Runde", stakes: "Du gehst in Führung.", price: "Der andere geht in Führung.", rolls: [{ label: "Du", dice: "1d6", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }, { label: "Gegenüber", dice: "1d6", add: [{ label: "Können", value: 1 }] }] } });
   if (has("vorteil")) return out({ ruling: { kind: "rule", rule: general?.id }, text: "Die Lage ist günstig. Du nimmst dir die Zeit, es richtig anzusetzen.", effects: [{ op: "time", minutes: 2 }], ask: { kind: "roll", rule: general?.id, label: "Mit Vorteil", stakes: "Es gelingt sauber.", price: "Es kostet dich Zeit.", optional: true, rolls: [{ label: "Du", dice: "2d20", keep: "high", add: trait ? [{ label: trait.name, trait: trait.id }] : [] }], target: 12 } });

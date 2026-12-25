@@ -219,42 +219,53 @@ function plainRollAsk(ask) {
 
 // ---- The registry --------------------------------------------------------------------------
 
+import { lookAsk, lookFor, lookTable, matchBoard, matchTable, tracksEl } from "./tisch.js";
+
+/** What tisch.js needs of the dice and the plain lines, so it never has to know how they are drawn. */
+const kit = { diceRoll, diceAsk, plainRollAsk, rollWords, told, nameOf, nameWidth, still, parseDice, verdict };
+
 /** Presentations for something that was rolled, drawn or compared: `(item, { live }) -> element or null`. */
-const TABLES = { dice: diceTable, choice: choiceTable, number: choiceTable };
+const TABLES = { dice: diceTable, draw: (item, ctx) => lookTable("karten", item, ctx, kit), choice: choiceTable, number: choiceTable, match: (item, ctx) => matchTable(item, ctx, kit) };
 /** Presentations for a roll the table asks for, the part between the question and the buttons. */
 const ROLL_ASKS = { dice: diceAsk };
-/** Ways of asking the page can show; choices and numbers have their standard form in the story window. */
-const ASK_SHOWS = new Set(["dice", "choice", "number"]);
-/** Presentations a rule brings under its own keyword: `{ table, ask }`. None yet, so every other keyword becomes a wish. */
-const LOOKS = {};
-/** Keywords that only name what the page shows anyway: the dice. Nothing is missing for them. */
-const PLAIN_LOOKS = new Set(["wuerfel"]);
-/** Whether a rule's keyword asks for a presentation the page does not have. */
-export const lacksLook = (look) => Boolean(look) && !LOOKS[look] && !PLAIN_LOOKS.has(look);
+/** Ways of asking the page can show; choices, numbers and matches have their form in the story window. */
+const ASK_SHOWS = new Set(["dice", "draw", "choice", "number", "match"]);
+/** Whether a rule's keyword asks for a presentation the page does not have. The looks themselves are in tisch.js. */
+export const lacksLook = (look) => Boolean(look) && !lookFor(look);
 
-const lookOf = (thing, ctx) => thing.look || (thing.rule && ctx.rules?.find((r) => r.id === thing.rule)?.look) || "";
+const wordOf = (thing, ctx) => thing.look || (thing.rule && ctx.rules?.find((r) => r.id === thing.rule)?.look) || "";
+/** The look a question or a result is shown in: its own, or its rule's. "" is the plain table. */
+const lookOf = (thing, ctx) => { const look = lookFor(wordOf(thing, ctx)); return look === "wuerfel" ? "" : look; };
+const withLook = (ctx) => ({ ...ctx, lookOf: (thing) => wordOf(thing, ctx) });
 
 /** Shows a `table` item. `live` is true only while the roll arrives, never when old items are drawn again. */
 export function showTable(item, ctx = {}) {
-  const look = lookOf(item, ctx);
-  if (lacksLook(look)) wish("look", look, ctx.worldId, item.rule);
+  const word = wordOf(item, ctx);
+  if (lacksLook(word)) wish("look", word, ctx.worldId, item.rule);
   if (item.show && !TABLES[item.show]) wish("show", item.show, ctx.worldId, item.rule);
-  const present = LOOKS[look]?.table || TABLES[item.show];
-  return present?.(item, ctx) || plainTable(item, ctx);
+  const look = lookOf(item, ctx);
+  if (item.show === "match") return matchTable(item, withLook(ctx), kit);
+  return (look && lookTable(look, item, ctx, kit)) || TABLES[item.show]?.(item, ctx) || plainTable(item, ctx);
 }
 
 /** Notes what is missing for an ask. Call it for every ask, whatever its kind. */
 export function noteAsk(ask, ctx = {}) {
-  const look = lookOf(ask, ctx);
-  if (lacksLook(look)) wish("look", look, ctx.worldId, ask.rule);
+  const word = wordOf(ask, ctx);
+  if (lacksLook(word)) wish("look", word, ctx.worldId, ask.rule);
   if (ask.show && !ASK_SHOWS.has(ask.show)) wish("show", ask.show, ctx.worldId, ask.rule);
 }
 
 /** The middle of an ask of kind "roll": what is about to be rolled. */
 export function showRollAsk(ask, ctx = {}) {
-  const present = LOOKS[lookOf(ask, ctx)]?.ask || ROLL_ASKS[ask.show];
-  return present?.(ask, ctx) || plainRollAsk(ask);
+  const look = lookOf(ask, ctx);
+  return (look && lookAsk(look, ask, ctx, kit)) || [tracksEl(ask.tracks), ROLL_ASKS[ask.show]?.(ask, ctx) || plainRollAsk(ask)];
 }
+
+/** The counters a question brings along, for a choice or a number: how something stands that is decided here. */
+export const showGauges = (ask, ctx = {}) => tracksEl(ask.tracks, { look: lookOf(ask, ctx) });
+
+/** What lies on the table of an open match before the choice: its counters and what was dealt this round. */
+export const showMatchBoard = (ask, ctx = {}) => matchBoard(ask, withLook(ctx), kit);
 
 /** Every rule of a world that names a look the page cannot draw yet goes on the wish list. */
 export function noteRules(rules, worldId) {

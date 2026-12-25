@@ -6,6 +6,7 @@ import { plainText } from "../web/js/refs.js";
 import { STAGES } from "../web/js/vocab.js";
 import { calendarPrompt, groundPrompt, peoplePrompt, premisePrompt, repairPrompt, rulesPrompt, SYSTEM, truthPrompt } from "./prompts.mjs";
 import { addTie, settleFabric } from "./fabric.mjs";
+import { dropBadMatches } from "./match.mjs";
 import { addEntry, addEvent, addKind, addRole, coverOf, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleKinds, settleLinks, ShapeError } from "./world.mjs";
 
 /** Which model writes which stage. The first two decide what the world is; the rest fill it in. */
@@ -213,6 +214,8 @@ const RUN = {
 
 RUN.rules = async (world, ctx) => {
   const { value, meta } = await askObject(ctx, "rules", rulesPrompt(world), (raw) => normalizeRules(world, raw));
+  // A match that cannot be played as written is taken away; the procedure itself stays and is run by the narrator.
+  for (const bad of dropBadMatches(world)) console.warn(`Partie der Regel „${bad.name}“ verworfen: ${bad.text.slice(0, 600)}`);
   ctx.emit({ t: "rules", traits: value.traits, known: world.rules.filter((r) => r.known).map((r) => r.name), sealed: world.rules.filter((r) => !r.known).length });
   return meta;
 };

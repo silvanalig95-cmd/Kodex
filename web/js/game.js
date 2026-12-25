@@ -127,8 +127,20 @@ function readRoll(raw) {
   return { id: raw?.id != null ? text(raw.id) : null, label: text(raw?.label), dice: text(raw?.dice), faces, add, total, keep: ["high", "low"].includes(raw?.keep) ? raw.keep : null,
     drawn: list(raw?.drawn).map(text).filter(Boolean), from: stack, count: Number(raw?.count) > 0 ? Number(raw.count) : stack ? 1 : 0,
     by: raw?.by === "world" ? "world" : "figure", when, target: number(raw?.target), mode: raw?.mode === "under" ? "under" : "meet",
-    skipped: raw?.skipped === true, met: typeof raw?.met === "boolean" ? raw.met : null, outcome: text(raw?.outcome) };
+    skipped: raw?.skipped === true, met: typeof raw?.met === "boolean" ? raw.met : null, outcome: text(raw?.outcome),
+    // In a match: measured against another roll, lying face down until the choice is made, a goal that rises round by round.
+    beat: number(raw?.beat), hidden: raw?.hidden === true, rise: Number(raw?.rise) || 0 };
 }
+
+/** A counter of a question or of a round: how something stands that is decided at the table. */
+function readTrack(raw) {
+  const value = Number(raw?.value);
+  if (!text(raw?.name) || !Number.isFinite(value)) return null;
+  const min = Number.isFinite(Number(raw.min)) && raw.min != null ? Number(raw.min) : 0;
+  const max = Number.isFinite(Number(raw.max)) && raw.max != null && Number(raw.max) > min ? Number(raw.max) : null;
+  return { id: text(raw.id), name: text(raw.name), value, min, max, by: raw.by === "world" ? "world" : "figure", show: ["leiste", "uhr", "strecke", "zahl"].includes(raw.show) ? raw.show : "" };
+}
+const readTracks = (raw) => list(raw).map(readTrack).filter(Boolean);
 
 /** The questions before a game. They differ from world to world: whatever kind is known is kept. */
 export function readSheet(raw) {
@@ -154,7 +166,12 @@ export function readItem(raw) {
   const item = { n: raw?.n ?? null, t, text: text(raw?.text) };
   if (t === "no") item.kind = raw.kind === "not-yours" ? "not-yours" : "impossible";
   if (t === "table") Object.assign(item, { label: text(raw.label), rolls: list(raw.rolls).map(readRoll), target: raw.target ?? null, mode: raw.mode === "under" ? "under" : "meet", outcome: text(raw.outcome), choice: text(raw.choice), number: Number.isFinite(raw.number) ? raw.number : null,
-    revealed: raw.revealed && Number.isFinite(Number(raw.revealed.value)) ? { label: text(raw.revealed.label) || "Verdeckt", value: Number(raw.revealed.value) } : null, by: raw.by === "world" ? "world" : "figure", show: text(raw.show) || "", look: text(raw.look), rule: text(raw.rule) || null });
+    revealed: raw.revealed && Number.isFinite(Number(raw.revealed.value)) ? { label: text(raw.revealed.label) || "Verdeckt", value: Number(raw.revealed.value) } : null, by: raw.by === "world" ? "world" : "figure", show: text(raw.show) || "", look: text(raw.look), rule: text(raw.rule) || null,
+    tracks: readTracks(raw.tracks) });
+  // A round of a match: what it said, what it moved, and how the match ended if it did.
+  if (t === "table" && raw.show === "match") Object.assign(item, { round: Number(raw.round) || 1, lines: list(raw.lines).map(text).filter(Boolean), ended: raw.ended === true,
+    changes: list(raw.changes).map((c) => ({ name: text(c?.name), from: Number(c?.from), to: Number(c?.to), trait: c?.trait ? text(c.trait) : null })).filter((c) => c.name && Number.isFinite(c.from) && Number.isFinite(c.to)),
+    revealed: list(raw.revealed).map((x) => ({ label: text(x?.label), value: Number(x?.value) })).filter((x) => x.label && Number.isFinite(x.value)) });
   if (t === "note") Object.assign(item, { kind: text(raw.kind) || "entry", entry: text(raw.entry) || null, rule: text(raw.rule) || null, trait: text(raw.trait) || null, ability: text(raw.ability) || null, now: text(raw.now) });
   return item;
 }
@@ -162,8 +179,14 @@ export function readItem(raw) {
 /** Something the table needs from the player before it goes on. */
 export function readAsk(raw) {
   if (!raw || typeof raw !== "object" || raw.id == null) return null;
-  const kind = ["roll", "choose", "number"].includes(raw.kind) ? raw.kind : "choose";
-  const ask = { id: raw.id, kind, show: text(raw.show) || { roll: "dice", choose: "choice", number: "number" }[kind], look: text(raw.look), rule: text(raw.rule) || null };
+  const kind = ["roll", "choose", "number", "match"].includes(raw.kind) ? raw.kind : "choose";
+  const ask = { id: raw.id, kind, show: text(raw.show) || { roll: "dice", choose: "choice", number: "number", match: "match" }[kind], look: text(raw.look), rule: text(raw.rule) || null,
+    // Whether the figure may leave the question and do something else, and how things stand that are decided here.
+    free: typeof raw.free === "boolean" ? raw.free : kind === "roll" ? raw.optional === true : true, tracks: readTracks(raw.tracks) };
+  if (kind === "match") Object.assign(ask, { label: text(raw.label), prompt: text(raw.prompt), stakes: text(raw.stakes), price: text(raw.price), final: readFinal(raw.final), round: Number(raw.round) || 1, dealt: list(raw.dealt).map(readRoll), reply: list(raw.reply).map(readRoll),
+    options: list(raw.options).map((o) => ({ id: o?.id, label: text(o?.label), note: text(o?.note), final: readFinal(o?.final), off: text(o?.off), ends: text(o?.ends), rolls: list(o?.rolls).map(readRoll),
+      pay: list(o?.pay).map((x) => ({ name: text(x?.name), amount: x?.amount == null ? null : Number(x.amount) })).filter((x) => x.name),
+      number: o?.number && Number.isFinite(Number(o.number.min)) && Number(o.number.max) >= Number(o.number.min) ? { label: text(o.number.label) || "Wie viel?", min: Number(o.number.min), max: Number(o.number.max) } : null })).filter((o) => o.id != null && o.label) });
   if (kind === "roll") Object.assign(ask, { label: text(raw.label), stakes: text(raw.stakes), price: text(raw.price), optional: raw.optional === true, rolls: list(raw.rolls).map(readRoll), target: raw.target ?? null, mode: raw.mode === "under" ? "under" : "meet", final: readFinal(raw.final) });
   if (kind === "choose") Object.assign(ask, { label: text(raw.label), prompt: text(raw.prompt), options: list(raw.options).map((o) => ({ id: o?.id, label: text(o?.label), note: text(o?.note), final: readFinal(o?.final), rolls: list(o?.rolls).map(readRoll) })).filter((o) => o.id != null && o.label) });
   if (kind === "number") Object.assign(ask, { prompt: text(raw.prompt), min: Number.isFinite(Number(raw.min)) ? Number(raw.min) : 0, max: Number.isFinite(Number(raw.max)) ? Number(raw.max) : 100 });

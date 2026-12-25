@@ -4,11 +4,12 @@
 // tells the story, and reports what changed. It never rolls and never keeps the books.
 // The texts are German because the game is; they say why as well as what.
 
-import { PLAIN_PLAY, STYLE_RULE, TABLE_HELP, TIME_HELP, VALUE_FORMS } from "./prompts.mjs";
+import { LOOKS, MATCH_HELP, PLAIN_PLAY, STYLE_RULE, TABLE_HELP, TIME_HELP, VALUE_FORMS } from "./prompts.mjs";
 import { dueEvents, figureOf, valueOf } from "./game.mjs";
 import { companions, presentAt, tieLine, tiesOf, tieWords, trail, workLine } from "./fabric.mjs";
 import { FORMS, PLACE_SIZE_HELP, PLACE_SIZES, TIE_SORTS } from "../web/js/vocab.js";
 import { abilityLine, elapsed, SEGMENTS, settleClock, shownName, styleOf, unitSpan } from "./world.mjs";
+import { matchWords, storedMatchLine } from "./match.mjs";
 import { agoWords, spanAtLeast, spanWords } from "../web/js/zeit.js";
 
 export const NARRATOR = `Du bist der Erzähler von Kodex, einem Erzählspiel für eine Person.
@@ -154,7 +155,14 @@ Wählen:
 - So braucht eine Runde eine einzige Antwort von dir: Du erzählst, was die Würfe ergeben haben, meldest die Folgen und stellst, wenn es weitergeht, gleich die Frage für die nächste Runde. Würfle nie einzeln nach, was in dieselbe Runde gehört.
 Bieten:
 {"kind":"number","prompt":"Wie viel bietest du?","min":0,"max":7,"hidden":{"label":"Gebot der Gegenseite","value":4}}
-- "hidden": eine Zahl, die du jetzt festlegst und die erst mit der Antwort aufgedeckt wird.`;
+- "hidden": eine Zahl, die du jetzt festlegst und die erst mit der Antwort aufgedeckt wird.
+Für jede Frage gilt:
+- Die Spielerin darf eine Frage offen lassen und stattdessen etwas anderes tun, ausser die Figur steckt schon mittendrin: Dann setze "must":true (bei "roll": lass "optional" weg). Tut sie etwas anderes, urteilst du darüber wie über jede Handlung. War es nur ein Blick oder eine Rückfrage, stellst du die Frage danach unverändert wieder: @ask {"again":true}.
+- "tracks" zeigt neben der Frage, wie etwas steht, das du von Hand führst: [{"name":"Wachsamkeit","value":2,"max":4}] oder aus dem Buch [{"trait":"luft","of":"kennung"}]. "show":"uhr" zeichnet einen Zähler als Uhr, die sich füllt.
+- "look" gibt der Frage ein Aussehen, wenn die Regel keines hat: duell, waage, uhr, leiste, gebot, karten, strecke.
+
+${MATCH_HELP}
+Hat eine Regel ihre Partie schon hinterlegt (das steht bei der Regel), genügt {"kind":"match","rule":"kennung","label":"…","set":{…}}.`;
 
 // ---- The world, as the narrator reads it -------------------------------------------------
 
@@ -240,7 +248,7 @@ export function renderWorld(world) {
   const figure = world.game ? figureOf(world) : null; // before a game there is nobody yet (the world as the builder reads it)
   const rules = world.rules.map(
     (r) =>
-      `### ${r.id} · ${r.name}${r.general ? " [Grundregel]" : ""} [${r.known ? "bekannt" : "der Figur unbekannt"}]${r.status === "active" ? "" : r.status === "suspended" ? " [AUSSER KRAFT]" : " [GILT NICHT MEHR]"}\nWann: ${r.when}\nAblauf: ${r.how}\nAusgänge:\n${bullet(r.outcomes)}`,
+      `### ${r.id} · ${r.name}${r.general ? " [Grundregel]" : ""} [${r.known ? "bekannt" : "der Figur unbekannt"}]${r.status === "active" ? "" : r.status === "suspended" ? " [AUSSER KRAFT]" : " [GILT NICHT MEHR]"}\nWann: ${r.when}\nAblauf: ${r.how}\nAusgänge:\n${bullet(r.outcomes)}${r.match ? `\n${storedMatchLine(r)}` : ""}`,
   );
   const traits = world.traits.map((t) => `- ${t.id} · ${t.name} (${t.form}${t.form === "merkmal" ? "" : `, ${t.min} bis ${t.max}`}${t.group ? `; steht unter „${t.group}"` : ""}): ${t.text}${t.who ? ` Wer: ${t.who}.` : ""}`);
   const events = world.events.map(
@@ -353,15 +361,22 @@ function storyLine(item) {
 
 /** What happened at the table, in words: for the narrator, and as a fallback for the page. */
 export function tableWords(item) {
-  const own = item.rolls.some((r) => r.target != null || r.skipped);
+  const own = item.show === "match" || item.rolls.some((r) => r.target != null || r.skipped);
+  const goal = (r) => (r.target != null ? ` gegen ${r.target} → ${r.outcome}` : r.beat != null ? ` gegen ${r.beat} → ${r.outcome}` : "");
   const rolls = item.rolls.map((r) => {
     const who = r.by === "world" ? " (Gegenseite)" : "";
     if (r.skipped) return `${r.label}${who}: entfällt`;
-    if (r.drawn) return `${r.label}${who}: gezogen ${r.drawn.join(", ")}`;
+    if (r.drawn) return `${r.label}${who}: gezogen ${r.drawn.join(", ")}${r.total != null ? ` = ${r.total}${goal(r)}` : ""}`;
     const adds = (r.add || []).map((a) => `${a.value >= 0 ? "+" : "−"} ${a.label} ${Math.abs(a.value)}`).join(" ");
     const dice = r.dice ? `${r.dice} [${r.faces.join(", ")}]${r.keep ? ` (${r.keep === "high" ? "höchster" : "niedrigster"} zählt)` : ""}` : "";
-    return `${r.label}${who}: ${[dice, adds].filter(Boolean).join(" ")} = ${r.total}${r.target != null ? ` gegen ${r.target} → ${r.outcome}` : ""}`;
+    return `${r.label}${who}: ${[dice, adds].filter(Boolean).join(" ")} = ${r.total}${goal(r)}`;
   });
+  // A round of a match: what was chosen, what fell, what it moved, and how it ended if it did.
+  if (item.show === "match") {
+    const moved = (item.changes || []).map((c) => `${c.name} ${c.from} → ${c.to}`);
+    const parts = [`gewählt: ${item.choice}${item.number != null ? ` (${item.number})` : ""}`, ...rolls, ...moved, ...(item.revealed || []).map((x) => `${x.label}: ${x.value}`)];
+    return `${item.label}, Runde ${item.round}: ${parts.join("; ")}${item.outcome ? ` → ${item.ended ? "Ende" : "hält an"}: ${item.outcome}` : ""}`;
+  }
   const picked = item.choice ? [`gewählt: ${item.choice}`] : item.number != null ? [`geboten: ${item.number}${item.revealed ? `; ${item.revealed.label}: ${item.revealed.value}` : ""}`] : [];
   // Rolls with goals of their own say how each went; otherwise the outcome of the whole follows.
   return `${item.label}: ${[...picked, ...rolls].join("; ")}${!own && item.target != null ? ` gegen ${item.target}` : ""}${!own && item.outcome ? ` → ${item.outcome}` : ""}`;
@@ -501,6 +516,18 @@ export function resultTask(item, extra = "") {
 /** Sent with the same step once more, after an ending that nothing had announced. */
 export const unseenEndTask = (kind) => `Das Programm hat deine letzte Antwort zurückgehalten; die Spielerin hat sie nicht gelesen. Sie liess die Figur ${kind === "loss" ? "alles verlieren" : "sterben"}, ohne dass du auf einem früheren Zug ein Vorzeichen gemeldet hattest oder die Figur ein angesagtes Wagnis ("final") angenommen hatte. Schreibe die Antwort neu. In aller Regel trifft das Unvorhergesehene die Figur zuerst als Schaden, Verlust oder Notlage, in der sie noch handeln kann: Erzähle das, melde die Folgen und melde mit "sign", woran die Gefahr jetzt zu erkennen ist. Nur wenn diese Welt hier wirklich keinen anderen Ausgang hergibt, bleibst du beim Ende; es gilt dann.`;
 
+/** Sent when a question of the narrator could not be put at the table: it is asked for once more, and nothing else. */
+export const askAgainTask = (raw, problems) => `Deine Frage an den Spieltisch war so nicht spielbar und wurde nicht gestellt:
+${JSON.stringify(raw).slice(0, 1500)}
+${problems.length ? `Was daran nicht geht:\n${problems.slice(0, 8).map((p) => `- ${p}`).join("\n")}` : "Sie war unvollständig."}
+Deine Erzählung und deine Folgen stehen schon; die Spielerin wartet auf die Frage. Antworte nur mit @ruling und @ask: dieselbe Frage, berichtigt. Lässt sie sich als Partie nicht fassen, stelle sie als "roll" oder "choose" für die erste Runde. Kein @text, kein @effects.`;
+
+/** Added to an action that was taken while a question was open at the table. */
+export function elseTask(ask) {
+  const what = ask.kind === "match" ? `${matchWords(ask)}` : `«${ask.label}»`;
+  return `Am Spieltisch war eine Frage offen: ${what}. Die Spielerin hat sie nicht beantwortet, sondern tut das oben. Urteile darüber wie über jede Handlung. Lehnst du ab, bleibt die Frage offen. Weicht die Handlung der Frage nicht aus (ein Blick, eine Rückfrage, ein Wort), erzähle kurz und stelle dieselbe Frage wieder: @ask {"again":true}. Sonst ist die Frage vom Tisch, und was die Figur damit liegen lässt, hat seine Folgen.`;
+}
+
 export const backTask = (ask) => `Die Spielerin tritt zurück: Die Figur lässt es bleiben („${ask.label}“). Es wird nicht gewürfelt. Erzähle in zwei, drei Sätzen, wie sie davon ablässt und was das in der Lage bedeutet. Das kostet höchstens Zeit.`;
 
 /** Asks the world builder for one new procedure while the game is running. */
@@ -541,11 +568,15 @@ ${PLAIN_PLAY}
 - Es nennt, wann es gilt, den genauen Ablauf mit Zahlen und jeden möglichen Ausgang mit seinen Folgen für Werte, Zeit oder Lage. Zwei Erzähler müssen es gleich ausführen können.
 - Es nutzt vorhandene Werte, wo sie passen, und bringt nur neue mit, wenn es sie braucht (höchstens fünf). Neue Werte dürfen zu Wesen oder Dingen gehören statt zur Spielfigur.
 - Jeder Ausgang verändert etwas. Wo die Spielfigur vor einem Wagnis zurücktreten kann, steht das im Ablauf.
-- "look": ein einzelnes Stichwort dafür, wie man es auf dem Bildschirm zeigen könnte (etwa duell, wettlauf, auktion, werkbank, karten).
+- "look": wie es am Spieltisch aussieht, eines von: ${LOOKS.join(", ")}.
+- "match": Läuft das Verfahren über mehrere gleichartige Runden, steht hier die Partie dafür, in der Form unten, ohne "kind", "rule", "label", "stakes" und "price"; was von Fall zu Fall wechselt, mit einem üblichen Wert in "set". Sonst null.
+
+## Form einer Partie (für "match")
+${MATCH_HELP}
 
 ## Ausgabe
 Ein einziges JSON-Objekt:
-{"traits":[{"id":"kurz","name":"Name","form":"stufe","min":0,"max":5,"start":null,"who":"wer diesen Wert hat","text":"was er misst"}],"rule":{"id":"kurz","name":"Name","when":"wann es gilt","uses":["ids der Werte"],"how":"vier bis acht Sätze: der genaue Ablauf","outcomes":["jeder Ausgang als ein Satz"],"look":"stichwort"}}`;
+{"traits":[{"id":"kurz","name":"Name","form":"stufe","min":0,"max":5,"start":null,"who":"wer diesen Wert hat","text":"was er misst"}],"rule":{"id":"kurz","name":"Name","when":"wann es gilt","uses":["ids der Werte"],"how":"vier bis acht Sätze: der genaue Ablauf","outcomes":["jeder Ausgang als ein Satz"],"look":"stichwort","match":null}}`;
 }
 
 // ---- Reading an answer -------------------------------------------------------------------

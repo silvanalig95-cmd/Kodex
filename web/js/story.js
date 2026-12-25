@@ -11,7 +11,7 @@ import { glyph, h, paragraphs, plural } from "./dom.js";
 import { act, answer, continueGame, DIFFICULTY, KNOWLEDGE, loadSheet, startGame } from "./game.js";
 import { rich } from "./links.js";
 import { plainText } from "./refs.js";
-import { noteAsk, showOptionRolls, showRollAsk, showTable } from "./show.js";
+import { noteAsk, showGauges, showMatchBoard, showOptionRolls, showRollAsk, showTable } from "./show.js";
 import { speechButton } from "./speech.js";
 
 const OWN = "@own";
@@ -74,6 +74,7 @@ export function createStory(ctx) {
   let problem = null; // what went wrong last time, shown until the next try
   let another = false; // after an ending: the player is choosing a new figure
   let pinned = 0; // where the program last scrolled to, to notice the player scrolling away
+  let restUntil = 0; // when the dice and cards of the turn in flight have come to rest
   let from = 0; // the first element of the latest turn
 
   const keyOf = (item) => (item.n != null ? `item:${item.n}:${item.t}` : JSON.stringify(item));
@@ -295,7 +296,8 @@ export function createStory(ctx) {
   function itemEl(book, item, live) {
     if (item.t === "act") return h("div", { class: "tat" }, item.text);
     if (item.t === "no") return h("div", { class: "nein" }, h("b", {}, item.kind === "not-yours" ? "Das liegt nicht in deiner Hand." : "Das geht nicht."), h("span", {}, rich(book, item.text)));
-    if (item.t === "table") return showTable(item, { ...showCtx(book), live });
+    // A result that is still falling says how long it takes, so that nothing after it is shown too early.
+    if (item.t === "table") return showTable(item, { ...showCtx(book), live, rest: (ms) => { if (live) restUntil = Math.max(restUntil, performance.now() + ms); } });
     // How much time an answer took: a quiet line under it, not a box.
     if (item.t === "note" && item.kind === "span") return h("p", { class: "zeit" }, h("span", {}, item.text), item.now && h("span", {}, `Jetzt: ${item.now}`));
     if (item.t === "note") {
@@ -415,9 +417,44 @@ export function createStory(ctx) {
       more > 0 && h("button", { type: "button", class: "stand-more", "data-e": f.id, "aria-label": `${plural(more, "weiterer Wert", "weitere Werte")}: Eintrag der Figur öffnen` }, `+ ${plural(more, "Wert", "Werte")}`));
   }
 
+  /** Whether the figure may leave a question at the table and do something else instead. */
+  const isFree = (ask) => ask.free ?? (ask.kind === "roll" ? ask.optional === true : true);
+
+  /** An open match: how it stands, what lies on the table this round, and what the figure can do now. */
+  function matchPanel(book, ask, reply) {
+    const c = showCtx(book);
+    const option = (o, i) => {
+      const more = o.rolls.length > 0 && h("details", { class: "option-more", id: `ask-${ask.id}-${i}`, open: rollsOpen ?? !matchMedia("(max-width: 759px)").matches },
+        h("summary", { onclick: (ev) => { rollsOpen = !ev.currentTarget.parentElement.open; } }, "Wählst du das, wird gewürfelt"), showOptionRolls(o.rolls, c));
+      const cost = o.pay.filter((p) => p.amount !== 0).map((p) => (p.amount == null ? p.name : `${p.amount} ${p.name}`)).join(", ");
+      const inside = [o.label,
+        [o.note, cost && `Kostet: ${cost}`, o.ends && `Beendet die Partie: ${o.ends}`, o.off && `Geht gerade nicht: ${o.off}`].filter(Boolean).map((t) => h("small", {}, t)),
+        FINAL[o.final] && h("span", { class: "final" }, FINAL[o.final][0])];
+      if (o.number && !o.off) {
+        const number = h("input", { type: "number", min: String(o.number.min), max: String(o.number.max), value: String(o.number.min), inputmode: "numeric", "aria-label": `${o.number.label} ${o.number.min} bis ${o.number.max}` });
+        const send = () => { const n = Math.round(Number(number.value)); if (number.value !== "" && n >= o.number.min && n <= o.number.max) reply({ option: o.id, number: n }); else number.focus(); };
+        number.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); send(); } });
+        return h("div", { class: "option" }, h("div", { class: "frei mit-zahl" }, h("button", { type: "button", class: "knopf", "aria-describedby": more ? more.id : null, onclick: send }, inside), number),
+          h("span", { class: "leise ask-range" }, `${o.number.label} ${o.number.min} bis ${o.number.max}`), more);
+      }
+      return h("div", { class: "option" }, h("button", { type: "button", class: "knopf", disabled: !!o.off, "aria-describedby": more ? more.id : null, onclick: () => reply({ option: o.id }) }, inside), more);
+    };
+    return h("div", { class: "ask partie-frage" },
+      h("h3", {}, c.tip("rule", ask.label, ask), h("span", { class: "runde" }, ` · Runde ${ask.round}`)),
+      ask.round === 1 && ask.stakes && h("p", {}, term("Es geht um", wordTip("stakes"), "leise"), h("span", { class: "leise" }, ": "), ask.stakes),
+      ask.round === 1 && ask.price && h("p", {}, term("Es kostet", wordTip("price"), "leise"), h("span", { class: "leise" }, ": "), ask.price),
+      FINAL[ask.final] && h("p", { class: "final" }, term(FINAL[ask.final][0], wordTip(FINAL[ask.final][1]))),
+      showMatchBoard(ask, c),
+      h("p", { class: "ask-prompt" }, ask.prompt),
+      h("div", { class: "wahl" }, ask.options.map(option)),
+      ask.reply.length > 0 && h("details", { class: "option-more danach", open: rollsOpen ?? !matchMedia("(max-width: 759px)").matches },
+        h("summary", { onclick: (ev) => { rollsOpen = !ev.currentTarget.parentElement.open; } }, "Danach, in jeder Runde, die weitergeht"), showOptionRolls(ask.reply, c)));
+  }
+
   function askPanel(book, ask) {
     noteAsk(ask, showCtx(book));
     const reply = (r) => run("answer", { id: ask.id, reply: r });
+    if (ask.kind === "match") return matchPanel(book, ask, reply);
     if (ask.kind === "roll") {
       const verb = { dice: "Würfeln", draw: "Ziehen" }[ask.show] || "Wagen";
       return h("div", { class: "ask" },
@@ -436,6 +473,7 @@ export function createStory(ctx) {
       number.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); send(); } });
       return h("div", { class: "ask" },
         h("h3", {}, h("label", { for: "ask-number" }, ask.prompt || "Wie viel?")),
+        showGauges(ask, showCtx(book)),
         h("div", { class: "frei" }, number, h("span", { class: "leise ask-range" }, `${ask.min} bis ${ask.max}`), h("button", { type: "button", class: "knopf haupt", onclick: send }, "Bestätigen")));
     }
     // A short heading with the question below it, where the table gives both.
@@ -453,6 +491,7 @@ export function createStory(ctx) {
     return h("div", { class: "ask" },
       h("h3", {}, heading ? showCtx(book).tip("rule", heading, ask) : ask.prompt || "Wie entscheidest du?"),
       heading && h("p", { class: "ask-prompt" }, ask.prompt),
+      showGauges(ask, showCtx(book)),
       h("div", { class: "wahl" }, ask.options.map(option)));
   }
 
@@ -481,7 +520,8 @@ export function createStory(ctx) {
       field.disabled = busy;
       if (mic) mic.disabled = busy;
       kids = [standing(book)];
-      if (ask) kids.push(askPanel(book, ask));
+      // Below a question the figure is free to leave stands the field for doing something else instead.
+      if (ask) kids.push(askPanel(book, ask), isFree(ask) && h("div", { class: "frei sonst" }, field, mic, h("button", { type: "submit", class: "knopf", disabled: busy }, "Handeln")));
       else kids.push(
         game.options.length > 0 && h("div", { class: "wahl" }, game.options.map((option) => h("button", { type: "button", class: "knopf", disabled: busy, onclick: () => run("act", { text: option }) }, option))),
         h("div", { class: "frei" }, field, mic, h("button", { type: "submit", class: "knopf haupt", disabled: busy }, "Handeln")),
@@ -496,7 +536,7 @@ export function createStory(ctx) {
     if (turn || sheetBusy || book.full) return;
     if (starting(book)) return begin();
     const words = field.value.trim();
-    if (words && !book.game.ask && !book.game.over && !book.game.owed) run("act", { text: words });
+    if (words && (!book.game.ask || isFree(book.game.ask)) && !book.game.over && !book.game.owed) run("act", { text: words });
   });
 
   // ---- A turn ----------------------------------------------------------------------------
@@ -516,7 +556,11 @@ export function createStory(ctx) {
     ctx.closeGameOpened();
     problem = null;
     from = kind === "start" ? 0 : text.children.length;
-    turn = { sent: kind === "act" ? payload.text : null, fresh: kind === "start", items: [], delta: "", busy: "", state: null, error: null };
+    // A round of a match comes back at once: nothing is "being told" then, so nothing says so.
+    const mine = { sent: kind === "act" ? payload.text : null, fresh: kind === "start", items: [], delta: "", busy: "", state: null, error: null, quiet: kind === "answer" && book.game?.ask?.kind === "match" };
+    turn = mine;
+    restUntil = 0;
+    if (mine.quiet) setTimeout(() => { if (turn === mine && mine.quiet && !mine.resting) { mine.quiet = false; update(); follow(); } }, 1400);
     if (kind === "act") field.value = "";
     update();
     follow(true);
@@ -533,6 +577,10 @@ export function createStory(ctx) {
     else if (kind === "act") await act(book.id, payload.text, on);
     else if (kind === "continue") await continueGame(book.id, on);
     else await answer(book.id, payload.id, payload.reply, on);
+    // What is still falling comes to rest before the page shows what it led to.
+    mine.resting = true;
+    const rest = restUntil - performance.now();
+    if (rest > 0 && !mine.error) { update(); await new Promise((r) => setTimeout(r, Math.min(rest, 8000))); }
     const done = turn;
     turn = null;
     arrived.clear();
@@ -555,7 +603,7 @@ export function createStory(ctx) {
     const opening = turn?.fresh && (turn.items.length > 0 || turn.delta);
     const wanted = !opening && starting(book) ? (shaping && sheet ? sheetView(book) : cover(book)) : story(book);
     if (sheetBusy) wanted.push(once("waiting:sheet", () => h("p", { class: "leise waiting", role: "status" }, "Die Fragen an deine Figur werden geschrieben …"), true));
-    if (turn) {
+    if (turn && !turn.quiet && !turn.resting) {
       const words = turn.busy || (turn.delta ? (turn.fresh ? "Die erste Szene wird geschrieben …" : "Die Antwort wird geschrieben …") : turn.fresh ? "Die Geschichte beginnt …" : "Die Erzählung geht weiter …");
       wanted.push(once(`waiting:${words}`, () => h("p", { class: "leise waiting", role: "status" }, words), true));
       if (turn.delta) wanted.push(draft);

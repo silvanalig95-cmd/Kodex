@@ -7,10 +7,12 @@
 // stands: there is no rolling again and no telling again.
 
 import { mapRefs } from "../web/js/refs.js";
-import { applyOps, dueEvents, endCover, figureOf, KNOWLEDGE, startGame, takeAhead, takeRisk, takeSheet, takeText, tell, valueOf } from "./game.mjs";
-import { actTask, aheadTask, backTask, calendarTask, changesSince, createStepReader, entryBlock, inventPrompt, NARRATOR, openingTask, renderWorld, resultTask, sheetPrompt, stepPrompt, unseenEndTask } from "./narrate.mjs";
+import { applyOps, boundsOf, dueEvents, endCover, figureOf, KNOWLEDGE, startGame, takeAhead, takeRisk, takeSheet, takeText, tell, valueOf } from "./game.mjs";
+import { closeItem, dealRound, dropBadMatches, MatchError, matchTask, playRound, takeMatch } from "./match.mjs";
+import { actTask, aheadTask, askAgainTask, backTask, calendarTask, changesSince, createStepReader, elseTask, entryBlock, inventPrompt, NARRATOR, openingTask, renderWorld, resultTask, sheetPrompt, stepPrompt, unseenEndTask } from "./narrate.mjs";
 import { SYSTEM as BUILDER } from "./prompts.mjs";
-import { createTable, parseDice } from "./table.mjs";
+import { amount, FINAL, finalOf, rollAll, takeRolls, whole } from "./rolls.mjs";
+import { createTable } from "./table.mjs";
 import { countRequest, noteLimits, tallyRequest } from "./usage.mjs";
 import { spanWords } from "../web/js/zeit.js";
 import { askView, elapsed, findEntry, int, list, slug, str } from "./world.mjs";
@@ -26,7 +28,6 @@ export const PLAYERS = {
 };
 
 const MAX_STEPS = 8; // narrator steps per request of the player
-const FINAL = ["death", "loss"]; // the endings a figure does not choose
 // Characters of changes after which the world is written out anew. Every step sends the
 // changes afresh, while writing the world out anew costs once about as much as ten steps
 // carrying them. Estimated from one real game, the two balance at ten to fifteen thousand
@@ -94,67 +95,69 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
     const rule = raw.rule || list(raw.rules || raw.procedures)[0];
     if (!rule) throw new PlayError("empty", "Die neue Regel war nicht lesbar.");
     const result = applyOps(world, [...list(raw.traits).slice(0, 5).map((t) => ({ ...t, op: "trait" })), { ...rule, op: "rule", known: true }]);
+    lacked(world, dropBadMatches(world));
     return result.notes;
   }
 
   // ---- The table -------------------------------------------------------------------------
 
-  /** A number named by the narrator, or read from the books. */
-  function amount(world, raw, warnings) {
-    if (raw?.trait) {
-      const trait = world.traits.find((t) => t.id === slug(raw.trait)) || world.traits.find((t) => slug(t.name) === slug(raw.trait));
-      const entry = raw.of ? findEntry(world, raw.of) : figureOf(world);
-      if (!trait || trait.form === "merkmal" || !entry) { warnings.push(`Der Wert „${raw.trait}“${raw.of ? ` von „${raw.of}“` : ""} war nicht zu finden und zählt nicht mit.`); return null; }
-      return { label: str(raw.label, 40) || trait.name, value: valueOf(world, entry, trait), trait: trait.id };
+  /** Whether the player may leave a question unanswered and do something else. */
+  const freeOf = (ask) => ask.free ?? (ask.kind === "roll" ? ask.optional === true : true);
+
+  /**
+   * Counters shown with a question, for a procedure the narrator runs by hand: a number it
+   * names, or a value read from the books.
+   */
+  function gaugesOf(world, raw) {
+    const out = [];
+    for (const t of list(raw).slice(0, 4)) {
+      const show = ["leiste", "uhr", "zahl"].includes(t?.show) ? t.show : null;
+      const by = t?.by === "world" ? "world" : "figure";
+      if (t?.trait) {
+        const trait = world.traits.find((x) => x.id === slug(t.trait)) || world.traits.find((x) => slug(x.name) === slug(t.trait));
+        const entry = t.of ? findEntry(world, t.of) : figureOf(world);
+        if (!trait || trait.form === "merkmal" || !entry) continue;
+        const bounds = boundsOf(entry, trait);
+        out.push({ id: trait.id, name: str(t.name, 40) || (entry.figure ? trait.name : `${trait.name} (${entry.name})`), value: valueOf(world, entry, trait), min: bounds.min, max: bounds.max, by, show });
+        continue;
+      }
+      const name = str(t?.name, 40);
+      const value = whole(t?.value);
+      if (!name || value == null) continue;
+      const min = whole(t.min) ?? 0;
+      out.push({ id: slug(name), name, value, min, max: whole(t.max) != null ? Math.max(min + 1, whole(t.max)) : null, by, show });
     }
-    const value = Number(raw?.value);
-    if (!Number.isFinite(value)) return null;
-    return { label: str(raw.label, 40) || "Zuschlag", value: int(value, -1000, 1000, 0) };
+    return out;
   }
 
   /**
-   * The rolls of a question, or of one of its choices. Each may have a goal of its own and
-   * may depend on an earlier one, so that a whole round is rolled at once.
+   * Brings a question of the narrator into the shape the table and the page work with.
+   * Returns the question, null if it is no question, or `{ failed }` with what was wrong with it.
    */
-  function takeRolls(world, raw, warnings, shared = {}) {
-    const rolls = [];
-    for (const r of list(raw).slice(0, 8)) {
-      const label = str(r?.label, 60) || "Wurf";
-      let id = slug(r?.id) || `w${rolls.length + 1}`;
-      if (rolls.some((x) => x.id === id)) id = `${id}-${rolls.length + 1}`;
-      const by = r?.by === "world" ? "world" : "figure";
-      // "when": only if an earlier roll met its goal ("hieb") or missed it ("!hieb").
-      let when = null;
-      if (r?.when != null && r.when !== "") {
-        const not = String(r.when).trim().startsWith("!");
-        const on = slug(String(r.when).replace(/^\s*!/, ""));
-        if (rolls.some((x) => x.id === on && x.target != null)) when = { on, met: !not };
-        else warnings.push(`Die Bedingung „${r.when}“ am Wurf „${label}“ verweist auf keinen früheren Wurf mit Ziel; er wird in jedem Fall geworfen.`);
-      }
-      if (Array.isArray(r?.draw)) {
-        const from = r.draw.map((x) => str(String(x), 120)).filter(Boolean).slice(0, 40);
-        if (from.length >= 2) rolls.push({ id, label, by, when, draw: from, count: int(r.count, 1, from.length, 1) });
-        continue;
-      }
-      const dice = parseDice(r?.dice);
-      if (!dice) continue;
-      const add = list(r?.add).slice(0, 6).map((a) => amount(world, a, warnings)).filter(Boolean);
-      // A goal named for the whole question belongs to its first roll.
-      const own = goal(r?.target) ?? (rolls.some((x) => x.dice) ? null : goal(shared.target));
-      rolls.push({ id, label, by, when, dice: dice.text, keep: ["high", "low"].includes(r.keep) ? r.keep : null, add, target: own, mode: (r?.mode || (goal(r?.target) == null ? shared.mode : null)) === "under" ? "under" : "meet" });
-    }
-    return rolls;
-  }
-  const goal = (raw) => (raw != null && raw !== "" && Number.isFinite(Number(raw)) ? Math.round(Number(raw)) : null);
-  /** What the story can end in if this goes wrong: said at the table before the figure dares it. */
-  const finalOf = (raw) => (FINAL.includes(raw) ? raw : null);
-
-  /** Brings a question of the narrator into the shape the table and the page work with. */
   function takeAsk(world, raw) {
     const g = world.game;
+    // The question that was left open, or the match that halted, is put again as it stood.
+    if (raw.again === true || (raw.kind === "match" && raw.continue === true)) {
+      const kept = g.paused;
+      if (!kept) return { failed: ["Es gibt keine offene Frage und keine angehaltene Partie, die weitergehen könnte."] };
+      g.paused = null;
+      const again = { ...kept.ask, id: `q${(g.asks = (g.asks || 0) + 1)}` };
+      if (kept.deal && !dealRound(world, table, again)) return { failed: ["In der Partie ist keine Möglichkeit mehr offen."] };
+      if (again.kind === "match" && again.view) again.view = { ...again.view, id: again.id };
+      return again;
+    }
     const rule = raw.rule ? world.rules.find((r) => r.id === slug(raw.rule)) || world.rules.find((r) => slug(r.name) === slug(raw.rule)) : null;
     const warnings = [];
-    const base = { id: `q${(g.asks = (g.asks || 0) + 1)}`, kind: raw.kind, rule: rule?.id || null, look: rule?.look || null, warnings };
+    const gauges = raw.kind === "match" ? [] : gaugesOf(world, raw.tracks);
+    const base = { id: `q${(g.asks = (g.asks || 0) + 1)}`, kind: raw.kind, rule: rule?.id || null, look: slug(raw.look) || rule?.look || null, warnings, ...(gauges.length ? { tracks: gauges } : {}) };
+    if (raw.kind === "match") {
+      const taken = takeMatch(world, raw, rule);
+      if (!taken.match) return { failed: taken.problems };
+      warnings.push(...taken.warnings);
+      const match = { ...base, ...taken.match, free: !taken.match.must };
+      if (!dealRound(world, table, match)) return { failed: ["Schon in der ersten Runde ist keine Möglichkeit offen: Prüfe, was die Möglichkeiten kosten (\"pay\") und wann es sie gibt (\"when\")."] };
+      return match;
+    }
     if (raw.kind === "roll") {
       const rolls = takeRolls(world, raw.rolls, warnings, { target: raw.target, mode: raw.mode });
       if (!rolls.length) return null;
@@ -166,6 +169,7 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
         stakes: str(raw.stakes, 240),
         price: str(raw.price, 240),
         optional: raw.optional === true && raw.by !== "world",
+        free: raw.optional === true && raw.by !== "world",
         auto: raw.by === "world",
         by: raw.by === "world" ? "world" : "figure",
         final: raw.by === "world" ? null : finalOf(raw.final),
@@ -190,42 +194,21 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
         })
         .filter((o) => o.label);
       if (options.length < 2) return null;
-      return { ...base, show: "choice", prompt: str(raw.prompt, 240) || rule?.name || "Wähle", label: str(raw.label, 120) || str(raw.prompt, 240) || "Wahl", options };
+      return { ...base, show: "choice", free: raw.must !== true, prompt: str(raw.prompt, 240) || rule?.name || "Wähle", label: str(raw.label, 120) || str(raw.prompt, 240) || "Wahl", options };
     }
     if (raw.kind === "number") {
       const min = int(raw.min, -1000, 100000, 0);
       const max = int(raw.max, min, 100000, min);
       if (max <= min) return null;
       const hidden = Number.isFinite(Number(raw.hidden?.value)) ? { label: str(raw.hidden.label, 80) || "Verdeckt", value: Math.round(Number(raw.hidden.value)) } : null;
-      return { ...base, show: "number", prompt: str(raw.prompt, 240) || "Wie viel?", label: str(raw.prompt, 240) || "Gebot", min, max, hidden };
+      return { ...base, show: "number", free: raw.must !== true, prompt: str(raw.prompt, 240) || "Wie viel?", label: str(raw.prompt, 240) || "Gebot", min, max, hidden };
     }
     return null;
   }
 
-  /** Rolls and draws what a question or a choice names, in order; what hangs on an earlier roll waits for it. */
-  function rollAll(specs) {
-    const out = [];
-    const met = {};
-    for (const spec of specs) {
-      const head = { id: spec.id, label: spec.label, by: spec.by || "figure" };
-      if (spec.when && met[spec.when.on] !== spec.when.met) { out.push({ ...head, skipped: true }); continue; }
-      if (spec.draw) { out.push({ ...head, drawn: table.draw(spec.draw, spec.count), from: spec.draw.length }); continue; }
-      const rolled = table.roll(spec.dice, spec.keep);
-      const done = { ...head, dice: rolled.dice, sides: rolled.sides, faces: rolled.faces, keep: rolled.keep, add: spec.add.map(({ label, value }) => ({ label, value })), total: rolled.sum + spec.add.reduce((n, a) => n + a.value, 0) };
-      if (spec.target != null) {
-        done.target = spec.target;
-        done.met = spec.mode === "under" ? done.total <= spec.target : done.total >= spec.target;
-        done.outcome = done.met ? "erreicht" : "nicht erreicht";
-        met[spec.id] = done.met;
-      }
-      out.push(done);
-    }
-    return out;
-  }
-
   /** Does what a question asks for and returns it as a line of the story. */
   function settle(ask, reply = {}) {
-    const item = { t: "table", show: ask.show, rule: ask.rule, look: ask.look, label: ask.label, by: ask.by || "figure", rolls: [], target: null, outcome: "" };
+    const item = { t: "table", show: ask.show, rule: ask.rule, look: ask.look, label: ask.label, by: ask.by || "figure", rolls: [], target: null, outcome: "", ...(ask.tracks?.length ? { tracks: ask.tracks } : {}) };
     let specs = ask.kind === "roll" ? ask.rolls : null;
     if (ask.kind === "compare") {
       item.rolls.push({ label: ask.left.label, add: [], total: ask.left.value }, { label: ask.right.label, add: [], total: ask.right.value });
@@ -241,7 +224,7 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       item.revealed = ask.hidden;
     }
     if (specs) {
-      item.rolls = rollAll(specs);
+      item.rolls = rollAll(table, specs);
       const totals = item.rolls.filter((r) => r.total != null);
       const aimed = item.rolls.filter((r) => r.target != null);
       // One roll against one goal, or two rolls against each other, have an outcome of the whole.
@@ -284,10 +267,15 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
 
       if (["no", "not-yours"].includes(reply.ruling.kind) && todo.kind === "act") {
         show({ t: "no", kind: reply.ruling.kind === "no" ? "impossible" : "not-yours", text: guarded(world, reply.text) || "Das geht hier nicht." });
-        // Nothing happened, so what was on offer before is still on offer.
+        // Nothing happened, so what was on offer before is still on offer, and a question that was open stays open.
         g.options = reply.options.length ? reply.options : todo.offered || [];
         g.todo = null;
         g.refused = [];
+        if (g.paused?.left) {
+          g.ask = g.paused.ask;
+          g.paused = null;
+          emit({ t: "ask", ask: askView(g.ask) });
+        }
         break;
       }
 
@@ -334,10 +322,22 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       g.todo = null;
       if (g.over) break;
 
-      const ask = reply.ask ? takeAsk(world, reply.ask) : null;
+      const taken = reply.ask ? takeAsk(world, reply.ask) : null;
+      const ask = taken && !taken.failed ? taken : null;
+      // A question left open or a match that halted waits for exactly one answer of the narrator.
+      const kept = g.paused;
+      g.paused = null;
       if (reply.ask && !ask) {
-        g.refused.push(`@ask war unvollständig und wurde nicht gestellt: ${JSON.stringify(reply.ask).slice(0, 200)}`);
-        lacked(world, [{ kind: "ask", name: str(reply.ask.kind, 40) || "ohne-art", text: JSON.stringify(reply.ask).slice(0, 300) }]);
+        const why = taken?.failed || [];
+        lacked(world, [{ kind: "ask", name: str(reply.ask.kind, 40) || "ohne-art", text: `${why.join(" ")} ${JSON.stringify(reply.ask).slice(0, 300)}`.trim() }]);
+        // The story has said that something is decided at the table: the narrator puts the question once more, properly.
+        if (!todo.again) {
+          emit({ t: "busy", text: "Der Spieltisch wird gedeckt." });
+          g.paused = kept;
+          g.todo = { kind: "again", action: todo.action, again: true, text: askAgainTask(reply.ask, why) };
+          continue;
+        }
+        g.refused.push(`@ask war nicht brauchbar und wurde nicht gestellt${why.length ? ` (${why.join(" ")})` : ""}: ${JSON.stringify(reply.ask).slice(0, 200)}`);
       }
       if (ask?.auto) {
         const item = tell(world, settle(ask));
@@ -436,16 +436,23 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
     /** The player says what the figure does. */
     async act(world, text, emit = () => {}) {
       const g = ready(world);
-      if (g.ask) throw new PlayError("asked", "Der Spieltisch wartet auf eine Antwort.");
+      if (g.ask && !freeOf(g.ask)) throw new PlayError("asked", "Hier führt kein Weg vorbei: Der Spieltisch wartet auf deine Antwort.");
       if (g.todo) throw new PlayError("owed", "Der letzte Zug ist noch nicht zu Ende erzählt.");
       const action = str(text, 1200);
       if (!action) throw new PlayError("empty", "Es fehlt, was die Figur tut.");
+      // A question the figure is free to leave is left by doing something else. It waits for
+      // the narrator's one answer: refused, it is open again; taken up again, it comes back as it stood.
+      const left = g.ask;
+      if (left) {
+        g.ask = null;
+        g.paused = { ask: left, left: true };
+      }
       g.lull ||= { turn: g.turn }; // a game from before the world moved by itself starts counting now
       g.turn += 1;
       const offered = g.options;
       g.options = [];
       emit({ t: "item", item: tell(world, { t: "act", text: action }) });
-      g.todo = { kind: "act", action, text: actTask(action), offered };
+      g.todo = { kind: "act", action, text: left ? `${actTask(action)}\n\n${elseTask(left)}` : actTask(action), offered };
       await advance(world, emit);
     },
 
@@ -456,6 +463,33 @@ export function createPlay({ claude, save, table = createTable(), players = PLAY
       if (!ask || ask.id !== reply?.id) throw new PlayError("no-ask", "Diese Frage ist nicht mehr offen.");
       const hint = ask.warnings.length ? `Hinweis: ${ask.warnings.join(" ")}\n` : "";
       let todo;
+      if (ask.kind === "match") {
+        const option = ask.options.find((o) => o.id === reply.option);
+        let played;
+        try {
+          played = playRound(world, table, ask, reply);
+        } catch (err) {
+          if (err instanceof MatchError) throw new PlayError("bad-answer", err.message);
+          throw err;
+        }
+        // What the table called mortal and the player dared all the same is theirs from here on.
+        if (ask.final && ask.free && !ask.risked) { ask.risked = true; takeRisk(world, { label: ask.label, price: ask.price, final: ask.final }); }
+        if (option.final && !option.risked && (ask.free || ask.options.some((o) => !o.final))) { option.risked = true; takeRisk(world, { label: `${ask.label}: ${option.label}`, price: option.note, final: option.final }); }
+        let end = played.end;
+        // The next round is dealt at once. If nothing is left to choose, the match is over.
+        if (!end && !dealRound(world, table, ask)) end = { ...closeItem(ask, played.item, { id: "keine-wahl", label: ask.stuck || "Dir bleibt keine Möglichkeit mehr" }), own: true };
+        emit({ t: "item", item: tell(world, played.item) });
+        if (!end) {
+          emit({ t: "ask", ask: askView(ask) });
+          await save(world);
+          return;
+        }
+        g.ask = null;
+        g.paused = end.pause ? { ask, deal: true } : null;
+        g.todo = { kind: "result", action: ask.action, text: matchTask(ask, end, hint) };
+        await advance(world, emit);
+        return;
+      }
       if (ask.kind === "roll" && reply.back === true) {
         if (!ask.optional) throw new PlayError("must", "Hier gibt es kein Zurück mehr.");
         emit({ t: "item", item: tell(world, { t: "note", kind: "back", entry: null, text: `Du lässt es bleiben: ${ask.label}` }) });

@@ -279,7 +279,44 @@ export const TABLE_HELP = `- würfeln: beliebige Würfel (Anzahl und Seiten), da
 - wählen lassen: die Spielfigur wählt zwischen benannten Möglichkeiten oder Preisen
 - bieten lassen: die Spielfigur nennt verdeckt eine Zahl
 - Leisten und Vorräte führen: füllen, leeren, bei einer Marke etwas auslösen
-- Runden: alles Obige wiederholt, bis eine genannte Bedingung das Verfahren beendet`;
+- Runden: alles Obige wiederholt, bis eine genannte Bedingung das Verfahren beendet
+- Partie: ein Verfahren aus gleichartigen Runden, das das Programm selbst ausspielt, mit Zählern, festen und verdeckten Zahlen, einem Kartenstapel, Kosten je Zug, Würfen beider Seiten und benannten Enden`;
+
+/** How a match is written: a procedure of several rounds the program plays out by itself. For the narrator and for whoever writes rules. */
+export const MATCH_HELP = `Partie: mehrere Runden, die das Programm selbst ausspielt
+Was sich Runde für Runde nach demselben Muster wiederholt (ein Kampf, eine Kartenpartie, eine Verfolgung, ein Aufstieg, ein Feilschen, eine Arbeit gegen die Zeit), beschreibst du EINMAL als Partie. Das Programm spielt dann jede Runde sofort aus, ohne dich zu fragen, und gibt erst am Ende an dich zurück. Nimm eine Partie, sobald mehr als zwei gleichartige Runden zu erwarten sind; für eine einzelne Entscheidung bleibt es bei "roll" oder "choose". Erzähle davor nur, wie es beginnt.
+{"kind":"match","rule":"kennung","label":"Die Grundschleuse öffnen","stakes":"der Weg nach unten","price":"Lärm, der Wachen ruft","prompt":"Wie gehst du es in dieser Runde an?",
+ "tracks":[{"id":"erfolge","name":"Erfolge","max":3},{"id":"fehler","name":"Fehlschläge","max":3}],
+ "options":[{"id":"kraft","label":"Mit Gewalt am Rad","rolls":[{"id":"wurf","label":"Stärke","dice":"1d20","add":[{"trait":"staerke"}],"target":13}]},
+  {"id":"kopf","label":"Das Räderwerk lesen","rolls":[{"id":"wurf","label":"Intelligenz","dice":"1d20","add":[{"trait":"intelligenz"}],"target":15}]}],
+ "after":[{"if":"wurf","track":"erfolge","by":1,"say":"Ein Riegel gibt nach."},{"if":"!wurf","track":"fehler","by":1,"say":"Das Rad schlägt zurück."}],
+ "ends":[{"if":"erfolge>=3","outcome":"offen"},{"if":"fehler>=3","outcome":"verklemmt"}],
+ "outcomes":[{"id":"offen","label":"Die Schleuse ist offen"},{"id":"verklemmt","label":"Die Schleuse hat sich verklemmt"}]}
+Die Teile einer Partie:
+- "tracks": Zähler, die nur in der Partie gelten und die die Spielerin sieht: "id", "name", "start" (sonst 0), "min", "max"; "by":"world" für die Gegenseite; "hidden":true für verdeckt. Lebenspunkte oder Geld eines Gegners führst du als Zähler.
+- "set": feste Zahlen mit Namen, etwa {"einsatz":2,"grenze":{"value":14,"hidden":true,"label":"Grenze der Händlerin"}}. Verdecktes deckt das Programm am Ende auf.
+- "deal": Würfe, die jede Runde fallen, BEVOR die Spielerin wählt (ihr Blatt, die Absicht des Gegners). "hidden":true hält einen davon verdeckt, bis sie gewählt hat.
+- "options": was die Spielerin in einer Runde tun kann, höchstens 6. Jede hat "id" und "label", dazu nach Bedarf "note"; "pay":[{"trait":"ausdauer","amount":1}] (wer es nicht hat, kann sie nicht wählen); "rolls" (Form wie bei "roll"); "then": ihre Folgen; "end":"ausgang", wenn sie die Partie beendet (aufgeben, fliehen, aussteigen); "once":true für einmalig; "when":"bedingung", wenn es sie nur dann gibt; "ask":{"label":"Wie viel setzt du?","min":1,"max":"geld"} lässt eine Zahl nennen, die dann "zahl" heisst; "final":"death", wenn sie das Leben kosten kann.
+- "reply": Würfe der Gegenseite NACH der Wahl, jede Runde (der Gegenschlag). "after": Folgen am Ende jeder Runde.
+- Würfe können in einer Partie mehr: "target" darf ein Name sein ("ruestungsklasse", ein Zähler, eine Zahl aus "set"); "rise":2 hebt das Ziel jede Runde um 2; "against":"parade" misst den Wurf am Wurf "parade" statt an einem Ziel; "when" nimmt jede Bedingung; "cards":2 zieht zwei Karten vom Stapel.
+- Folgen ("then", "after"): {"if":"bedingung","track":"zähler","by":1} ändert einen Zähler; {"trait":"lebenspunkte","by":"-wunde"} ändert einen Wert im Buch ("of":"kennung" für jemand anderen als die Figur); "to" setzt, statt zu ändern; {"if":"bedingung","end":"ausgang"} beendet. "by" und "to" sind eine Zahl oder ein Name, mit Minus davor zum Abziehen; der Name eines Wurfs steht für seine Summe. Jede Folge darf "say" tragen: ein kurzer Satz, den die Spielerin liest, wenn sie eintritt. Schreibe solche Sätze, sie sind die Erzählung zwischen den Runden.
+- Bedingungen: "hieb" (dieser Wurf hat sein Ziel erreicht), "!hieb" (verfehlt), "wahl=flucht" (das wurde gewählt), "er=parade" (das wurde gezogen), "gebot>=grenze", "luft<2", "runde>=5" (Zahlen: Zähler, "set", Würfe, Werte der Figur, "runde", "zahl"). Eine Liste heisst: alle müssen gelten.
+- "ends": wann die Partie vorbei ist, der Reihe nach geprüft: {"if":"gegner<=0","outcome":"sieg"}. Mit "pause":true hält sie nur an: Du erzählst kurz und setzt sie mit @ask {"again":true} fort. "outcomes": jeder Ausgang mit "id" und "label", einem Satz für die Spielerin.
+- "deck": ein Kartenstapel, den das Programm mischt und verdeckt hält: {"standard":32} (auch 36 oder 52) oder {"cards":[{"name":"Münze","value":3,"count":4}]}; "reshuffle":"never", wenn Gezogenes draussen bleibt. Ein Wurf {"id":"blatt","label":"Dein Blatt","cards":2,"score":"sum"} zieht daraus; "score": "sum" zählt die Summe, "high" die höchste Karte, bei "set" schlagen Paare und Drillinge jede Summe. Schreibe nie selbst Karten in eine Liste.
+- "final" und "must" wie bei jeder Frage.
+Was die Partie an Werten im Buch ändert, verbucht das Programm sofort. Es lässt niemanden sterben und beendet keine Geschichte: Fällt ein Vorrat der Figur auf seine Untergrenze, hält es an und gibt an dich zurück. Am Ende bekommst du den Stand und erzählst den Ausgang in einem Zug.
+Muster, die du anpassen kannst:
+- Erfolge sammeln: wie das Beispiel oben.
+- Sich weiter wagen: eine Möglichkeit "weiter" mit einem Wurf, dessen Ziel steigt ("rise"), und Gewinn auf einen Zähler; ein verfehlter Wurf kostet und beendet ({"if":"!wurf","end":"erwischt"}); eine Möglichkeit "aufhören" mit "end".
+- Kampf: ein Zähler für die Lebenspunkte des Gegners ("by":"world"). "Zuschlagen" mit Hieb und Schaden ({"if":"hieb","track":"gegner","by":"-schaden"}), daneben Deckung, Flucht ("end"). "reply": sein Hieb gegen "ruestungsklasse", sein Schaden "when":"gegen". "after":[{"if":"gegen","trait":"lebenspunkte","by":"-wunde"}]. "ends": "gegner<=0", und als Pause, wenn die Figur schwer getroffen ist.
+- Zweikampf mit verdeckter Wahl: "deal":[{"id":"er","label":"Seine Absicht","by":"world","draw":["Hieb","Hieb","Parade","Finte"],"hidden":true}]; die Möglichkeiten Hieb, Parade und Finte tragen Folgen wie {"if":"er=finte","track":"treffer","by":1}.
+- Kartenpartie: "deck"; "deal": das eigene Blatt offen, das der Gegenseite verdeckt; Möglichkeiten Mitgehen ("pay"), Erhöhen, Passen ("end" oder Verlust des Einsatzes); Folgen vergleichen die Blätter ("blatt>gegner").
+- Bieten: Zähler "gebot", verdeckte "grenze" in "set". "Überbieten" hebt das Gebot; {"if":"gebot>=grenze","end":"zuschlag"}, sonst überbietet die Gegenseite ({"track":"gebot","by":1,"say":"…"}). "Aussteigen" mit "end".
+- Strecke oder Arbeit gegen die Zeit: ein Zähler für das Geschaffte, jede Möglichkeit kostet anders ("pay") und bringt anders voran; "after" zehrt jede Runde an einem Vorrat.
+- Waage: je ein Zähler für beide Seiten; nach einer festen Zahl Runden entscheidet {"if":["runde>=3","dafuer>dagegen"],"outcome":"ueberzeugt"}, danach {"if":"runde>=3","outcome":"abgewiesen"}.`;
+
+/** The looks the page has for what happens at the table. Any other keyword is shown with dice and noted as a wish. */
+export const LOOKS = ["wuerfel", "karten", "duell", "waage", "uhr", "leiste", "gebot", "strecke"];
 
 /** How everything that belongs to the way of play is named and described: plainly, with the names people know. */
 export const PLAIN_PLAY = `Die Geschichte darf eigen und erzählerisch sein. Die Spielweise ist Werkzeug: Werte, Verfahren, Können und Zustände werden sachlich benannt und beschrieben, damit man sie auf den ersten Blick versteht, ohne die Welt zu kennen.
@@ -368,13 +405,17 @@ Entscheide, ob es in dieser Welt etwas gibt, das manche können und andere nicht
 Ein einziges JSON-Objekt mit genau diesen Feldern:
 {
   "traits": [{"id": "kurz-und-klein", "name": "Name", "form": "stufe", "min": 0, "max": 5, "start": 2, "core": false, "group": "Fertigkeiten", "base": "id der zugehörigen Eigenschaft oder null", "who": "wer diesen Wert hat", "text": "ein bis zwei nüchterne Sätze: was er ist, wofür man ihn braucht und was an seinen Grenzen geschieht"}],
-  "rules": [{"id": "kurz-und-klein", "name": "Name", "general": false, "known": true, "when": "ein Satz: wann es gilt", "uses": ["ids der Werte"], "how": "drei bis sechs Sätze: der genaue Ablauf mit Zahlen", "outcomes": ["jeder mögliche Ausgang als ein Satz"], "look": "ein Stichwort"}],
+  "rules": [{"id": "kurz-und-klein", "name": "Name", "general": false, "known": true, "when": "ein Satz: wann es gilt", "uses": ["ids der Werte"], "how": "drei bis sechs Sätze: der genaue Ablauf mit Zahlen", "outcomes": ["jeder mögliche Ausgang als ein Satz"], "look": "ein Stichwort", "match": null}],
   "abilities": [{"id": "kurz-und-klein", "name": "Name", "mode": "active", "when": "wenige Wörter: wann es einsetzbar ist oder wirkt", "text": "ein bis zwei Sätze: was es genau bewirkt, mit Zahlen", "cost": {"trait": "id eines Vorrats", "amount": 1}, "price": "ein Preis, der keine Zahl ist", "uses": {"max": 2, "per": "wodurch die Einsätze zurückkommen"}, "rule": "id eines Verfahrens", "craft": "id der Lehre, zu der es gehört, oder null", "who": "wer es hat oder wie man dazu kommt", "known": true}]
 }
 - "abilities": "mode" ist active oder passive. "cost", "price", "uses" und "rule" stehen nur, wo sie gelten, sonst null. "craft" nur, wenn unten Lehren dieser Welt aufgeführt sind und das Können zu einer davon gehört; der Kodex zeigt es dann bei dieser Lehre.
 - "icon" bei "traits" und "abilities" ist freiwillig. Für übliche Namen (Lebenspunkte, Stärke, Heilkunde, Geld) findet das Programm selbst ein Zeichen. Gib "icon" nur dort an, wo ein Wert oder ein Können dieser Welt eigen ist und sein Name allein kein Zeichen erkennen lässt, und nur aus dieser Liste: ${STORY_ICONS.sign.join(", ")}
 - "general": true tragen nur die Verfahren, die zur Spielweise selbst gehören und die jede Spielerin von Anfang an kennen muss, auch wenn ihre Figur in dieser Welt fremd ist. Bräuche und Einrichtungen der Welt sind nicht allgemein.
-- "look": ein einzelnes kleingeschriebenes Wort dafür, wie dieses Verfahren am Spieltisch aussieht (etwa wuerfel, karten, duell, waage, uhr, gebot, auszaehlung, ritual). Das Programm sucht danach eine passende Darstellung.
+- "look": wie dieses Verfahren am Spieltisch aussieht, eines von: ${LOOKS.join(", ")}. "duell" stellt zwei Seiten gegenüber, "waage" wiegt zwei Zähler gegeneinander, "uhr" zeigt einen Zähler als Uhr, die sich füllt, "leiste" als Reihe von Feldern, "strecke" als Weg, "gebot" hebt ein Gebot hervor, "karten" legt Gezogenes als Karten aus. Passt keines, bleibt es bei "wuerfel".
+- "match": nur bei einem Verfahren, das über mehrere gleichartige Runden läuft (Kampf, Zweikampf, Kartenpartie, Verfolgung, Aufstieg, Feilschen, Versteigerung, Arbeit gegen die Zeit): die Partie, die das Programm dann Runde für Runde selbst ausspielt, in der Form unten, ohne "kind", "rule", "label", "stakes" und "price". Was von Fall zu Fall wechselt (die Werte eines Gegners, der Einsatz, die Länge), steht mit einem üblichen Wert in "set" oder als Zähler mit "start"; der Erzähler stellt es beim Start ein. Die Partie muss zum Ablauf in "how" passen und nur Werte nennen, die es in "traits" gibt. Bei allen anderen Verfahren null. Höchstens drei Verfahren haben eine Partie.
+
+## Form einer Partie (für "match")
+${MATCH_HELP}
 - "start": der Startwert der Spielfigur, oder null, wenn die Spielfigur diesen Wert nicht hat (etwa ein Wert für Orte oder Wesen). Bei "merkmal" entfallen min, max und start.`;
 }
 
