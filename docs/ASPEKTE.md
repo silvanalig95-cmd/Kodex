@@ -243,6 +243,33 @@ das Gefüge einer reichen Welt macht weitere rund 11'000 Zeichen aus. Zusammen e
 mehr Eingabe je Zug; der grösste Teil davon wird innerhalb einer Szene aus dem Zwischenspeicher
 gelesen.
 
+### Zweiter Ausbau am 25. Dezember 2026: Partien, Würfel, Dinge an ihrem Platz
+
+- **Programm:** Partien (Zähler, Kartenstapel und Hände, Wahlen mit ihren Würfen, Gegenseite, Enden;
+  höchstens zwölf Runden), acht Darstellungen am Spieltisch, gezeichnete Würfel mit Wurf, «Etwas
+  anderes tun» bei jeder Frage ohne Zwang; Schuld und Versprechen mit Frist, Angebot, «Was hier
+  gilt», Spuren, «Braucht», Verbrauch nach der Uhr, Vorräte am Ort. 123 Tests.
+- **Weltenbauer (echter Lauf, knapp 9 Minuten):** 56 Einträge, 32 Verbindungen, 13 Sätze unter
+  «Was hier gilt» an neun Orten und Gruppen (Gesetz, Bordordnung, Hausregel, Verbot, Sitte),
+  2 Schulden, 5 Können mit «Braucht», 3 Verfahren mit spielbarer Partie (Kampf als Duell,
+  Gerichtsverhandlung als Waage, Kartenpartie mit 32 Karten). Kein Angebot: Die Geschichte
+  brauchte keines. Die Kohle des Schiffs stand nur im Erklärtext eines Werts, den niemand trug;
+  seither kann ein Wert seinen Eintrag, seinen Anfangsstand und seinen Verbrauch nennen (geprüft
+  im Test, noch nicht mit dem echten Weltenbauer).
+- **Erzähler (echte Züge in zwei älteren Welten, die nicht nachgeführt wurden):** von sich aus
+  genutzt wurden Versprechen und Schuld mit Betrag, Schuld mit Frist, Hausregel, neue offene Frage
+  mit drei Spuren und zum ersten Mal Gefolge. Eine Kartenpartie mit drei Gegnern hat er selbst
+  als Partie angelegt; das Programm spielte vier Runden ohne Wartezeit, danach erzählte er in
+  einer Antwort, was daraus wurde. Vorher brauchte dieselbe Art Partie 13 Antworten. Nicht
+  vorgekommen: Angebot, Verbrauch nach der Uhr, Vorhaben, Umstand der Welt. Zweimal sagte die Welt
+  nein (jemand wollte nicht mitkommen, etwas lag nicht da).
+- **Seite:** Duell, Karten, Leiste, Strecke, Waage, Gebot, Uhr und die neuen Abschnitte im Kodex
+  im Browser durchgespielt, auf dunklem und hellem Thema, auf Handybreite und mit abgestellter
+  Bewegung, ohne Fehler. Nicht geprüft: Firefox, Safari, Vorlesegeräte.
+- **Preis:** Die Anweisung des Erzählers wuchs von rund 29'000 auf 39'600 Zeichen. In derselben
+  Welt stieg der Teil, der jedem Zug vorangestellt und meist aus dem Zwischenspeicher gelesen wird,
+  von 55'100 auf 60'500 Tokens, also um etwa ein Zehntel.
+
 ## Offen
 
 Ideen ohne Entscheid, in der Reihenfolge, in der sie am meisten bringen dürften:
