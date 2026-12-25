@@ -1,7 +1,8 @@
 /* nebenfigur.css: the figure beside the story. Where the story window has room, the figure's
    sheet stands next to the text in small and takes the place of the line above the field:
-   from 980px in the column of «In dieser Szene», which steps back, from 1400px in a column of its
-   own on the left, with «In dieser Szene» on the right again. Below 980px the line stays.
+   from 860px in the column of «In dieser Szene», which steps back (narrower below 980px, so that
+   it stays when a second window is open), from 1400px in a column of its own on the left, with
+   «In dieser Szene» on the right again. Below 860px the line stays.
    What counts is the width of the window, not of the screen. Colours and fonts come from
    themen.css only, through its variables. */
 
@@ -11,13 +12,20 @@
 .geschichte .inhalt{container-type:size}
 
 .nebenfigur{display:none}
-@container geschichte (min-width:980px){
-  .lauf.mit-figur{grid-template-columns:minmax(0,1fr) 290px}
+@container geschichte (min-width:860px){
+  .lauf.mit-figur{grid-template-columns:minmax(0,1fr) 250px;gap:0 32px}
   .mit-figur>.text{margin:0;justify-self:end}
   .mit-figur>.rand{display:none}
-  .mit-figur>.nebenfigur{display:block;grid-column:2;grid-row:1;position:sticky;top:22px;align-self:start;max-height:calc(100cqh - 40px);overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--linie) transparent;scrollbar-gutter:stable;container-type:inline-size}
+  /* The padding on the right keeps the numbers clear of a scrollbar that is drawn over the content. */
+  .mit-figur>.nebenfigur{display:block;grid-column:2;grid-row:1;position:sticky;top:22px;align-self:start;max-height:calc(100cqh - 40px);overflow:hidden auto;padding-right:14px;scrollbar-width:thin;scrollbar-color:var(--linie) transparent;container-type:inline-size}
   .inhalt:has(>.mit-figur)~.eingabe .stand{display:none}
 }
+@container geschichte (min-width:980px){
+  .lauf.mit-figur{grid-template-columns:minmax(0,1fr) 290px;gap:0 52px}
+}
+/* The story window takes its new size at once. Gliding there, it would pass through each of these
+   arrangements on the way, and the figure would jump from one place to the next. */
+.feld.geschichte{transition:none}
 /* Three columns: the text takes its reading width first, the two beside it share what is left, up to 290px each. */
 @container geschichte (min-width:1400px){
   .lauf.mit-figur{grid-template-columns:minmax(230px,1fr) minmax(0,70ch) minmax(230px,1fr);max-width:none}
