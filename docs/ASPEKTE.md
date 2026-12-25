@@ -203,16 +203,19 @@ Gebaut und geprüft (25. Dezember 2026):
   8 Haltungen, 5 Herrschaften), 2 Völker, 2 Lehren, 4 Schriften mit Wortlaut, 4 Ereignisse der
   Vorgeschichte, Steckbriefe bei Leuten und Gruppen. Rubriken, die die Geschichte nicht braucht,
   blieben leer (hier: Wesen). Dauer: gut 8 Minuten.
-- **Erzähler (echte Züge):** in zwei Welten acht Züge. Von sich aus genutzt: Verbindung aufdecken
+- **Erzähler (echte Züge):** in zwei Welten dreizehn Züge. Von sich aus genutzt: Verbindung aufdecken
   und anlegen, Haltung zur Figur, Vorhaben anlegen und vorrücken, Ort in einem Ort betreten,
   Wortlaut einer Schrift, Besitzwechsel. Nichts wurde abgelehnt, das Wunschbuch blieb leer.
 - **Ältere Welten:** Eine bespielte Welt vom alten Stand wurde in 72 Sekunden nachgeführt
   (12 Orte eingeordnet, 22 Aufenthalte, 27 Steckbriefe, 42 Verbindungen, 4 Ereignisse); der
   Spielstand blieb, die Figur sah danach 10 der 42 Verbindungen.
 
-Noch nicht erprobt: Umstände der Welt, von selbst vorrückende Bedrohungen und Gefolge im echten
-Spiel (nur in Tests und mit gesetzten Daten auf der Seite); Lehren mit zugeordnetem Können im
-echten Weltenbau.
+- **Lehren:** Der Weltenbauer ordnet Können einer Lehre zu (sechs von acht Fähigkeiten der
+  Probewelt), und der Verweis wird auf den Eintrag aufgelöst.
+
+Im echten Spiel noch nicht vorgekommen: Umstände der Welt, von selbst vorrückende Bedrohungen und
+Gefolge. In zehn Zügen hat der Erzähler sie nicht gebraucht; geprüft sind sie in Tests und mit
+gesetzten Daten auf der Seite.
 
 Preis: Der Erzähler liest pro Zug mehr. Seine Anweisung wuchs von rund 24'000 auf 29'000 Zeichen,
 das Gefüge einer reichen Welt macht weitere rund 11'000 Zeichen aus. Zusammen etwa ein Zehntel
