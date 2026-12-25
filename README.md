@@ -31,11 +31,35 @@ meldet dann „Not logged in".
 
 ## Eine Welt schreiben lassen
 
-Unter „Neue Welt" gibst du, wenn du magst, eine Richtung vor: einen freien Anstoss und beliebig
-viele Vorgaben (Grösse, Zeitspanne, Stimmung, Schwerpunkt oder was dir einfällt). Alles ist
-freiwillig; was du offen lässt, entscheidet der Weltenbauer. Dazu zieht das Programm drei Zutaten
-aus acht Stapeln, und der Weltenbauer erfährt, welche Welten es schon gibt, damit die neue anders
-wird. Wählbar ist ausserdem die Regelbasis:
+Unter «Neue Welt» gibst du, wenn du magst, eine Richtung vor. Alles ist freiwillig; was du offen
+lässt, entscheidet der Weltenbauer.
+
+- **Anstoss:** ein paar Worte oder ein ganzer Text dazu, was du dir vorstellst.
+- **Entwurf (freiwillig):** Mit «Als ausführlichen Auftrag schreiben lassen» wird aus deinen Worten
+  und allem, was auf der Seite eingestellt ist, ein ausführlicher Auftrag an den Weltenbauer, in
+  Absätzen wie Welt, Stimmung, Worum es geht, Spielfigur, Spielweise. Das dauert etwa eine
+  Viertelminute und kostet eine kleine Anfrage. Du liest ihn, änderst ihn, lässt ihn neu schreiben
+  («Was soll anders sein?») oder gehst zurück zu deinen Worten. Erst «Welt schreiben lassen» baut
+  die Welt, aus dem Text, der dann im Feld steht. Der Entwurf verrät nichts Verborgenes und nennt
+  keine Personen: Er sagt, welche Art von Geheimnissen es geben soll, nicht welche. Nennst du ein
+  Vorbild (ein Buch, einen Film, ein Spiel), werden Ton, Motive und Bauweise getroffen; Namen,
+  Figuren, Orte und Handlung werden nicht übernommen.
+- **Führung:** fünf Stufen von *Offene Welt* (keine Hauptgeschichte; Aufträge und Geschichten
+  findest du nur, wo du hingehst und nachfragst) bis *Geführte Geschichte* (eine vorgezeichnete
+  Handlung in Etappen; du weisst stets, was als Nächstes ansteht). Die Stufe prägt, wie die Welt
+  gebaut wird (mehrere gleichgewichtige Fäden oder eine Hauptfrage) und wie der Erzähler führt.
+  Im Spiel lässt sie sich unter «Ansicht» ändern; dann ändert sich nur, wie stark der Erzähler dich an
+  die geschriebene Geschichte heranführt.
+- **Vorgaben:** vier aufklappbare Gruppen mit freien Feldern und Ideen zum Anklicken. *Welt*
+  (Grösse, Zeitalter, Schauplatz, Übernatürliches, Technik, Bewohner, Ordnung, Mangel),
+  *Geschichte* (Schwerpunkt, Stimmung, Zeitspanne, Gefahr, Zeitdruck, was oft und was nicht
+  vorkommen soll, Vorbild), *Spielgefühl* (Würfel, Umfang der Regeln, Kämpfe, Fortschritt,
+  besonderes Können, Gefolge, Geld und Besitz) und *Spielfigur* (welche Einstiege die Welt anbieten
+  soll). Jede Gruppe hat ein Feld für eine eigene Vorgabe. Die Wünsche erreichen alle sechs
+  Schritte des Weltenbaus, jeder Schritt liest die Gruppen, die ihn betreffen.
+
+Dazu zieht das Programm drei Zutaten aus acht Stapeln, und der Weltenbauer erfährt, welche Welten
+es schon gibt, damit die neue anders wird. Wählbar ist ausserdem die Regelbasis:
 
 - **Eigen:** Die Welt bestimmt ihre Werte und Verfahren selbst.
 - **Vertraut:** ein Gerüst, wie man es von Rollenspielen am Tisch kennt (Lebenspunkte, die sechs
@@ -105,6 +129,10 @@ Vor dem ersten Zug wählst du einen Einstieg und, wenn du magst, einen Namen. Da
   *Erzählerisch*.
 - **Figur gestalten** (freiwillig): Der Erzähler schreibt ein paar Fragen, die zu dieser Welt und
   diesem Einstieg passen. Es gibt kein festes Formular; jede Frage darf offen bleiben.
+- **Mehr zur Figur** (freiwillig, aufklappbar): Anrede, Alter, Aussehen, Herkunft, Handwerk, Wesen,
+  Stärke, Schwäche, Antrieb, Furcht, Bindung, Besitz, Geheimnis oder etwas Eigenes. Der Erzähler
+  hält jeden Wunsch als Tatsache über die Figur fest. Was nicht in die Welt passt, deutet er zum
+  Nächstliegenden um, das passt. Die Fragen von «Figur gestalten» bauen darauf auf.
 
 Ein Zug:
 
@@ -333,6 +361,7 @@ startet den Server und schickt eine kurze echte Anfrage an Claude.
 | `server/match.mjs` | Partien: Verfahren, die das Programm Runde für Runde selbst ausspielt |
 | `web/js/wuerfel.js`, `web/css/wuerfel.css` | die Würfel und wie sie fallen |
 | `web/js/tisch.js` | Darstellungen am Spieltisch: Duell, Karten, Leiste, Uhr, Strecke, Waage, Gebot |
+| `web/js/vorgaben.js` | was sich vorab setzen lässt: Führung, Vorgaben zur Welt, Wünsche zur Figur |
 | `server/ingredients.mjs` | die Zutatenstapel |
 | `server/store.mjs` | Spielstände |
 | `web/` | die Seiten |

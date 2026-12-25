@@ -390,7 +390,11 @@ export function createWindows(ctx) {
     const sealedList = [sealedItem(sealed.secrets, "Geheimnis", "Geheimnisse"), sealedItem(sealed.entries, "Eintrag", "Einträge"), sealedItem(sealed.facts, "Tatsache", "Tatsachen"), sealedItem(sealed.events, "Ereignis", "Ereignisse"), sealedItem(sealed.threads, "Faden", "Fäden"), sealedItem(sealed.rules, "Regel", "Regeln"), sealedItem(sealed.abilities, "Können", "Können")].filter(Boolean);
     const seed = book.world.seed || {};
     const all = book.preview === "alles";
-    const origins = [seed.text && `«${seed.text}»`, ...(seed.ingredients || []).map((i) => i.text)].filter(Boolean);
+    // A commission written out from a few words shows as those words; the whole text opens on request.
+    const long = !!seed.text && (!!seed.idea || seed.text.length > 400);
+    const words = long ? seed.idea : seed.text;
+    const origins = [words && `«${words}»`, ...(seed.ingredients || []).map((i) => i.text)].filter(Boolean);
+    const wished = (seed.settings || []).map((x) => `${x.label}: ${x.value}`);
     return { nodes: [h("div", { class: "inhalt" }, h("div", { class: "pad eintrag world" },
       h("h1", {}, p.title || "Eine Welt ohne Namen"),
       // Who wants to know little reads a glimpse without names where the world has one; the long text opens on request.
@@ -423,7 +427,10 @@ export function createWindows(ctx) {
           ? "All das ist schon geschrieben und wahr. Es wartet darauf, dass du es findest, und es geschieht, ob du hinsiehst oder nicht."
           : "Was noch verborgen ist, ist schon geschrieben und wahr, und es geschieht, ob du hinsiehst oder nicht. Wie viel es ist, bleibt ungezählt, bis du es wissen willst."),
         h("h4", {}, PREVIEW_NAME), previewField(book.preview, (value) => ctx.setPreview?.(value))],
-      origins.length > 0 && [h("h3", {}, "Entstanden aus"), h("p", { class: "leise" }, origins.join(" · "))],
+      (origins.length > 0 || long || wished.length > 0) && [h("h3", {}, "Entstanden aus"),
+        origins.length > 0 && h("p", { class: "leise" }, origins.join(" · ")),
+        wished.length > 0 && h("p", { class: "leise fine" }, `Vorgaben: ${wished.join(" · ")}`),
+        long && h("details", { class: "option-more" }, h("summary", {}, "Den Auftrag an den Weltenbauer lesen"), seed.text.split(/\n{2,}/).map((t) => h("p", { class: "pick-text" }, t)))],
       h("p", { class: "entry-act" }, h("button", { type: "button", class: "knopf", onclick: () => ctx.trash() }, "Welt weglegen"))))] };
   }
 

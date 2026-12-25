@@ -123,7 +123,7 @@ ${previous ? `\n## Dein bisheriger Auftrag\n${previous}\n\n## Was die Spielerin 
   Nicht vorkommen soll: was die Spielerin ausgeschlossen hat. Nur wenn sie etwas ausgeschlossen hat.
   Vorbild: nur wenn sie eines genannt hat, siehe unten.
   Offen bleibt: was der Weltenbauer frei entscheidet und die Spielerin erst im Spiel entdecken will.
-- Länge: 250 bis 400 Wörter.
+- Länge: 300 bis 500 Wörter.
 - Halte dich an alles, was sie geschrieben und eingestellt hat. Was sie offen gelassen hat, entscheidest du so, dass es zu ihrem Wunsch passt; nimm dabei lieber das Eigenwillige als das Naheliegende. Die Zutaten verarbeitest du, frei gedeutet; im Zweifel geht ihr Wunsch vor.
 - Keine Geheimnisse. Wer spielt, will die Welt selbst entdecken. Der Auftrag sagt nicht, was verborgen ist, wer dahintersteckt oder wie es ausgeht. Er nennt keine Personen und erfindet keine Eigennamen; das tut der Weltenbauer. Er sagt, welche Art von Geheimnissen es geben soll, nicht welche.
 - Vorbild: Nennt sie ein Buch, einen Film, ein Spiel, eine Autorin oder einen Autor, dann übersetze es in das, was es ausmacht: Motive, Ton, Bauweise, die Art der Bedrohung, das Lebensgefühl. Übernimm daraus keine Namen, Figuren, Orte, eigenen Begriffe und keine Handlung; die Welt wird eine eigene, die jemand, der das Vorbild kennt, als verwandt erkennt und nicht als Kopie. Sage im Absatz „Vorbild“ in zwei Sätzen, was du davon nimmst und was nicht.

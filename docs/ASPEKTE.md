@@ -276,6 +276,39 @@ gelesen.
   Welt stieg der Teil, der jedem Zug vorangestellt und meist aus dem Zwischenspeicher gelesen wird,
   von 55'100 auf 60'500 Tokens, also um etwa ein Zehntel.
 
+### Dritter Ausbau am 25. Dezember 2026: Entwurf, Führung, mehr Vorgaben
+
+- **Programm:** Ein Entwurf vor dem Weltenbau (aus wenigen Worten ein ausführlicher Auftrag, den
+  man liest, ändert oder neu schreiben lässt), fünf Stufen der Führung von offener Welt bis
+  geführter Geschichte (beim Erstellen gesetzt, im Spiel unter «Ansicht» änderbar), Vorgaben in
+  vier Gruppen, die alle sechs Schritte des Weltenbaus erreichen, und freiwillige Wünsche zur
+  Figur vor dem Spiel. Was jemand ausschliesst, steht im Welttext des Erzählers. 133 Tests.
+- **Entwurf (echter Lauf):** Aus «Eine Welt, die ganz von The Dark Tower inspiriert ist» wurden in
+  13 Sekunden knapp 500 Wörter in elf Absätzen. Kein Name, keine Figur und kein Ort des Vorbilds,
+  kein Geheimnis verraten; der Absatz «Vorbild» sagt, was genommen wird (die Mischung aus Western,
+  Märchen, Endzeit und Schrecken, die zerfallende Wirklichkeit, die lange Reise) und was nicht.
+  Die zwei gezogenen Zutaten (Destillieren, ein Fahrzeug und seine Strecke) waren verarbeitet.
+  Ein zweiter Lauf mit «Kein Zug, lieber zu Fuss und zu Pferd, mehr Western» änderte genau das und
+  liess den Rest stehen (12 Sekunden). Je Entwurf rund 3'200 bis 4'800 Tokens gelesen und 1'600
+  geschrieben.
+- **Weltenbauer (echter Lauf aus dem Entwurf, eher offen, vertraute Regelbasis, gut 10 Minuten):**
+  «Der lange Nachlauf»: 74 Einträge, 14 Ereignisse, 7 Verfahren, 12 Geheimnisse und sechs offene
+  Fragen von ähnlichem Gewicht, keine davon die Hauptfrage. Die Welt hält sich an den Auftrag;
+  eine Suche nach acht Namen und Begriffen des Vorbilds fand keinen. Die drei Einstiege geben der
+  Figur einen Platz und einen losen Anlass (eine Schuld, ein Versprechen), keinen Auftrag.
+- **Erzähler (echter Spielbeginn mit fünf Wünschen zur Figur, 36 Sekunden):** Jeder Wunsch wurde
+  eine Tatsache. Der versiegelte Brief liegt im Gepäck, die gesuchte Schwester ist ein eigener
+  Eintrag mit Verbindung, die Furcht vor tiefem Wasser ein Zustand, der schon in der ersten Szene
+  mitspielt. Ein Laserschwert, das es in dieser Welt nicht gibt, wurde ein spiegelblanker Säbel,
+  und die Tatsache dazu sagt, warum.
+- **Seite:** Neue Welt mit Entwurf, Führung und den vier Gruppen, der Spielbeginn mit «Mehr zur
+  Figur», die Führung unter «Ansicht» und der aufklappbare Auftrag auf der Titelseite im Browser
+  durchgespielt, breit und auf Handybreite, ohne Fehler. Nicht geprüft: Firefox, Safari,
+  Vorlesegeräte.
+- **Preis:** Ein Entwurf ist eine kleine Anfrage. Ein langer Auftrag wird in jedem der sechs
+  Schritte mitgelesen: bei 500 Wörtern rund 900 Tokens je Schritt. Im Spiel kostet die Führung
+  eine Zeile je Zug.
+
 ## Offen
 
 Ideen ohne Entscheid, in der Reihenfolge, in der sie am meisten bringen dürften:

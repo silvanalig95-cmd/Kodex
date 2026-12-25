@@ -176,7 +176,7 @@ export async function newPage() {
       h("div", {}, h("h3", {}, "Drei Zutaten vom Zufall"),
         h("p", { class: "leise" }, "Das Programm zieht sie, damit keine Welt der anderen gleicht. Der Weltenbauer muss jede verarbeiten, darf sie aber frei deuten."), deck),
       h("div", {}, h("h3", {}, "Führung (freiwillig)"),
-        h("p", { class: "leise" }, "Wie frei oder geführt soll das Spiel sein? Du kannst es während des Spiels unter «Welt» ändern."), lead.el),
+        h("p", { class: "leise" }, "Wie frei oder geführt soll das Spiel sein? Du kannst es während des Spiels unter «Ansicht» ändern."), lead.el),
       h("fieldset", { class: "picks row" }, h("legend", {}, "Spielweise"), PLAY.map(pick)),
       h("div", { class: "field style-field" }, h("label", { for: "style" }, "Erzählstil (freiwillig)"), style.input, style.chips,
         h("p", { class: "leise fine" }, `Wie die Welt geschrieben und später erzählt wird. Leer heisst: Die Welt findet ihren eigenen Ton. ${STYLE_NOTE}`)),
