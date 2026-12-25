@@ -24,15 +24,22 @@
 const line = (o) => JSON.stringify(o);
 
 function replayAnswers(w) {
-  const entry = (e) => line({ type: "entry", id: e.aliases?.[0] || e.id, kind: e.kind, name: e.name, summary: e.summary, icon: e.icon || undefined, known: e.common ?? e.known, facts: e.facts.map((f) => ({ text: f.text, status: f.status, known: f.common ?? f.known })) });
+  // An entry as its builder wrote it, with where it lies, what it is like and what stands in it.
+  const entry = (e) => line({ type: "entry", id: e.aliases?.[0] || e.id, kind: e.kind, name: e.name, summary: e.summary, icon: e.icon || undefined, known: e.common ?? e.known, facts: e.facts.map((f) => ({ text: f.text, status: f.status, known: f.common ?? f.known })),
+    in: e.in, at: e.at, size: e.size, when: e.when, ago: e.ago ? `${e.ago} Minuten` : undefined, count: e.count, body: e.body, bodyKnown: e.body ? e.bodyKnown : undefined,
+    props: e.props?.length ? e.props.map((x) => ({ name: x.name, text: x.text, known: x.common ?? x.known })) : undefined });
   const written = w.entries.filter((e) => !e.unwritten);
+  // A tie is written in the stage that wrote the later of its two ends.
+  const stageOf = Object.fromEntries(w.entries.map((e) => [e.id, e.stage]));
+  const ties = (stage) => (w.ties || []).filter((t) => t.origin !== "play" && ((stageOf[t.a] === "people" || stageOf[t.b] === "people") ? "people" : "ground") === stage)
+    .map((t) => line({ type: "tie", sort: t.sort, a: t.a, b: t.b, word: t.word || undefined, back: t.back || undefined, role: t.role || undefined, text: t.text || undefined, level: t.level, lasts: t.minutes ? `${t.minutes} Minuten` : undefined, known: t.common ?? t.known }));
   return {
     "die Prämisse": () => line(w.premise),
     "die Geschichte": () => line({ backstory: w.truth.backstory, secrets: w.truth.secrets, threads: w.threads.map((t) => ({ ...t, known: t.common ?? t.known })) }),
-    "Schauplätze und Dinge": () => written.filter((e) => e.stage === "ground").map(entry).join("\n"),
-    "Leute und Gruppen": () => written.filter((e) => e.stage === "people").map(entry).join("\n"),
+    "Schauplätze und Dinge": () => [...written.filter((e) => e.stage === "ground").map(entry), ...ties("ground")].join("\n"),
+    "Leute und Gruppen": () => [...written.filter((e) => e.stage === "people").map(entry), ...ties("people")].join("\n"),
     "Kalender und Einstiege": () => [...w.events.map((e) => line({ type: "event", ...e, known: e.common ?? e.known, done: undefined })), ...w.roles.map((r) => line({ type: "role", ...r }))].join("\n"),
-    "die Spielweise": () => line({ traits: (w.traits || []).filter((t) => t.origin !== "premise" && t.origin !== "play"), rules: (w.rules || []).filter((r) => r.origin !== "play").map((r) => ({ ...r, known: r.common ?? r.known })) }),
+    "die Spielweise": () => line({ traits: (w.traits || []).filter((t) => t.origin !== "premise" && t.origin !== "play"), rules: (w.rules || []).filter((r) => r.origin !== "play").map((r) => ({ ...r, known: r.common ?? r.known })), abilities: (w.abilities || []).filter((a) => a.origin !== "play").map((a) => ({ ...a, known: a.common ?? a.known })) }),
   };
 }
 
