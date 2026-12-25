@@ -436,3 +436,8 @@ h4.unter{margin:10px 0 0;font:600 13px/1.5 var(--ui);letter-spacing:.04em;text-t
 .teile li.erledigt>span:first-of-type{color:var(--leise)}
 .teile .stand-teil{flex:none;font:600 13px/1.6 var(--ui);letter-spacing:.04em;text-transform:uppercase}
 .teile li.offen .stand-teil{color:var(--text)}
+
+/* Several suggestions at once: what is marked with Ctrl or Cmd shows its place in the order. */
+.wahl .knopf[aria-pressed=true]{display:flex;align-items:baseline;gap:9px}
+.wahl-nr{flex:none;min-width:1.5em;padding:0 5px;border:1.5px solid currentColor;font:600 14px/1.45 var(--ui);text-align:center}
+.wahl-hinweis{margin:-2px 0 8px}

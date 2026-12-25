@@ -80,6 +80,7 @@ export function createStory(ctx) {
   let turn = null; // the turn in flight: { sent, fresh, items, delta, busy, state, error }
   let problem = null; // what went wrong last time, shown until the next try
   let another = false; // after an ending: the player is choosing a new figure
+  let picked = []; // suggestions marked with Ctrl or Cmd, in the order they were marked: they are sent together
   let pinned = 0; // where the program last scrolled to, to notice the player scrolling away
   let restUntil = 0; // when the dice and cards of the turn in flight have come to rest
   let from = 0; // the first element of the latest turn
@@ -578,8 +579,13 @@ export function createStory(ctx) {
       // Below a question the figure is free to leave stands the field for doing something else instead.
       if (ask) kids.push(askPanel(book, ask), isFree(ask) && h("div", { class: "frei sonst" }, field, mic, h("button", { type: "submit", class: "knopf", disabled: busy }, "Handeln")));
       else kids.push(
-        game.options.length > 0 && h("div", { class: "wahl" }, game.options.map((option) => h("button", { type: "button", class: "knopf", disabled: busy, onclick: () => run("act", { text: option }) }, option))),
-        h("div", { class: "frei" }, field, mic, h("button", { type: "submit", class: "knopf haupt", disabled: busy }, "Handeln")),
+        game.options.length > 0 && h("div", { class: "wahl" }, game.options.map((option, i) => {
+          const at = picked.indexOf(option);
+          return h("button", { type: "button", class: "knopf", disabled: busy, "data-keep": `wahl-${i}`, "aria-pressed": at >= 0 ? "true" : null, title: "Klick: schicken. Ctrl-Klick (Mac: Cmd-Klick): mit weiteren zusammen auswählen.", onclick: (ev) => choose(option, ev) },
+            at >= 0 && h("span", { class: "wahl-nr", "aria-hidden": "true" }, String(at + 1)), option);
+        })),
+        picked.length > 0 && h("p", { class: "leise fine wahl-hinweis", role: "status" }, `${plural(picked.length, "Vorschlag", "Vorschläge")} ausgewählt. «${sendWords()}» schickt ${picked.length > 1 ? "sie zusammen, in dieser Reihenfolge" : "ihn"}; Ctrl-Klick wählt wieder ab.`),
+        h("div", { class: "frei" }, field, mic, h("button", { type: "submit", class: "knopf haupt", disabled: busy }, sendWords())),
         mic && h("p", { class: "leise fine" }, "Mikrofon: Der Browser schickt die Aufnahme zur Erkennung an seinen Hersteller."));
     }
     form.replaceChildren(h("div", {}, kids));
@@ -590,33 +596,55 @@ export function createStory(ctx) {
     const book = ctx.book();
     if (turn || sheetBusy || book.full) return;
     if (starting(book)) return begin();
-    const words = field.value.trim();
+    const words = together(field.value.trim());
     if (words && (!book.game.ask || isFree(book.game.ask)) && !book.game.over && !book.game.owed) run("act", { text: words });
   });
 
+  // ---- Several suggestions at once ---------------------------------------------------------
+
+  const sendWords = () => (picked.length > 1 ? `${picked.length} zusammen schicken` : "Handeln");
+  /** What is marked, in the order it was marked, and after it what stands in the field. */
+  const together = (words = "") => [...picked.map((o, i) => `${i ? "Dann: " : ""}${o.replace(/[.\s]+$/, "")}.`), words].filter(Boolean).join(" ");
+  /** A click sends a suggestion, with whatever is marked before it. With Ctrl or Cmd it is only marked, or unmarked. */
+  function choose(option, ev) {
+    if (turn) return;
+    if (ev.ctrlKey || ev.metaKey) {
+      picked = picked.includes(option) ? picked.filter((o) => o !== option) : [...picked, option];
+      const keep = ev.currentTarget.dataset.keep;
+      drawForm(ctx.book());
+      form.querySelector(`[data-keep="${keep}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (!picked.includes(option)) picked = [...picked, option];
+    run("act", { text: picked.length > 1 ? together() : option });
+  }
+
   // ---- A turn ----------------------------------------------------------------------------
 
-  /** Keeps the end in view until the turn's first line has reached the top, then holds still. */
+  /**
+   * Brings the turn's first line to the top and holds it there, so that an answer is read from
+   * its beginning. A short answer would leave the view short of that line: the story is given
+   * the room below that it lacks.
+   */
   function follow(force = false) {
     if (!force && Math.abs(inner.scrollTop - pinned) > 4) return; // the player has scrolled away
     const first = text.children[Math.min(from, text.children.length - 1)];
-    const top = first ? first.getBoundingClientRect().top - inner.getBoundingClientRect().top + inner.scrollTop - 24 : 0;
-    inner.scrollTop = Math.max(0, Math.min(inner.scrollHeight - inner.clientHeight, top));
+    const top = first ? Math.max(0, Math.round(first.getBoundingClientRect().top - inner.getBoundingClientRect().top + inner.scrollTop - 24)) : 0;
+    lane.style.minHeight = top > 0 && inner.clientHeight ? `${top + inner.clientHeight}px` : "";
+    inner.scrollTop = top;
     pinned = inner.scrollTop;
   }
-  // The line above the field comes and goes with the width of the window and takes its height from the text:
-  // who reads at the end stays at the end when the window changes its size.
+  // The field's area changes its height (suggestions come and go, the line above the field too) and
+  // takes it from the text. A view that rests where the program put it stays with the turn's first
+  // line; who has scrolled to the end and reads there stays at the end.
   let atEnd = false;
   const endOf = () => inner.scrollHeight - inner.clientHeight;
   const noteEnd = () => { atEnd = endOf() > 0 && endOf() - inner.scrollTop <= 4; };
   inner.addEventListener("scroll", noteEnd, { passive: true });
   const sized = new ResizeObserver((changes) => {
     if (!inner.clientHeight) return; // not shown
-    if (atEnd && changes.some((c) => c.target === inner)) {
-      const held = Math.abs(inner.scrollTop - pinned) <= 4;
-      inner.scrollTop = endOf();
-      if (held) pinned = inner.scrollTop;
-    }
+    if (Math.abs(inner.scrollTop - pinned) <= 4) follow(true);
+    else if (atEnd && changes.some((c) => c.target === inner)) inner.scrollTop = endOf();
     noteEnd();
   });
   sized.observe(inner);
@@ -628,6 +656,7 @@ export function createStory(ctx) {
     ctx.closeGameOpened();
     problem = null;
     from = kind === "start" ? 0 : text.children.length;
+    picked = [];
     // A round of a match comes back at once: nothing is "being told" then, so nothing says so.
     const mine = { sent: kind === "act" ? payload.text : null, fresh: kind === "start", items: [], delta: "", busy: "", state: null, error: null, quiet: kind === "answer" && book.game?.ask?.kind === "match" };
     turn = mine;
@@ -666,8 +695,9 @@ export function createStory(ctx) {
     else await ctx.reload();
     if (ctx.book().game && !ctx.book().game.over) { another = false; shaping = false; sheet = null; }
     update();
-    follow();
-    if (typing && !field.disabled && field.isConnected && matchMedia("(hover: hover)").matches) field.focus();
+    follow(true);
+    noteEnd();
+    if (typing && !field.disabled && field.isConnected && matchMedia("(hover: hover)").matches) field.focus({ preventScroll: true });
   }
 
   function update() {
