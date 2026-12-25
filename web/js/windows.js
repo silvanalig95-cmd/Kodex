@@ -15,6 +15,7 @@ import { STYLE_NOTE, styleField } from "./style.js";
 import { usageBlock } from "./usage.js";
 import { hint, term } from "./peek.js";
 import { sheetOf } from "./sheet.js";
+import { lacksLook } from "./show.js";
 import { PREVIEW_NAME, PREVIEW_NOTE, previewField } from "./preview.js";
 import { applySettings, saveSettings, settings, SIZES, themeNow } from "./settings.js";
 import { KODEX_THEMEN } from "./themen.js";
@@ -545,7 +546,8 @@ function missingBook() {
   async function load() {
     body.replaceChildren(h("p", { class: "leise" }, "Wird geladen …"));
     try {
-      const wishes = (await api("/api/wishes")).wishes || [];
+      // What an earlier version noted although the page had it (the dice) is not shown as missing.
+      const wishes = ((await api("/api/wishes")).wishes || []).filter((w) => w.kind !== "look" || lacksLook(w.name));
       const kinds = [...Object.keys(WISH_KINDS), ...new Set(wishes.map((w) => w.kind).filter((k) => !WISH_KINDS[k]))];
       const groups = kinds.map((kind) => ({ name: WISH_KINDS[kind] || kind, list: wishes.filter((w) => w.kind === kind).sort((a, b) => (b.count || 0) - (a.count || 0)) })).filter((g) => g.list.length);
       const tail = (w) => `${w.rule ? ` (Regel: ${w.rule})` : ""}${w.text ? `: ${w.text}` : ""}`;

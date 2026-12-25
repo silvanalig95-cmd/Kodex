@@ -225,15 +225,19 @@ const TABLES = { dice: diceTable, choice: choiceTable, number: choiceTable };
 const ROLL_ASKS = { dice: diceAsk };
 /** Ways of asking the page can show; choices and numbers have their standard form in the story window. */
 const ASK_SHOWS = new Set(["dice", "choice", "number"]);
-/** Presentations a rule brings under its own keyword: `{ table, ask }`. None yet, so every keyword becomes a wish. */
+/** Presentations a rule brings under its own keyword: `{ table, ask }`. None yet, so every other keyword becomes a wish. */
 const LOOKS = {};
+/** Keywords that only name what the page shows anyway: the dice. Nothing is missing for them. */
+const PLAIN_LOOKS = new Set(["wuerfel"]);
+/** Whether a rule's keyword asks for a presentation the page does not have. */
+export const lacksLook = (look) => Boolean(look) && !LOOKS[look] && !PLAIN_LOOKS.has(look);
 
 const lookOf = (thing, ctx) => thing.look || (thing.rule && ctx.rules?.find((r) => r.id === thing.rule)?.look) || "";
 
 /** Shows a `table` item. `live` is true only while the roll arrives, never when old items are drawn again. */
 export function showTable(item, ctx = {}) {
   const look = lookOf(item, ctx);
-  if (look && !LOOKS[look]) wish("look", look, ctx.worldId, item.rule);
+  if (lacksLook(look)) wish("look", look, ctx.worldId, item.rule);
   if (item.show && !TABLES[item.show]) wish("show", item.show, ctx.worldId, item.rule);
   const present = LOOKS[look]?.table || TABLES[item.show];
   return present?.(item, ctx) || plainTable(item, ctx);
@@ -242,7 +246,7 @@ export function showTable(item, ctx = {}) {
 /** Notes what is missing for an ask. Call it for every ask, whatever its kind. */
 export function noteAsk(ask, ctx = {}) {
   const look = lookOf(ask, ctx);
-  if (look && !LOOKS[look]) wish("look", look, ctx.worldId, ask.rule);
+  if (lacksLook(look)) wish("look", look, ctx.worldId, ask.rule);
   if (ask.show && !ASK_SHOWS.has(ask.show)) wish("show", ask.show, ctx.worldId, ask.rule);
 }
 
@@ -254,5 +258,5 @@ export function showRollAsk(ask, ctx = {}) {
 
 /** Every rule of a world that names a look the page cannot draw yet goes on the wish list. */
 export function noteRules(rules, worldId) {
-  for (const rule of rules || []) if (rule.look && !LOOKS[rule.look]) wish("look", rule.look, worldId, rule.id);
+  for (const rule of rules || []) if (lacksLook(rule.look)) wish("look", rule.look, worldId, rule.id);
 }
