@@ -85,10 +85,12 @@ export const FIGURE_WISHES = [
 
 /**
  * Groups of wishes as folded sections of free text fields with ideas on chips.
- * `read()` gives what was set as `[{ label, value, group }]`; `onChange` fires on every change.
+ * `read()` gives what was set as `[{ label, value, group }]`, `clear()` empties every field;
+ * `onChange` fires on every change.
  */
 export function wishForm(groups, { prefix = "wish", own = "Eigene Vorgabe", onChange } = {}) {
   const readers = [];
+  const resets = [];
   const els = groups.map((group) => {
     const count = h("span", { class: "leise gesetzt" });
     const mine = [];
@@ -102,6 +104,7 @@ export function wishForm(groups, { prefix = "wish", own = "Eigene Vorgabe", onCh
       const mark = () => { ideas.forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === input.value))); tell(); };
       const ideas = knob.ideas.map((idea) => h("button", { type: "button", class: "knopf small idea", "aria-pressed": "false", onclick: () => { input.value = input.value === idea ? "" : idea; mark(); } }, idea));
       input.addEventListener("input", mark);
+      resets.push(() => { input.value = ""; mark(); });
       mine.push(() => (input.value.trim() ? { label: knob.label, value: input.value.trim(), group: group.id } : null));
       return h("div", { class: "knob" }, h("label", { for: input.id }, knob.label), input, ideas.length > 0 && h("div", { class: "reihe" }, ideas), knob.fine && h("p", { class: "leise fine" }, knob.fine));
     });
@@ -109,11 +112,12 @@ export function wishForm(groups, { prefix = "wish", own = "Eigene Vorgabe", onCh
     const ownValue = h("input", { type: "text", id: `${prefix}-${group.id}-own-value`, maxlength: "120", autocomplete: "off", placeholder: "Wie?", "aria-label": `${own}: wie` });
     ownLabel.addEventListener("input", tell);
     ownValue.addEventListener("input", tell);
+    resets.push(() => { ownLabel.value = ""; ownValue.value = ""; tell(); });
     mine.push(() => (ownLabel.value.trim() && ownValue.value.trim() ? { label: ownLabel.value.trim(), value: ownValue.value.trim(), group: group.id } : null));
     readers.push(...mine);
     return h("details", { class: "knobs" },
       h("summary", {}, h("strong", {}, group.title), h("span", { class: "leise" }, ` ${group.note}`), count),
       h("div", { class: "knob-grid" }, rows, h("div", { class: "knob" }, h("label", { for: ownLabel.id }, own), h("div", { class: "knob-own" }, ownLabel, ownValue))));
   });
-  return { el: h("div", { class: "knob-groups" }, els), read: () => readers.map((read) => read()).filter(Boolean) };
+  return { el: h("div", { class: "knob-groups" }, els), read: () => readers.map((read) => read()).filter(Boolean), clear: () => resets.forEach((reset) => reset()) };
 }
