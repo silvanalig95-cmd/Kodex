@@ -118,7 +118,7 @@ Umstände der ganzen Welt (Wetter, Jahreszeit, Krieg, Seuche, Ausgangssperre: wa
 Können (was jemand tun kann und andere nicht: Zauber, Gaben, Kniffe, Eingriffe am Körper; ohne "entry" ist die Spielfigur gemeint):
 {"op":"ability","name":"Name","text":"was es genau bewirkt","mode":"active","when":"im Kampf","cost":{"trait":"kennung","amount":1},"uses":{"max":2,"per":"je lange Rast"},"rule":"kennung"}   jemand lernt oder bekommt es; "mode": active (wird eingesetzt) oder passive (wirkt von selbst); "cost" (ein Vorrat), "price" (ein Preis, der keine Zahl ist), "uses", "when" und "rule" nur, wo sie gelten; "needs":["eine Handvoll Salz","Rang: Gesellin"]: was es dafür braucht (Stoff, Werkzeug, Rang, Ort, ein anderes Können); steht das Können schon unter „Können dieser Welt“, genügt {"op":"ability","ability":"kennung"}; bei anderen als der Spielfigur "known":true, wenn die Figur davon erfährt
 {"op":"ability","ability":"kennung","uses":{"left":2}}   ein Können, das jemand schon hat, ändert sich: Einsätze kommen zurück, es wird stärker, schwächer oder anders
-{"op":"use","ability":"kennung"}   ein aktives Können wird eingesetzt: Das Programm zieht die Kosten ab und zählt den Einsatz
+{"op":"use","ability":"kennung"}   ein aktives Können wird eingesetzt: Das Programm zieht die Kosten ab und zählt den Einsatz; mit "entry", wenn es jemand anderes als die Spielfigur einsetzt
 {"op":"ability-end","ability":"kennung","why":"…"}   jemand verliert oder verlernt es
 Regeln und Welt:
 {"op":"rule-status","rule":"kennung","status":"suspended","why":"…"}   suspended, active oder retired

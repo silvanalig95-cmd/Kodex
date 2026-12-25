@@ -821,9 +821,15 @@ const OPS = {
 
   /** An ability is used. The program takes what it costs and counts the use, or says that it cannot be. */
   use(world, op, notes) {
-    const entry = entryOf(world, op.entry, true);
     const ref = slug(op.ability || op.name || "");
-    const ability = (entry.abilities || []).find((a) => a.id === ref || slug(a.name) === ref) || refuse(`${entry.name} hat kein Können „${op.ability || op.name}“.`);
+    const own = (e) => (e.abilities || []).find((a) => a.id === ref || slug(a.name) === ref);
+    let entry = entryOf(world, op.entry, true);
+    // Named without its owner: where the figure does not have it and exactly one other does, that one is meant.
+    if (!op.entry && !own(entry)) {
+      const owners = world.entries.filter((e) => own(e));
+      if (owners.length === 1) entry = owners[0];
+    }
+    const ability = own(entry) || refuse(`${entry.name} hat kein Können „${op.ability || op.name}“.`);
     if (ability.mode === "passive") refuse(`${ability.name} wirkt von selbst und wird nicht eingesetzt.`);
     if (ability.uses && ability.uses.left < 1) refuse(`${ability.name} ist verbraucht${ability.uses.per ? ` (${ability.uses.per})` : ""}.`);
     if (ability.cost) {

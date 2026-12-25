@@ -622,6 +622,12 @@ test("abilities are learned, cost what they say, run out, come back and can be l
   await step([{ op: "ability-end", ability: "seebeine", why: "zu lange an Land" }, { op: "ability", entry: "anna-vogt", ability: "pfeifen-im-wind", known: true }]);
   assert.deepEqual(mine().abilities.map((a) => a.id), ["langer-atem"]);
   assert.deepEqual(playerView(t.world).entries.find((e) => e.id === "anna-vogt").abilities.map((a) => a.name), ["Pfeifen im Wind"]);
+
+  // Someone else uses what only they can: the ability is found at its owner, even where the narrator does not name them.
+  const before = t.world.game.refused.length;
+  await step([{ op: "use", ability: "pfeifen-im-wind" }]);
+  assert.equal(t.world.game.refused.length, before, "nothing is refused");
+  assert.ok(playerView(t.world).game.items.some((i) => i.t === "note" && /Eingesetzt: Pfeifen im Wind/.test(i.text)));
   assert.match(t.prompts.at(-1).prompt, /Können langer-atem: Langer Atem \(aktiv, unter Wasser\)\. Du tauchst[\s\S]*Kostet 3 Atem\. Einsätze: 1 von 1, je Rast\./);
 });
 
