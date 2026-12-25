@@ -1,0 +1,68 @@
+/* wuerfel.css: the dice of the game table and how a roll is told (js/wuerfel.js).
+   Colours and fonts come from the theme alone. A die is drawn in --die with its number in
+   --die-ink, and its shading is --die-ink laid thinly over single faces: so it holds on every
+   theme, light or dark. Whoever shows dice sets the two: the table here, the question in
+   kodex.css (.ask). */
+
+/* What the table rolled, shown as it fell */
+.check{display:flex;flex-direction:column;gap:9px;padding:10px 18px 13px;background:var(--aktbg);color:var(--aktfg);--die:var(--aktfg);--die-ink:var(--aktbg)}
+.check-label{font-weight:600}.check>span b{color:var(--aktok)}
+.check-choice{margin-top:-4px}
+.check-end{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:1.06em}
+.roll{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.roll-label{min-width:var(--roll-label,5.5em);font-weight:600}
+.roll+.roll{margin-top:4px}
+.roll-who{flex:none;padding:0 6px;border:1px solid currentColor;font:600 .76em/1.55 var(--ui);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.roll-label .roll-who{display:block;width:fit-content;margin-bottom:3px}
+.roll.skipped .roll-label{font-weight:400}.roll.skipped .roll-sum{font-style:italic}
+.dice{display:flex;flex-wrap:wrap;gap:8px 10px}
+.roll-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 10px}
+.roll-mod{padding:0 .5em;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 45%,transparent);white-space:nowrap}
+.roll-total{font-size:1.3em;font-variant-numeric:tabular-nums;white-space:nowrap;transform-origin:left center}
+.roll-goal{font-weight:600}
+/* How it went, set like a stamp: filled where the goal was reached, hollow where it was not. */
+.roll-out{display:inline-block;padding:0 .55em;border:2px solid var(--aktok);color:var(--aktok);font:700 .84em/1.6 var(--ui);letter-spacing:.06em;text-transform:uppercase}
+.roll-out.met{background:var(--aktok);color:var(--aktbg)}
+.roll-out.missed{border-color:currentColor;color:inherit}
+
+/* A die: its body, the faces around the one that carries the number, the number */
+.die{display:inline-block;flex:none;width:48px;height:48px}.die svg{display:block;width:100%;height:100%;overflow:visible}
+.die-body{fill:var(--die);stroke:var(--die);stroke-width:2;stroke-linejoin:round}
+.die-facet{fill:var(--die-ink);stroke:var(--die);stroke-width:.9;stroke-linejoin:round}
+.die text{fill:var(--die-ink);font:700 19px/1 var(--ui);dominant-baseline:central}.die.small text{font-size:16px}.die.tiny text{font-size:12.5px}
+.die.d4 text{font-size:15px}.die.d8 text{font-size:17px}.die.d10 text{font-size:16px}.die.d10.small text{font-size:14.5px}.die.d20 text{font-size:17px}.die.d20.small text{font-size:15px}
+/* The highest face and the one are marked by shape: a ring and a star, a dashed ring. */
+.die-mark{fill:none;stroke:var(--die);stroke-width:1.5;stroke-linejoin:round}.die.one .die-mark{stroke-dasharray:2.6 2.8}
+.die-star{fill:var(--die);stroke:var(--die-ink);stroke-width:1.6;stroke-linejoin:round;paint-order:stroke}
+/* The other side's dice are hollow: glass where yours are solid. */
+.roll.theirs .die-body{fill:none}.roll.theirs .die-facet{fill:var(--die)}.roll.theirs .die text{fill:var(--die);stroke:var(--die-ink);stroke-width:3px;stroke-linejoin:round;paint-order:stroke}
+/* A die that does not count steps back. */
+.die.dropped{opacity:.4;transform:scale(.82);transition:opacity .2s,transform .2s}
+
+/* While a roll arrives. Nothing of it is seen before its time, and its room is kept from the start. */
+.check .unseen,.roll .unseen,.die.unseen{visibility:hidden}
+.check.falling{overflow:hidden;cursor:pointer}
+.die.rolling{will-change:transform}
+.roll-total.counting{position:relative}.roll-total .sizer{visibility:hidden}.roll-total .now{position:absolute;left:0;top:0}
+.die-thud{fill:none;stroke:var(--die);stroke-width:1.5;transform-box:fill-box;transform-origin:center;animation:die-thud .38s ease-out both}
+.die-rays{fill:none;stroke:var(--die);stroke-width:1.8;stroke-linecap:round;transform-box:fill-box;transform-origin:center;animation:die-rays .52s ease-out both}
+.die.landed svg{animation:die-land .26s ease-out}.die.flourish svg{animation:die-top .5s cubic-bezier(.2,.8,.3,1)}
+.die.landed .die-mark,.die.flourish .die-mark{transform-box:fill-box;transform-origin:center;animation:die-mark .3s ease-out both}
+.die.flourish .die-star{transform-box:fill-box;transform-origin:center;animation:die-star .46s cubic-bezier(.3,1.5,.5,1) both}
+.falling .seen{animation:roll-seen .18s ease-out both}
+.falling .joined{animation:roll-join .22s cubic-bezier(.3,1.4,.5,1) both}
+.falling .stamped{animation:roll-stamp .28s cubic-bezier(.3,.9,.4,1) both;transform-origin:8% 50%}
+.falling .summed{animation:roll-summed .26s ease-out}
+@keyframes die-land{0%{transform:scale(1.2)}55%{transform:scale(.96)}100%{transform:none}}
+@keyframes die-top{0%{transform:scale(1.4) rotate(-10deg)}40%{transform:scale(.94) rotate(4deg)}70%{transform:scale(1.06) rotate(-2deg)}100%{transform:none}}
+@keyframes die-thud{0%{transform:scale(.9);opacity:.6}100%{transform:scale(1.55);opacity:0}}
+@keyframes die-rays{0%{transform:scale(.5);opacity:0}20%{opacity:1}100%{transform:scale(1.35);opacity:0}}
+@keyframes die-mark{0%{transform:scale(.82);opacity:0}100%{transform:none;opacity:1}}
+@keyframes die-star{0%{transform:scale(0) rotate(-120deg)}100%{transform:none}}
+@keyframes roll-seen{0%{opacity:0;transform:translateY(4px)}100%{opacity:1;transform:none}}
+@keyframes roll-join{0%{opacity:0;transform:translateX(-10px) scale(.8)}100%{opacity:1;transform:none}}
+@keyframes roll-stamp{0%{opacity:0;transform:scale(1.7) rotate(-7deg)}55%{opacity:1;transform:scale(.93) rotate(-1deg)}100%{opacity:1;transform:none}}
+@keyframes roll-summed{0%{transform:scale(1.22)}100%{transform:none}}
+/* What the tale says under a roll stays out of sight until the roll is told, so that it does not give the result
+   away while the dice are still on their way. It never waits longer than six seconds, whatever happens. */
+.check.falling.open~:not(.check){animation:roll-held 6s}
+@keyframes roll-held{from,to{visibility:hidden}}

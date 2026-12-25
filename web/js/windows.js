@@ -266,12 +266,20 @@ export function createWindows(ctx) {
     const dues = book.figure ? book.ties.filter((t) => t.sort === "due" && (t.known || book.full) && (t.a === book.figure.id || t.b === book.figure.id)) : [];
     if (dues.length) {
       out.push(h("h3", {}, term("Schulden und Versprechen", wordTip("tie-due"))));
-      for (const t of dues.sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity))) {
-        const mine = t.a === book.figure.id, other = book.byId.get(mine ? t.b : t.a);
-        if (!other) continue;
-        out.push(h("p", { class: `zeile band schuld ${t.known ? "" : "sealed"}` },
-          h("span", { class: "wer" }, h("span", { class: "leise" }, mine ? `Du: ${t.word || "schuldest"} ` : ""), glyph(iconOf(book, other), `klein ${formClass(book, other)}`), link(book, other), !mine && h("span", { class: "leise" }, ` ${t.word || "schuldet"} dir`)),
-          h("span", { class: "was" }, [...sumParts(book, t), t.text && h("span", { class: "plain" }, rich(book, t.text)), !t.known && sealedMark()].filter(Boolean).flatMap((part, i) => (i ? [" ", part] : [part])))));
+      // What runs out first stands first; what the figure owes before what it is owed.
+      const sides = [["Du schuldest oder hast zugesagt", dues.filter((t) => t.a === book.figure.id), true], ["Dir steht zu", dues.filter((t) => t.a !== book.figure.id), false]];
+      for (const [title, list, mine] of sides) {
+        if (!list.length) continue;
+        out.push(h("h4", { class: "unter" }, title));
+        for (const t of list.sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity))) {
+          const other = book.byId.get(mine ? t.b : t.a);
+          if (!other) continue;
+          // The tie's own word is told from the one who owes: said only where it is someone else, or where nothing else says what it is.
+          const word = t.word && t.word !== "schuldet" && (!mine || (!t.text && t.amount == null)) ? h("span", { class: "leise" }, t.text || t.amount != null ? `${t.word}:` : t.word) : null;
+          out.push(h("p", { class: `zeile band schuld ${t.known ? "" : "sealed"}` },
+            h("span", { class: "wer" }, h("span", { class: "leise" }, mine ? "an " : "von "), glyph(iconOf(book, other), `klein ${formClass(book, other)}`), link(book, other)),
+            h("span", { class: "was" }, [word, ...sumParts(book, t), t.text && h("span", { class: "plain" }, rich(book, t.text)), !t.known && sealedMark()].filter(Boolean).flatMap((part, i) => (i ? [" ", part] : [part])))));
+        }
       }
     }
     if ((works.length || dues.length) && threads.length) out.push(h("h3", {}, "Offene Fragen dieser Geschichte"));

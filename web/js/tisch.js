@@ -156,6 +156,8 @@ function drawTail(roll) {
  */
 function rollsBlock(rolls, ctx, kit, { live, sides = false }) {
   const moving = live && !kit.still();
+  // Everything that moves in a round runs on one clock: a click or a key jumps to the end of all of it.
+  const clock = moving ? kit.createClock() : null;
   let at = 0;
   let last = 0;
   const left = [];
@@ -164,30 +166,36 @@ function rollsBlock(rolls, ctx, kit, { live, sides = false }) {
     let row;
     if (roll.drawn?.length || roll.hidden) {
       const tail = drawTail(roll);
-      if (tail && moving) { tail.classList.add("waiting"); setTimeout(() => tail.classList.remove("waiting"), at + 520); }
-      row = h("div", { class: "roll" }, kit.nameOf(roll), cardsEl(roll, { live: moving, delay: at }), tail);
+      if (clock) kit.arrive(clock, tail, at + 520);
+      row = h("div", { class: `roll${roll.by === "world" ? " theirs" : ""}` }, kit.nameOf(roll), cardsEl(roll, { live: moving, delay: at }), tail);
       last = Math.max(last, at + (moving ? 520 : 0));
       at += moving ? 360 : 0;
     } else {
       // Measured against another roll instead of a goal: shown as its goal.
       const shown = roll.target == null && roll.beat != null ? { ...roll, target: roll.beat } : roll;
-      const r = kit.diceRoll(shown, { live, start: at, ctx, own: true });
+      const r = kit.diceRoll(shown, { live, start: at, ctx, own: true, clock, words: (x, own) => kit.rollWords(x, own, false) });
       row = r.el;
       last = Math.max(last, r.done);
       at = r.next;
     }
     (sides && roll.by === "world" ? right : left).push(row);
   }
-  if (!left.length && !right.length) return { el: null, last: 0 };
+  if (!left.length && !right.length) return { el: null, last: 0, clock: null };
   const el = sides && left.length && right.length
     ? h("div", { class: "t-seiten t-wuerfe" }, h("div", { class: "t-seite" }, left), h("div", { class: "t-seite welt" }, right))
     : h("div", { class: "t-wuerfe" }, left, right);
-  return { el, last };
+  return { el, last, clock };
 }
 
-/** Holds something back until the dice have come to rest. */
-function after(el, live, last) {
-  if (el && live && last) { el.classList.add("waiting"); setTimeout(() => el.classList.remove("waiting"), last + 180); }
+/**
+ * Starts the clock of a round for the area that holds it. Until the round is told, what the
+ * tale says under it stays out of sight (see wuerfel.css).
+ */
+function begin(kit, clock, el, last) {
+  if (!clock) return el;
+  clock.flash(el, "open");
+  clock.at(last + 300, () => el.classList.remove("open"));
+  clock.watch(el);
   return el;
 }
 
@@ -197,18 +205,21 @@ function after(el, live, last) {
 export function matchTable(item, ctx, kit) {
   const live = ctx.live && !kit.still();
   const look = lookFor(ctx.lookOf?.(item) || item.look || "");
-  const { el: rolls, last } = rollsBlock(item.rolls || [], ctx, kit, { live, sides: look === "duell" });
+  const { el: rolls, last, clock } = rollsBlock(item.rolls || [], ctx, kit, { live, sides: look === "duell" });
   const values = (item.changes || []).filter((c) => c.trait);
   if (live) ctx.rest?.(last + 500);
-  return h("div", { class: `check dice-check partie look-${look || "wuerfel"} ${live ? "rolled" : ""}`, style: kit.nameWidth(item.rolls || []) },
+  // What the round moved and how it ended shows once the dice lie still, one thing after the other.
+  let step = last + 120;
+  const after = (el, how = "seen") => { if (el && clock) { kit.arrive(clock, el, step, how); step += 110; } return el; };
+  return begin(kit, clock, h("div", { class: `check dice-check partie look-${look || "wuerfel"}`, style: kit.nameWidth(item.rolls || []) },
     h("div", { class: "check-label" }, kit.told(ctx, "rule", item.label, item), h("span", { class: "t-runde" }, ` · Runde ${item.round}`)),
     h("div", { class: "check-choice" }, "Gewählt: ", h("b", {}, item.choice), item.number != null && ` (${item.number})`),
     rolls,
-    after(item.lines?.length ? h("div", { class: "partie-sagt" }, item.lines.map((line) => h("p", {}, line))) : null, live, last),
-    after(tracksEl(item.tracks, { look, changes: item.changes }), live, last),
-    after(values.length ? h("p", { class: "partie-werte" }, values.map((c) => h("span", {}, `${c.name} `, h("b", {}, `${c.from} → ${c.to}`)))) : null, live, last),
-    after(item.outcome ? h("div", { class: "check-end" }, h("span", { class: "leise-hell" }, item.ended ? "Ende: " : "Die Partie hält an: "), h("b", {}, item.outcome),
-      (item.revealed || []).map((x) => h("span", { class: "aufgedeckt" }, ` ${x.label}: `, h("b", {}, String(x.value))))) : null, live, last));
+    after(item.lines?.length ? h("div", { class: "partie-sagt" }, item.lines.map((line) => h("p", {}, line))) : null),
+    after(tracksEl(item.tracks, { look, changes: item.changes })),
+    after(values.length ? h("p", { class: "partie-werte" }, values.map((c) => h("span", {}, `${c.name} `, h("b", {}, `${c.from} → ${c.to}`)))) : null),
+    after(item.outcome ? h("div", { class: "check-end" }, h("span", { class: "leise-hell" }, item.ended ? "Ende: " : "Die Partie hält an: "), h("b", { class: "roll-out" }, item.outcome),
+      (item.revealed || []).map((x) => h("span", { class: "aufgedeckt" }, ` ${x.label}: `, h("b", {}, String(x.value))))) : null, "stamped")), step);
 }
 
 /** A round in plain words, where nothing can be drawn. */
@@ -243,15 +254,17 @@ export function lookTable(look, item, ctx, kit) {
   if (!item.tracks?.length && !sides && !(draws && (look === "karten" || !dice))) return null;
   if (!dice && !draws && !item.tracks?.length) return null;
   const live = ctx.live && !kit.still();
-  const { el: rolls, last } = rollsBlock(item.rolls.filter((r) => r.drawn?.length || kit.parseDice(r.dice) || r.skipped), ctx, kit, { live, sides });
+  const { el: rolls, last, clock } = rollsBlock(item.rolls.filter((r) => r.drawn?.length || kit.parseDice(r.dice) || r.skipped), ctx, kit, { live, sides });
   if (live) ctx.rest?.(last + 300);
-  return h("div", { class: `check dice-check look-${look} ${live ? "rolled" : ""}`, style: kit.nameWidth(item.rolls) },
+  const end = kit.verdict(item, ctx);
+  if (end && clock) { kit.arrive(clock, end.goal, last + 70); kit.arrive(clock, end.out, last + 170, "stamped"); }
+  return begin(kit, clock, h("div", { class: `check dice-check look-${look}`, style: kit.nameWidth(item.rolls) },
     item.label && h("div", { class: "check-label" }, kit.told(ctx, "rule", item.label, item)),
     item.choice && h("div", { class: "check-choice" }, "Gewählt: ", h("b", {}, item.choice)),
     item.number != null && h("div", { class: "check-choice" }, "Genannt: ", h("b", {}, String(item.number)), item.revealed && ` · ${item.revealed.label}: ${item.revealed.value}`),
     tracksEl(item.tracks, { look }),
     rolls,
-    after(kit.verdict(item, ctx), live, last));
+    end?.el), last + 300);
 }
 
 /** What a question shows between its heading and its buttons, in one of the looks. */

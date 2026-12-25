@@ -49,7 +49,7 @@ export function sumParts(book, t) {
     if (sum) parts.push(h("span", { class: "rang" }, sum));
     if (t.left != null) parts.push(deadline(t.left));
   }
-  return parts;
+  return parts.length ? [h("span", { class: "summe" }, joined(parts, " · "))] : [];
 }
 
 /** How one stands to another, as a scale of seven steps with its word. */
@@ -79,7 +79,9 @@ function tieLine(book, e, t) {
     const words = forth ? t.word || sort.word : t.back || (symmetric ? t.word || sort.back : sort.back);
     // Without words for the way back, the tie is said from its other end.
     if (!forth && !words) return h("p", { class: `zeile band ${t.known ? "" : "sealed"}` }, h("span", { class: "wer" }, who), h("span", { class: "was" }, h("span", { class: "leise" }, `${t.word || sort.word} `), e.name, tail));
-    lead = h("span", { class: "leise" }, `${words} `);
+    // Where the heading says it already («Bietet an», «Hat zugut»), the line does not say it again.
+    const said = (t.sort === "due" || t.sort === "offer") && words === (forth ? sort.word : sort.back);
+    lead = said ? null : h("span", { class: "leise" }, `${words} `);
     rest = [t.role && h("span", { class: "rang" }, t.role), ...sumParts(book, t)];
   }
   return h("p", { class: `zeile band ${t.known ? "" : "sealed"}` }, h("span", { class: "wer" }, lead, who), h("span", { class: "was" }, joined([...rest, ...tail], " ")));

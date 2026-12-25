@@ -9,141 +9,14 @@ import { wish } from "./game.js";
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---- Dice ------------------------------------------------------------------------------
+// The dice, how they fall and how a roll is told are in wuerfel.js. Here they are fitted in.
 
-/** "2d6" -> { count: 2, sides: 6 }. The German "2W6" and "d%" are read too. */
-export function parseDice(text) {
-  const m = /(\d*)\s*[dw]\s*(\d+|%)/i.exec(text || "");
-  if (!m) return null;
-  return { count: Math.max(1, Number(m[1]) || 1), sides: m[2] === "%" ? 100 : Number(m[2]) };
-}
+import { KEEP, OTHER, addend, arrive, createClock, die, diceName, diceRoll, diceTable as fallenDice, goalWords, hasGoal, nameOf, nameWidth, ownGoals, parseDice, planned, signed, told, verdict, who, whenWords } from "./wuerfel.js";
 
-/** Dice as players here write them: "2W6". */
-export function diceName(text) {
-  const d = parseDice(text);
-  return d ? `${d.count > 1 ? d.count : ""}W${d.sides}` : text || "";
-}
+export { parseDice, diceName, die };
 
-const ring = (n, r, turn = -90) => Array.from({ length: n }, (_, i) => {
-  const a = ((turn + (i * 360) / n) * Math.PI) / 180;
-  return `${(24 + r * Math.cos(a)).toFixed(1)} ${(24 + r * Math.sin(a)).toFixed(1)}`;
-});
-const closed = (points) => `M${points.join("L")}z`;
-
-/** One outline per die size, drawn for this game on a 48 by 48 grid: body, facets, height of the number. */
-const DIE = {
-  4: { body: "M24 4.5L45 41.5H3z", facets: "M24 4.5V20M3 41.5L24 20 45 41.5", y: 36 },
-  6: { body: "M11 6h26a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5V11a5 5 0 0 1 5-5z", facets: "", y: 30.5 },
-  8: { body: "M24 3L43 24 24 45 5 24z", facets: "M5 24L24 12 43 24M24 3V12", y: 32 },
-  10: { body: "M24 3L43 20 24 45 5 20z", facets: "M5 20L24 27 43 20M24 27V45", y: 22 },
-  12: { body: closed(ring(10, 21.5)), facets: `${closed(ring(5, 12.5))}${ring(5, 12.5).map((p, i) => `M${p}L${ring(10, 21.5)[i * 2]}`).join("")}`, y: 29.5 },
-  20: { body: closed(ring(6, 22)), facets: `${closed(ring(3, 13))}${ring(3, 13).map((p, i) => `M${p}L${ring(6, 22)[i * 2]}`).join("")}M${ring(3, 13)[0]}L${ring(6, 22)[1]}M${ring(3, 13)[0]}L${ring(6, 22)[5]}M${ring(3, 13)[1]}L${ring(6, 22)[1]}M${ring(3, 13)[1]}L${ring(6, 22)[3]}M${ring(3, 13)[2]}L${ring(6, 22)[3]}M${ring(3, 13)[2]}L${ring(6, 22)[5]}`, y: 29 },
-  100: { body: "M24 3L43 20 24 45 5 20z", facets: "M24 8L38 20.5 24 39 10 20.5z", y: 28.5 },
-  other: { body: "M24 4a20 20 0 1 0 .1 0z", facets: "", y: 30.5 },
-};
-
-/** A die showing `face`. With `rolling` it tumbles first and lands on the face. */
-export function die(sides, face, { rolling = false, delay = 0 } = {}) {
-  const shape = DIE[sides] || DIE.other;
-  const number = s("text", { x: 24, y: shape.y, "text-anchor": "middle" }, face == null ? "?" : String(face));
-  const small = String(face ?? "").length > 2 ? "tiny" : String(face ?? "").length > 1 ? "small" : "";
-  const el = h("span", { class: `die d${DIE[sides] ? sides : "x"} ${small}`, role: "img", "aria-label": face == null ? `W${sides}` : `W${sides}: ${face}` },
-    s("svg", { viewBox: "0 0 48 48", "aria-hidden": "true" }, s("path", { class: "die-body", d: shape.body }), shape.facets && s("path", { class: "die-facets", d: shape.facets }), number));
-  if (rolling && face != null && !still()) {
-    el.classList.add("rolling");
-    el.style.animationDelay = `${delay}ms`;
-    const flicker = setInterval(() => { number.textContent = String(1 + Math.floor(Math.random() * sides)); }, 70);
-    setTimeout(() => {
-      clearInterval(flicker);
-      number.textContent = String(face);
-      el.classList.remove("rolling");
-      el.classList.add("landed");
-    }, 780 + delay);
-  }
-  return el;
-}
-
-const KEEP = { high: "der höhere zählt", low: "der tiefere zählt" };
-const OTHER = "Gegenseite";
-
-const hasGoal = (x) => x.target != null && x.target !== "";
-/** "gegen 13", or "höchstens 13" where the sum has to stay under. */
-const goalWords = (x) => (x.mode === "under" ? `höchstens ${x.target}` : `gegen ${x.target}`);
-/** In a round every roll has its own goal; in the simple case the item carries the one goal for all. */
-const ownGoals = (item) => !(hasGoal(item) || item.outcome) && item.rolls.some((r) => hasGoal(r) || r.outcome || r.skipped);
-/** Marks a roll the other side makes. In words, because colour alone must not say it. */
-const who = (roll) => roll.by === "world" && h("span", { class: "roll-who" }, OTHER);
-/** The name of a roll, with whose it is above it, so the dice of a round stand in one column. */
-const nameOf = (roll) => h("span", { class: "roll-label" }, who(roll), roll.label || diceName(roll.dice) || "Wurf");
-/** Several rolls share one width for their names. */
-const nameWidth = (rolls) => (rolls.length > 1 ? `--roll-label:${Math.min(16, Math.max(rolls.some((r) => r.by === "world") ? 12 : 4, ...rolls.map((r) => String(r.label || "").length)))}ch` : null);
-
-/** What a roll hangs on, in words: "nur wenn «Dein Hieb» sein Ziel erreicht". Empty if it always happens. */
-function whenWords(roll, rolls) {
-  if (!roll.when) return "";
-  const on = rolls.find((r) => r.id != null && r.id === roll.when.on);
-  return `nur wenn ${on?.label ? `«${on.label}»` : "der Wurf davor"} sein Ziel ${roll.when.met ? "erreicht" : "verfehlt"}`;
-}
-
-/** Dice or a stack with what is added, before anything fell: "W20 + 11 Mark". */
-const planned = (roll, ctx) => [roll.from ? `${roll.count} aus ${roll.from} ziehen` : diceName(roll.dice), roll.add.map((a) => [` ${signed(a.value)}`, a.label && [" ", told(ctx, "add", a.label, a)]])];
-/**
- * A word that may explain itself: `ctx.tip(kind, text, data)` returns the word, marked or plain.
- * Kinds: "rule" (data: the item or ask with its `rule`), "add" (data: the addend), "word" (data: a key).
- */
-const told = (ctx, kind, text, data) => ctx?.tip?.(kind, text, data) ?? text;
-const addend = (ctx, a) => h("span", { class: "roll-add" }, a.label ? [`${signed(a.value)} `, told(ctx, "add", a.label, a)] : signed(a.value));
-const signed = (n) => (n < 0 ? `− ${Math.abs(n)}` : `+ ${n}`);
-
-/**
- * The dice of one roll, what is added, and the total; with `own` also its goal and how it went.
- * `done` is when its result stands, `next` when the roll after it may begin.
- */
-function diceRoll(roll, { live, start = 0, ctx, own = false }) {
-  const moving = live && !still();
-  const parsed = parseDice(roll.dice);
-  const label = nameOf(roll);
-  const later = (el) => { if (moving && start) { el.classList.add("waiting"); setTimeout(() => el.classList.remove("waiting"), start); } return el; };
-  // A roll whose condition was not met did not happen: its name stays, without dice.
-  if (roll.skipped) return { el: h("div", { class: "roll skipped" }, label, later(h("span", { class: "roll-sum" }, "entfällt"))), done: start, next: start + (moving ? 260 : 0) };
-  if (!parsed) return { el: h("div", { class: "roll" }, who(roll), later(h("span", { class: "roll-sum" }, rollWords(roll, own, false)))), done: start, next: start + (moving ? 260 : 0) };
-  const faces = roll.faces.length ? roll.faces : Array.from({ length: parsed?.count || 0 }, () => null);
-  const dice = faces.map((face, i) => die(parsed?.sides || 0, face, { rolling: live, delay: start + i * 110 }));
-  // With "the higher one counts" only one die stays in play: the others step back.
-  const kept = roll.keep && roll.faces.length > 1 ? roll.faces.indexOf(roll.keep === "high" ? Math.max(...roll.faces) : Math.min(...roll.faces)) : -1;
-  if (kept >= 0) dice.forEach((el, i) => { if (i !== kept) el.classList.add("dropped"); });
-  const after = moving ? start + faces.length * 110 + 820 : 0;
-  const tail = h("span", { class: "roll-sum" },
-    kept >= 0 && h("span", { class: "roll-add" }, told(ctx, "word", KEEP[roll.keep], roll.keep)),
-    roll.add.map((a) => addend(ctx, a)),
-    roll.total != null && (roll.add.length > 0 || faces.length > 1) && h("b", { class: "roll-total" }, `= ${roll.total}`),
-    own && hasGoal(roll) && h("span", { class: "roll-add" }, told(ctx, "word", goalWords(roll), "target")),
-    own && roll.outcome && h("b", { class: "roll-out" }, roll.outcome));
-  if (after) { tail.classList.add("waiting"); setTimeout(() => tail.classList.remove("waiting"), after); }
-  return { el: h("div", { class: "roll" }, label, h("span", { class: "dice" }, dice), tail), done: after, next: moving ? start + 520 : 0 };
-}
-
-function diceTable(item, ctx) {
-  const { live } = ctx;
-  if (!item.rolls.some((roll) => parseDice(roll.dice))) return null;
-  // Several rolls fall one after the other, each beginning before the last has come to rest.
-  const own = ownGoals(item);
-  let at = 0;
-  let last = 0;
-  const rolls = item.rolls.map((roll) => { const r = diceRoll(roll, { live, start: at, ctx, own }); last = Math.max(last, r.done); at = r.next; return r.el; });
-  const end = verdict(item, ctx);
-  if (end && last) { end.classList.add("waiting"); setTimeout(() => end.classList.remove("waiting"), last + 180); }
-  return h("div", { class: `check dice-check ${live && !still() ? "rolled" : ""}`, style: nameWidth(item.rolls) },
-    item.label && h("div", { class: "check-label" }, told(ctx, "rule", item.label, item)),
-    item.choice && h("div", { class: "check-choice" }, "Gewählt: ", h("b", {}, item.choice)),
-    rolls, end);
-}
-
-/** What was rolled against, and how it went. */
-function verdict(item, ctx) {
-  const hasTarget = item.target != null && item.target !== "";
-  if (!hasTarget && !item.outcome) return null;
-  return h("div", { class: "check-end" }, hasTarget && told(ctx, "word", goalWords(item), "target"), hasTarget && item.outcome && ", ", item.outcome && h("b", {}, item.outcome));
-}
+/** What a table item rolled, as dice. A roll without dice in such a round is said in words. */
+const diceTable = (item, ctx) => fallenDice(item, ctx, (roll, own) => rollWords(roll, own, false));
 
 // ---- The plain line ----------------------------------------------------------------------
 
@@ -222,7 +95,7 @@ function plainRollAsk(ask) {
 import { lookAsk, lookFor, lookTable, matchBoard, matchTable, tracksEl } from "./tisch.js";
 
 /** What tisch.js needs of the dice and the plain lines, so it never has to know how they are drawn. */
-const kit = { diceRoll, diceAsk, plainRollAsk, rollWords, told, nameOf, nameWidth, still, parseDice, verdict };
+const kit = { diceRoll, diceAsk, plainRollAsk, rollWords, told, nameOf, nameWidth, still, parseDice, verdict, createClock, arrive };
 
 /** Presentations for something that was rolled, drawn or compared: `(item, { live }) -> element or null`. */
 const TABLES = { dice: diceTable, draw: (item, ctx) => lookTable("karten", item, ctx, kit), choice: choiceTable, number: choiceTable, match: (item, ctx) => matchTable(item, ctx, kit) };
