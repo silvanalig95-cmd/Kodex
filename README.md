@@ -161,10 +161,10 @@ Was sonst gilt:
 - **Wer verweilt, den holt die Welt ein.** Hat sich fünf Eingaben lang nichts Grösseres getan,
   bekommt der Erzähler den Hinweis, die Welt von sich aus handeln zu lassen: Etwas Fälliges tritt
   ein, jemand kommt auf die Figur zu, oder es wird einfach später.
-- **Der Kalender hat seine eigene Einheit.** Jede Welt sagt, in welcher Einheit ihr Kalender
-  zählt (Tag, Markt, Mond, Jahrzehnt) und wie lange eine dauert. Welten, die das noch nicht
-  sagen, erraten es aus dem Namen der Einheit oder lassen es den Erzähler einmal festlegen;
-  ältere Spielstände werden umgerechnet. Eine Geschichte beginnt mitten in ihrer ersten Einheit
+- **Der Kalender zählt in Tagen.** Neue Welten zählen ihren Kalender in Tagen, was immer sie in
+  ihren Texten Woche, Mond oder Markttag nennen; oben steht «Tag 3 · später Nachmittag». Welten,
+  die früher mit einer eigenen Einheit geschrieben wurden (Woche, Markt, Mond), behalten sie und
+  nennen den Tag dazu: «Woche 1, Tag 3». Eine Geschichte beginnt mitten in ihrem ersten Tag
   (am Morgen, nicht um Mitternacht): Wer bis zum nächsten Morgen schläft, wacht in «Tag 2» auf.
 - **Eine Antwort erscheint fertig.** Während der Erzähler schreibt, stehen Striche dort, wo die
   Zeilen hinkommen: Man sieht, dass und wie viel geschrieben wird, nicht was. Der Text erscheint

@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { applyOps, figureOf, startGame } from "../server/game.mjs";
 import { addTie, addWork, advanceWorks, companions, liesIn, settleFabric, tieWords, trail } from "../server/fabric.mjs";
 import { renderWorld } from "../server/narrate.mjs";
-import { addEntry, addRole, LEVEL, newWorld, normalizePremise, normalizeRules, normalizeTruth, playerView, settleLinks } from "../server/world.mjs";
+import { addEntry, addRole, countInDays, LEVEL, newWorld, normalizePremise, normalizeRules, normalizeTruth, playerView, settleLinks } from "../server/world.mjs";
 
 const SECRET = "GEHEIM";
 
@@ -238,6 +238,16 @@ test("a threat with named stages that moves by itself reaches them in order", ()
   const r = run(world, { op: "time", minutes: 250 });
   assert.deepEqual(world.works[0].parts.map((p) => p.done), [true, true, false]);
   assert.ok(r.notes.some((n) => n.text === "Das Wasser steigt: Wasser an der Treppe eingetreten (2 von 3)"));
+});
+
+test("a calendar in weeks says which day it is, and a new world counts in days", () => {
+  const world = play();
+  assert.equal(playerView(world).game.clock.label, "Tag 1", "a day is a day");
+  world.premise.time = { ...world.premise.time, unit: "Woche", unitPlural: "Wochen", minutes: 7 * 1440 };
+  run(world, { op: "time", days: 2, hours: 3 });
+  assert.equal(playerView(world).game.clock.label, "Woche 1, Tag 3");
+  const premise = countInDays(normalizePremise({ title: "X", time: { unit: "Mond", unitPlural: "Monde", horizon: 9, lasts: { amount: 4, of: "Wochen" }, start: "im Herbst" } }));
+  assert.deepEqual([premise.time.unit, premise.time.unitPlural, premise.time.minutes, premise.time.horizon, premise.time.start], ["Tag", "Tage", 1440, 9, "im Herbst"]);
 });
 
 test("a threat that moves by itself advances with the time, seen or not", () => {

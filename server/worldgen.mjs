@@ -7,7 +7,7 @@ import { STAGES } from "../web/js/vocab.js";
 import { calendarPrompt, groundPrompt, peoplePrompt, premisePrompt, repairPrompt, rulesPrompt, SYSTEM, truthPrompt } from "./prompts.mjs";
 import { addTie, settleFabric } from "./fabric.mjs";
 import { dropBadMatches } from "./match.mjs";
-import { addEntry, addEvent, addKind, addRole, coverOf, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleKinds, settleLinks, ShapeError } from "./world.mjs";
+import { addEntry, addEvent, addKind, addRole, countInDays, coverOf, normalizePremise, normalizeRules, normalizeTruth, pendingRefs, sealedCounts, settleKinds, settleLinks, ShapeError } from "./world.mjs";
 
 /** Which model writes which stage. The first two decide what the world is; the rest fill it in. */
 export const WRITERS = {
@@ -172,7 +172,7 @@ const GROUND_FORMS = ["place", "thing", "being", "lore", "event", "text", "craft
 
 const RUN = {
   async premise(world, ctx) {
-    const { value, meta } = await askObject(ctx, "premise", premisePrompt({ seed: world.seed, others: ctx.others }), normalizePremise);
+    const { value, meta } = await askObject(ctx, "premise", premisePrompt({ seed: world.seed, others: ctx.others }), (raw) => countInDays(normalizePremise(raw)));
     world.premise = value;
     ctx.emit({ t: "premise", premise: coverOf(value) }); // the page gets the cover, never the blueprint
     return meta;

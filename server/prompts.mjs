@@ -163,7 +163,7 @@ ${existing}
 Triff jede bewusst und nicht aus Gewohnheit.
 1. Die Geschichte. Was ist hier im Gang, in das jemand hineingeraten kann, und warum will man wissen, wie es ausgeht? Alles Weitere dient ihr.
 2. Massstab. Wie gross ist der Raum (ein Haus, eine Strasse, ein Tal, ein Archipel, ein Sternsystem), wie lang die Zeit (eine Nacht, eine Woche, eine Jahreszeit, Jahrzehnte)? Nimm, was dieser Geschichte dient, nicht den Mittelweg.
-3. Zeit. In welcher Einheit rechnet der Kalender dieser Welt (Stunde, Wache, Tag, Markttag, Woche, Mond, Jahr), und wie viele dieser Einheiten reicht der vorgeschriebene Kalender voraus? Sag mit "lasts" auch, wie lange eine solche Einheit dauert: eine Zahl und eines von "Minuten", "Stunden", "Tage", "Wochen", "Monate", "Jahre" (ein Markttag {"amount": 1, "of": "Tage"}, ein Mond {"amount": 4, "of": "Wochen"}). Die Einheit gilt nur für den Kalender; im Spiel vergeht die Zeit in Minuten, Stunden oder Tagen, je nachdem, was geschieht.
+3. Zeit. Der Kalender dieser Welt zählt in Tagen. Wie viele Tage reicht der vorgeschriebene Kalender voraus ("horizon", 3 bis 60)? Miss das an der Geschichte: ein Wochenende, zwei Wochen, ein Winter. Wochen, Monde, Markttage oder Jahreszeiten darf die Welt in ihren Texten nennen; gezählt wird in Tagen. Im Spiel vergeht die Zeit in Minuten, Stunden oder Tagen, je nachdem, was geschieht.
 4. Druck. Was sorgt in dieser Geschichte dafür, dass Abwarten etwas kostet? Kein Zähler, der abläuft, sondern etwas in der Welt selbst.
 
 ${seed.play === "classic" ? CLASSIC_PREMISE : ""}## Erscheinungsbild (für "theme")
@@ -182,7 +182,7 @@ Ein einziges JSON-Objekt mit genau diesen Feldern:
   "avoid": "was in dieser Geschichte nicht vorkommen soll, in einem Satz, aber nur, wenn die Spielerin im Anstoss oder in den Vorgaben etwas ausgeschlossen hat; sonst leer",
   "naming": "wie Namen in dieser Welt klingen und gebildet werden, mit sechs Beispielen",
   "scale": {"space": "ein Halbsatz", "time": "ein Halbsatz"},
-  "time": {"unit": "Einzahl", "unitPlural": "Mehrzahl", "horizon": 12, "lasts": {"amount": 1, "of": "Tage"}, "start": "wann die Geschichte einsetzt, in den Worten der Welt"},
+  "time": {"horizon": 14, "start": "wann die Geschichte einsetzt, in den Worten der Welt, mit der Tageszeit"},
   "pressure": {"name": "zwei bis vier Wörter", "text": "zwei Sätze"}
 }`;
 }

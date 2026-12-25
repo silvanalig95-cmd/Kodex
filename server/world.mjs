@@ -622,6 +622,12 @@ export function settleLinks(world) {
 
 // ---- Views -----------------------------------------------------------------------------
 
+/** A new world counts its calendar in days, whatever the builder called the unit. Worlds written before keep theirs. */
+export function countInDays(premise) {
+  premise.time = { ...premise.time, unit: "Tag", unitPlural: "Tage", minutes: DAY };
+  return premise;
+}
+
 /** The cover of a world, not its blueprint: what drives it and how it is told stays with the narrator. */
 export const coverOf = (premise) => premise && (({ pressure, tone, naming, stats, ...cover }) => cover)(premise);
 
@@ -633,7 +639,8 @@ function clockView(world) {
   const share = Math.min(1, g.clock.at / span.minutes);
   return {
     unit: g.clock.unit,
-    label: `${world.premise.time.unit || "Tag"} ${g.clock.unit}`,
+    // A calendar that counts in weeks or moons leaves open which day it is: the label says it.
+    label: `${world.premise.time.unit || "Tag"} ${g.clock.unit}${span.known && span.minutes >= 2 * DAY ? `, Tag ${Math.floor(g.clock.at / DAY) + 1}` : ""}`,
     now: g.clock.now || "",
     share,
     shareWords: shareWords(share),

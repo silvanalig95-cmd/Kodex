@@ -388,7 +388,7 @@ test("a world that does not say how long its unit lasts learns it once, and an o
   assert.match(t.prompts.at(-1).prompt, /Die Zeiteinheit „Markt“ dauert 7 Tage/);
   // A clock from before: the fourth of six segments, 40 % gone, becomes its share of the unit.
   t.world.game.clock = { unit: 2, segment: 3, part: 0.4 };
-  assert.equal(playerView(t.world).game.clock.label, "Markt 2");
+  assert.equal(playerView(t.world).game.clock.label, "Markt 2, Tag 4", "inside a unit longer than a day, the day is said too");
   assert.deepEqual({ ...t.world.game.clock }, { unit: 2, at: Math.round((3.4 / 6) * 7 * 24 * 60) });
   // A step still written in segments counts as sixths of the unit.
   t.script.push(step(`{"op":"time","segments":1}`));
