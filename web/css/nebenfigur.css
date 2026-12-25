@@ -1,38 +1,48 @@
-/* nebenfigur.css: the figure beside the story. Where the story window has room, the figure's
-   sheet stands next to the text in small and takes the place of the line above the field:
-   from 860px in a column on the left, while «In dieser Szene» steps back (narrower below 980px,
-   so that it stays when a second window is open); from 1400px «In dieser Szene» stands on the
-   right again. The figure is always on the left, so it does not change sides when a window opens.
-   Below 860px the line stays.
+/* nebenfigur.css: the figure beside the story. Where the story window has room (from 860px), the
+   figure's sheet stands in a column of its own on the left, from the top of the window to its
+   bottom, and takes the place of the line above the field. The window's title bar goes: the title
+   stands at the top of the story anyway. What is left of the bar, the time and the full view,
+   stands above the figure, and the window is still moved by it. The text and the field below it
+   share one left edge and one width. «In dieser Szene» stands on the right from 1400px and
+   scrolls by itself. Below 860px, and before there is a figure, the window is as it was: title
+   bar, text, the line above the field.
    What counts is the width of the window, not of the screen. Colours and fonts come from
    themen.css only, through its variables. */
 
 /* Both the column and the line ask the window itself how wide it is, so that never both show or neither. */
 .geschichte{container-name:geschichte}
-/* The column must not grow taller than what is seen of the story: that height is this box's. */
+/* «In dieser Szene» must not grow taller than what is seen of the story: that height is this box's. */
 .geschichte .inhalt{container-type:size}
 
 .nebenfigur{display:none}
 @container geschichte (min-width:860px){
-  .lauf.mit-figur{grid-template-columns:250px minmax(0,1fr);gap:0 32px}
-  .mit-figur>.text{margin:0;justify-self:start;grid-column:2;grid-row:1}
-  .mit-figur>.rand{display:none}
   /* The padding on the right keeps the numbers clear of a scrollbar that is drawn over the content. */
-  .mit-figur>.nebenfigur{display:block;grid-column:1;grid-row:1;position:sticky;top:22px;align-self:start;max-height:calc(100cqh - 40px);overflow:hidden auto;padding-right:14px;scrollbar-width:thin;scrollbar-color:var(--linie) transparent;container-type:inline-size}
-  .inhalt:has(>.mit-figur)~.eingabe .stand{display:none}
+  .nebenfigur.an{display:block;position:absolute;left:0;top:42px;bottom:0;width:290px;overflow:hidden auto;padding:14px 20px 18px 22px;border-right:1px solid var(--linie);scrollbar-width:thin;scrollbar-color:var(--linie) transparent;container-type:inline-size}
+  .kopf:has(~.nebenfigur.an){position:absolute;left:0;top:0;width:290px;height:42px;min-height:0;overflow:hidden;padding:0 0 0 22px;border-right:1px solid var(--linie)}
+  .kopf:has(~.nebenfigur.an) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .kopf:has(~.nebenfigur.an) .clock{flex:1;padding:0;white-space:normal;line-height:1.2}
+  .kopf:has(~.nebenfigur.an) button{height:40px}
+  /* Both reserve the same room for a scrollbar, or their content would not stand in line. */
+  .nebenfigur.an~.inhalt,.nebenfigur.an~.eingabe{margin-left:290px;scrollbar-gutter:stable}
+  .nebenfigur.an~.eingabe{padding-left:0;padding-right:0}
+  /* One grid for the text and for the field: the same columns, the same edges. */
+  .nebenfigur.an~.inhalt>.lauf,.nebenfigur.an~.eingabe>div{display:grid;grid-template-columns:minmax(0,70ch);justify-content:center;gap:0 52px;max-width:none;margin:0;padding-left:32px;padding-right:32px}
+  .nebenfigur.an~.inhalt>.lauf>.text{margin:0;max-width:none;justify-self:stretch}
+  .nebenfigur.an~.inhalt>.lauf>.rand{display:none}
+  .nebenfigur.an~.eingabe>div>*{grid-column:1;min-width:0}
+  .nebenfigur.an~.eingabe .stand{display:none}
 }
 @container geschichte (min-width:980px){
-  .lauf.mit-figur{grid-template-columns:290px minmax(0,1fr);gap:0 52px}
+  .nebenfigur.an,.kopf:has(~.nebenfigur.an){width:330px}
+  .nebenfigur.an~.inhalt,.nebenfigur.an~.eingabe{margin-left:330px}
 }
 /* The story window takes its new size at once. Gliding there, it would pass through each of these
    arrangements on the way, and the figure would jump from one place to the next. */
 .feld.geschichte{transition:none}
-/* Three columns: the text takes its reading width first, the two beside it share what is left, up to 290px each. */
+/* Three columns: the text keeps its reading width, «In dieser Szene» stands beside it and scrolls by itself. */
 @container geschichte (min-width:1400px){
-  .lauf.mit-figur{grid-template-columns:minmax(230px,1fr) minmax(0,70ch) minmax(230px,1fr);max-width:none}
-  .mit-figur>.nebenfigur{grid-column:1;justify-self:end;width:100%;max-width:290px}
-  .mit-figur>.text{grid-column:2;grid-row:1}
-  .mit-figur>.rand{display:block;grid-column:3;grid-row:1;width:100%;max-width:290px}
+  .nebenfigur.an~.inhalt>.lauf,.nebenfigur.an~.eingabe>div{grid-template-columns:minmax(0,70ch) minmax(0,290px)}
+  .nebenfigur.an~.inhalt>.lauf>.rand{display:block;grid-column:2;position:sticky;top:22px;align-self:start;max-height:calc(100cqh - 40px);overflow:hidden auto;padding-right:12px;scrollbar-width:thin;scrollbar-color:var(--linie) transparent}
 }
 
 /* The sheet in small: the same parts as in the figure's window, drawn for a narrow column.

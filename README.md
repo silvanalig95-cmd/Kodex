@@ -196,9 +196,17 @@ Was sonst gilt:
   und Spanne. Welten, die vor dieser Gliederung geschrieben wurden, zeigen die Werte als Liste.
 - **Die Figur neben der Geschichte.** Wo das Geschichtsfenster Platz hat, steht der Bogen deiner
   Figur in klein daneben: Name, Zustände, Kernwerte mit Balken, Können als Knöpfe, Vorräte am Ort,
-  darunter Eigenschaften, Fertigkeiten und Ansehen. Ganz breit stehen Figur, Geschichte und
-  «In dieser Szene» nebeneinander; wird es enger (ein Fenster ist offen), weicht «In dieser Szene»
-  und die Figur bleibt links stehen; wird es schmal, steht wie bisher eine Zeile über dem Eingabefeld.
+  darunter Eigenschaften, Fertigkeiten und Ansehen. Die Figur hat eine eigene Spalte links, vom
+  oberen bis zum unteren Rand des Fensters; die Titelzeile entfällt dann, und die Zeit steht über
+  der Figur (dort lässt sich das Fenster auch verschieben). Text, Vorschläge und Eingabefeld haben
+  dieselbe linke Kante und dieselbe Breite. Ganz breit steht rechts «In dieser Szene» und scrollt
+  für sich; wird es enger (ein Fenster ist offen), weicht «In dieser Szene»; wird es schmal, steht
+  wie bisher die Titelzeile oben und eine Zeile über dem Eingabefeld.
+- **Eine Antwort beginnt oben.** Ist eine Antwort fertig, steht ihre erste Zeile (deine Handlung)
+  oben im Fenster, auch wenn die Antwort kürzer ist als das Fenster.
+- **Mehrere Vorschläge auf einmal.** Mit Ctrl-Klick (Mac: Cmd-Klick) lassen sich Vorschläge
+  markieren; «zusammen schicken» oder ein gewöhnlicher Klick auf einen weiteren schickt sie in der
+  gewählten Reihenfolge als eine Handlung.
 - **Neues ohne Zähler.** Das Menü zeigt keine Zahlen. Was seit dem letzten Blick dazukam, trägt in
   Kodex, Personen, Orten, Gepäck, Aufgaben und Chronik das Wort «neu»; hast du ein Register
   angesehen, verschwinden seine Marken mit dem nächsten Zug.

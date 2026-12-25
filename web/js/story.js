@@ -43,9 +43,10 @@ function sync(box, wanted) {
 export function createStory(ctx) {
   const text = h("div", { class: "text" });
   const rail = h("aside", { class: "rand", "aria-label": "In dieser Szene" });
-  // The figure's sheet in small, beside the text where the window has room for it (nebenfigur.css).
+  // The figure's sheet in small: a column of its own beside the text and the field, where the
+  // window has room for it (nebenfigur.css). It stands before them, so that their rules can ask for it.
   const side = h("aside", { class: "nebenfigur", "aria-label": "Deine Figur" });
-  const lane = h("div", { class: "lauf" }, text, rail, side);
+  const lane = h("div", { class: "lauf" }, text, rail);
   const inner = h("div", { class: "inhalt", tabindex: "-1" }, lane);
   const form = h("form", { class: "eingabe" });
   const field = h("input", { id: "act", type: "text", "aria-label": "Eigene Handlung", autocomplete: "off", maxlength: "2000", placeholder: "Oder etwas ganz anderes: Ich …" });
@@ -449,7 +450,7 @@ export function createStory(ctx) {
     const world = f ? book : null;
     if (world === sideOf) return;
     sideOf = world;
-    lane.classList.toggle("mit-figur", !!f);
+    side.classList.toggle("an", !!f);
     if (!f) return side.replaceChildren();
     const part = (title, ...kids) => h("section", { class: "bogen-teil" }, h("h3", {}, h("span", {}, title)), kids);
     const row = (v, e) => h("div", { class: `zeile ${v.sealed ? "sealed" : ""}` }, h("dt", {}, term(v.name, traitTip(book, v.trait, { value: v, entry: e }))), h("dd", {}, amountOf(v), flowMark(v)));
@@ -721,7 +722,7 @@ export function createStory(ctx) {
 
   update();
   return {
-    nodes: [inner, form],
+    nodes: [side, inner, form],
     update,
     ready() {
       // A returning player lands at the latest action, or at the end if that fits on the screen.
