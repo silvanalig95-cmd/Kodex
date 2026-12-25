@@ -11,7 +11,7 @@ import { hasIcon } from "../web/js/icons.js";
 import { mapRefs } from "../web/js/refs.js";
 import { FORMS, TIE_SORTS } from "../web/js/vocab.js";
 import { DAY, dayTime, minutesOf, spanWords } from "../web/js/zeit.js";
-import { addTie, addWork, advanceWorks, companions, findTie, findWork, isWorldRef, lapsedTies, setWhere, settleUnit, stepWork, tieLine, tiePlain, tieStory, workLine, worldHolder } from "./fabric.mjs";
+import { addParts, addTie, addWork, advanceWorks, companions, findPart, findTie, findWork, partsLine, setPart, isWorldRef, lapsedTies, setWhere, settleUnit, stepWork, tieLine, tiePlain, tieStory, workLine, worldHolder } from "./fabric.mjs";
 import { abilityLine, addEntry, addEvent, addKind, addRule, addTrait, findEntry, formOf, int, list, normalizeFacts, SEGMENTS, settleBases, settleClock, shapeAbility, shapeExtras, shownName, slug, str, tally, uniqueId, unitSpan, wishList } from "./world.mjs";
 
 export const KNOWLEDGE = ["little", "some", "much"];
@@ -347,8 +347,8 @@ function passTime(world, minutes, notes, now) {
     const w = m.work;
     record(world, m.full
       ? `${w.kind === "threat" ? "Die Bedrohung" : "Das Vorhaben"} „${w.name}“ ist voll (${w.of} von ${w.of}), von selbst mit der Zeit.${w.ends ? ` ${w.ends}` : ""} Erzähle, was daraus wird.`
-      : `„${w.name}“ ist von selbst vorgerückt: ${w.at} von ${w.of}.`);
-    if (w.known) notes.push(workNote(w, m.full));
+      : `„${w.name}“ ist von selbst vorgerückt: ${w.at} von ${w.of}${m.parts?.length ? ` (${m.parts.map((p) => p.name).join(", ")})` : ""}.`);
+    if (w.known) notes.push(workNote(w, m.full, m.parts?.at(-1)));
   }
   advanceFlows(world, worldMinutes(world), notes);
   for (const t of lapsedTies(world, worldMinutes(world))) {
@@ -392,7 +392,9 @@ export function worldMinutes(world) {
   return Math.max(0, (g.clock.unit - 1) * unitSpan(world).minutes + (g.clock.at || 0));
 }
 
-const workNote = (w, full) => ({ kind: "work", entry: null, work: w.id, text: full ? (w.kind === "threat" ? `Es ist so weit: ${w.name}` : `Abgeschlossen: ${w.name}`) : `${w.name}: ${w.at} von ${w.of}` });
+/** What the player reads when a piece of work moved; with a named part, which one. */
+const partWords = (w, part) => (part.done ? (w.kind === "threat" ? "eingetreten" : "erledigt") : "wieder offen");
+const workNote = (w, full, part = null) => ({ kind: "work", entry: null, work: w.id, text: full ? (w.kind === "threat" ? `Es ist so weit: ${w.name}` : `Abgeschlossen: ${w.name}`) : part ? `${w.name}: ${part.name} ${partWords(w, part)} (${w.at} von ${w.of})` : `${w.name}: ${w.at} von ${w.of}` });
 
 // ---- Written ahead -----------------------------------------------------------------------
 
@@ -1041,7 +1043,7 @@ const OPS = {
     if (ref != null && ref !== "") {
       const w = findWork(world, ref) || refuse(`Es gibt kein Vorhaben „${ref}“. Neu: {"op":"work","name":"…","of":6}.`);
       if (op.known === true && !w.known) { w.known = true; notes.push({ kind: "work", entry: null, work: w.id, text: `${w.kind === "threat" ? "Es spitzt sich zu" : "Vorhaben"}: ${w.name}` }); }
-      if (op.drop === true) {
+      if (op.drop === true && (op.part == null || op.part === "")) {
         if (w.dropped) return;
         w.dropped = true;
         record(world, `„${w.name}“ ist aufgegeben oder abgewendet${because(op)}.`);
@@ -1049,8 +1051,33 @@ const OPS = {
         return;
       }
       if (w.done || w.dropped) refuse(`„${w.name}“ ist schon zu Ende.`);
+      // Named parts: what has to be done one by one. They come with the work, or are given to it later.
+      if (list(op.parts).length) {
+        const had = !!w.parts?.length, stood = w.at;
+        const given = list(op.parts).filter((x) => (typeof x === "string" ? x : x?.name));
+        if (!had && stood > 0 && !given.some((x) => x?.done === true)) refuse(`„${w.name}“ steht bei ${stood} von ${w.of}. Sag bei jedem Teil, ob er schon erledigt ist: "parts":[{"name":"…","done":true},{"name":"…"}].`);
+        const added = addParts(w, given);
+        if (!added.length) refuse(`„${w.name}“ hat diese Teile schon oder ist voll davon: ${partsLine(w)}.`);
+        const full = w.at >= w.of;
+        if (full) w.done = true;
+        record(world, `„${w.name}“ ${had ? "hat neue Teile" : "ist jetzt in Teile gegliedert"}: ${partsLine(w)}${because(op)}.${full ? ` Es ist voll.${w.ends ? ` ${w.ends}` : ""}` : ""}`);
+        if (w.known) notes.push(workNote(w, full));
+        if (op.part == null || op.part === "" || full) return;
+      }
+      if (op.part != null && op.part !== "") {
+        if (!w.parts?.length) refuse(`„${w.name}“ hat keine benannten Teile. Schritt: {"op":"work","work":"${w.id}","step":1}; Teile geben: "parts":["…","…"].`);
+        const part = findPart(w, op.part) || refuse(`„${w.name}“ hat keinen Teil „${op.part}“. Teile: ${partsLine(w)}.`);
+        const drop = op.drop === true, done = op.done !== false;
+        if (drop && w.parts.length < 2) refuse(`„${part.name}“ ist der letzte Teil von „${w.name}“. Gib das Vorhaben auf: {"op":"work","work":"${w.id}","drop":true}.`);
+        if (!drop && part.done === done) return;
+        const { full } = setPart(world, w, part, { done, drop });
+        record(world, `„${w.name}“: ${part.name} ${drop ? "fällt weg" : partWords(w, part)}, ${w.at} von ${w.of}${because(op)}.${full ? ` Es ist voll.${w.ends ? ` ${w.ends}` : ""}` : ""}`);
+        if (w.known) notes.push(drop && !full ? workNote(w, false) : workNote(w, full, part));
+        return;
+      }
       const by = op.to != null ? int(op.to, 0, w.of, w.at) - w.at : int(op.step, -24, 24, 0);
       if (!by) return;
+      if (w.parts?.length) refuse(`„${w.name}“ hat benannte Teile. Sag, welcher erledigt ist: {"op":"work","work":"${w.id}","part":"…"}. Teile: ${partsLine(w)}.`);
       const { full } = stepWork(world, w, by);
       record(world, `„${w.name}“: ${w.at} von ${w.of}${because(op)}.${full ? ` Es ist voll.${w.ends ? ` ${w.ends}` : ""}` : ""}`);
       if (w.known) notes.push(workNote(w, full));

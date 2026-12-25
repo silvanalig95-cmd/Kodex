@@ -243,7 +243,8 @@ Was sonst gilt:
   aufhält, wer zu wem gehört und in welchem Rang, wer mit wem verwandt ist, wie jemand zu jemandem
   steht (von Todfeind bis verbündet), wer worüber verfügt, wer dich begleitet, welche Wege es gibt
   und wie lange sie dauern. Dazu Steckbriefe (Alter, Beruf, Einwohner), Wortlaute von Schriften,
-  Mengen, Vorhaben mit Schritten, Bedrohungen, die mit der Zeit von selbst vorrücken, und Umstände,
+  Mengen, Vorhaben mit Schritten oder mit benannten Teilen (unter Aufgaben steht jeder Teil
+  einzeln als offen oder erledigt), Bedrohungen, die mit der Zeit von selbst vorrücken, und Umstände,
   die überall gelten (Wetter, Krieg, Seuche). Du siehst davon, was deine Figur weiss; der Rest
   bleibt versiegelt, bis sie es erfährt. Der ganze Katalog steht in `docs/ASPEKTE.md`.
 - **Alles an seinem Platz.** Was zu einem Eintrag gehört, steht bei ihm und bekommt keine eigene

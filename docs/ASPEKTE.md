@@ -37,7 +37,7 @@ festhält. Er ist Arbeitsgrundlage: Was hier «offen» heisst, ist noch nicht en
 | **Verbindung** | Wie zwei Einträge zueinander stehen. Neun Sorten: gehört zu (mit Rang), Verwandtschaft und Nähe, Haltung (feindlich bis verbündet), herrscht über oder besitzt, begleitet (Gefolge), Weg (mit Dauer), **Schuld und Versprechen** (mit Betrag und Frist), **Angebot** (mit Preis und Bestand), freie Verbindung | Abschnitte in beiden Einträgen (Gehört zu, Verwandtschaft, Haltung als Skala, Verfügt über, Gefolge, Wege, Schuldet und hat zugesagt, Hat zugut, Bietet an), auch im Fenster der Figur; ihre eigenen Schulden und Guthaben zudem unter Aufgaben |
 | **Lage** | Worin ein Ort liegt und wie gross er ist (Raum, Gebäude, Quartier, Ort, Gegend, Land, Erdteil, Welt); wo sich jemand oder etwas aufhält | Pfad am Ort, Ortsliste als Baum, «Darin», «Hier anzutreffen» und «Hier liegt» am Ort |
 | **Besitz und Menge** | Wer ein Ding hat, wie viele es sind, ob es angelegt ist | Gepäck |
-| **Vorhaben** | Was Schritte braucht: Bau, Reise, Forschung, Heilung, Belagerung; auch Bedrohungen, die von selbst vorrücken | Leiste unter Aufgaben |
+| **Vorhaben** | Was Schritte braucht: Bau, Reise, Forschung, Heilung, Belagerung; auch Bedrohungen, die von selbst vorrücken. Mit benannten Teilen, wo sich sagen lässt, was im Einzelnen nötig ist | Leiste unter Aufgaben, darunter die Teile, jeder offen oder erledigt |
 | **Kalender** | Was zu einer bestimmten Zeit geschieht, abwendbar oder nicht | Chronik |
 | **Zeitleiste** | Was war: Ereignisse mit Zeitangabe, vor und während der Geschichte | Chronik |
 | **Faden** | Eine offene Frage mit Einsatz und möglichen Enden, und den **Spuren**, die die Figur dazu gefunden hat | Aufgaben |
@@ -308,6 +308,24 @@ gelesen.
 - **Preis:** Ein Entwurf ist eine kleine Anfrage. Ein langer Auftrag wird in jedem der sechs
   Schritte mitgelesen: bei 500 Wörtern rund 900 Tokens je Schritt. Im Spiel kostet die Führung
   eine Zeile je Zug.
+
+### Vierter Ausbau am 25. Dezember 2026: Teile eines Vorhabens, Figur neben der Geschichte
+
+- **Teile eines Vorhabens.** Ein Vorhaben trägt statt gezählter Schritte benannte Teile
+  (`parts`), wo sich sagen lässt, was im Einzelnen nötig ist. Der Erzähler hakt sie einzeln ab
+  (`part`), öffnet sie wieder, lässt sie wegfallen oder fügt welche hinzu; wie weit das Vorhaben
+  ist, folgt aus den Teilen. Eine Bedrohung, die von selbst vorrückt, erreicht ihre Stufen in
+  der Reihenfolge. Unter Aufgaben steht jeder Teil einzeln, und die Meldung in der Geschichte
+  nennt ihn («Brot für den Weg erledigt (1 von 3)»).
+- **Erzähler (zwei echte Züge in «Der lange Nachlauf»):** Ein Vorhaben alter Art, dessen Text
+  drei Dinge aufzählte und das bei 1 von 3 stand, hat er im nächsten Zug von sich aus gegliedert
+  und dabei gesagt, was schon erledigt war. Auf den Wunsch, einen Halt im Fahrplan zu halten,
+  legte er ein neues Vorhaben mit drei benannten Teilen an, und die Szene zählte dieselben drei
+  auf. Keine Ablehnung in beiden Zügen.
+- **Figur neben der Geschichte.** Der Bogen der Figur steht in klein neben dem Text, wo das
+  Fenster Platz hat; wird es enger, weicht «In dieser Szene», wird es schmal, bleibt die Zeile
+  über dem Feld. Im Browser bei 1920, 1280 und 390 Pixeln Breite geprüft, mit und ohne offenes
+  Fenster.
 
 ## Offen
 

@@ -187,6 +187,59 @@ test("a work takes steps and ends when it is full", () => {
   assert.equal(run(world, { op: "work", work: id, step: 1 }).refused.length, 1, "what is over cannot move on");
 });
 
+test("a work with named parts shows each part as open or done", () => {
+  const world = play();
+  let r = run(world, { op: "work", name: "Die Flucht vorbereiten", parts: ["Vier volle Wasserschläuche", { name: "Brot für den Weg", done: true }, "Ein Weg durch das obere Tor"], text: "Was es braucht." });
+  assert.equal(r.refused.length, 0);
+  const id = world.works[0].id;
+  assert.deepEqual(playerView(world).works[0].parts.map((p) => [p.name, p.done]), [["Vier volle Wasserschläuche", false], ["Brot für den Weg", true], ["Ein Weg durch das obere Tor", false]]);
+  assert.equal(playerView(world).works[0].at, 1, "how far it is follows from its parts");
+  assert.equal(playerView(world).works[0].of, 3);
+  assert.match(renderWorld(world), /Teile: \[ \] Vier volle Wasserschläuche; \[x\] Brot für den Weg; \[ \] Ein Weg durch das obere Tor/, "the narrator reads the parts");
+
+  r = run(world, { op: "work", work: id, part: "Vier volle Wasserschläuche", why: "am Brunnen gefüllt" });
+  assert.equal(world.works[0].at, 2);
+  assert.ok(r.notes.some((n) => n.text === "Die Flucht vorbereiten: Vier volle Wasserschläuche erledigt (2 von 3)"), "the player reads which part");
+  assert.equal(run(world, { op: "work", work: id, step: 1 }).refused.length, 1, "a work with parts moves by its parts only");
+  assert.equal(world.works[0].at, 2);
+  assert.equal(run(world, { op: "work", work: id, part: "Ein Seil" }).refused.length, 1, "a part it does not have");
+
+  r = run(world, { op: "work", work: id, part: "brot-fuer-den-weg", done: false });
+  assert.equal(world.works[0].at, 1);
+  assert.ok(r.notes.some((n) => /Brot für den Weg wieder offen \(1 von 3\)/.test(n.text)));
+
+  run(world, { op: "work", work: id, parts: ["Ein Seil"] });
+  assert.equal(world.works[0].of, 4, "parts can come later");
+  run(world, { op: "work", work: id, part: "Ein Seil", drop: true });
+  assert.equal(world.works[0].of, 3, "and fall away");
+  assert.equal(world.works[0].dropped, undefined, "dropping a part does not drop the work");
+
+  run(world, { op: "work", work: id, part: "Brot für den Weg" });
+  r = run(world, { op: "work", work: id, part: "Ein Weg durch das obere Tor" });
+  assert.equal(world.works[0].done, true);
+  assert.ok(r.notes.some((n) => /Abgeschlossen/.test(n.text)));
+});
+
+test("a work under way can be given parts later, with what is already done", () => {
+  const world = play();
+  run(world, { op: "work", name: "Die Flucht vorbereiten", of: 3 });
+  const id = world.works[0].id;
+  run(world, { op: "work", work: id, step: 1 });
+  assert.equal(run(world, { op: "work", work: id, parts: ["Wasser", "Brot", "Tor"] }).refused.length, 1, "it stands at 1: which part is done has to be said");
+  const r = run(world, { op: "work", work: id, parts: ["Wasser", { name: "Brot", done: true }, "Tor"] });
+  assert.equal(r.refused.length, 0);
+  assert.deepEqual([world.works[0].at, world.works[0].of], [1, 3]);
+  assert.deepEqual(playerView(world).works[0].parts.map((p) => p.done), [false, true, false]);
+});
+
+test("a threat with named stages that moves by itself reaches them in order", () => {
+  const world = play();
+  run(world, { op: "work", name: "Das Wasser steigt", kind: "threat", every: "2 Stunden", parts: ["Wasser im Keller", "Wasser an der Treppe", "Wasser in der Stube"] });
+  const r = run(world, { op: "time", minutes: 250 });
+  assert.deepEqual(world.works[0].parts.map((p) => p.done), [true, true, false]);
+  assert.ok(r.notes.some((n) => n.text === "Das Wasser steigt: Wasser an der Treppe eingetreten (2 von 3)"));
+});
+
 test("a threat that moves by itself advances with the time, seen or not", () => {
   const world = play();
   run(world, { op: "work", name: "Das Wasser steigt", kind: "threat", of: 4, every: "2 Stunden", known: false, ends: "Der Keller läuft voll." });

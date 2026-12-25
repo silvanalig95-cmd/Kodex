@@ -428,3 +428,11 @@ h4.unter{margin:10px 0 0;font:600 13px/1.5 var(--ui);letter-spacing:.04em;text-t
 @container (max-width:600px){.skala{grid-template-columns:1fr}}
 .fuehrung .fine{margin-top:9px;font-size:14px}
 .knob-groups{display:grid;gap:8px}.gesetzt{font-weight:600}
+
+/* The named parts of something under way: one line each, open or done. */
+.teile{list-style:none;margin:8px 0 4px;padding:0;display:grid;gap:1px}
+.teile li{display:flex;gap:9px;align-items:flex-start;padding:5px 0;border-top:1px solid var(--linie)}
+.teile li:first-child{border-top:0}.teile li .i{flex:none;margin-top:3px}.teile li>span:first-of-type{flex:1}
+.teile li.erledigt>span:first-of-type{color:var(--leise)}
+.teile .stand-teil{flex:none;font:600 13px/1.6 var(--ui);letter-spacing:.04em;text-transform:uppercase}
+.teile li.offen .stand-teil{color:var(--text)}

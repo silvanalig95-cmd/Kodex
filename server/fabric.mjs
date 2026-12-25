@@ -250,6 +250,50 @@ export function settleFabric(world) {
 /** How a piece of work is shown: something the figure or others pursue, or something that closes in. */
 export const WORK_KINDS = ["work", "threat"];
 
+/** How many named parts a piece of work can have. */
+export const MAX_PARTS = 12;
+
+/**
+ * Gives a piece of work named parts: what has to be done one by one, each open or done.
+ * A part comes as a name or as `{ name, done }`. With parts, how far the work is follows from them.
+ * Returns the parts that were added.
+ */
+export function addParts(work, raw) {
+  work.parts ||= [];
+  const added = [];
+  for (const x of list(raw)) {
+    if (work.parts.length >= MAX_PARTS) break;
+    const name = str(typeof x === "string" ? x : x?.name, 80);
+    if (!name || work.parts.some((p) => slug(p.name) === slug(name))) continue;
+    const part = { id: uniqueId(work.parts, slug(name) || `teil-${work.parts.length + 1}`), name, done: x?.done === true };
+    work.parts.push(part);
+    added.push(part);
+  }
+  if (!work.parts.length) delete work.parts;
+  countParts(work);
+  return added;
+}
+
+export const findPart = (work, ref) => (work.parts || []).find((p) => p.id === slug(ref)) || (work.parts || []).find((p) => slug(p.name) === slug(ref)) || null;
+
+/** With named parts the work stands where its parts stand. */
+function countParts(work) {
+  if (!work.parts?.length) return;
+  work.of = work.parts.length;
+  work.at = work.parts.filter((p) => p.done).length;
+}
+
+/** Marks one part as done or open again, or takes it away. Returns `{ work, full }`. */
+export function setPart(world, work, part, { done = true, drop = false } = {}) {
+  if (work.done || work.dropped) return { work, full: false };
+  if (drop) work.parts = work.parts.filter((p) => p !== part);
+  else part.done = done;
+  countParts(work);
+  const full = work.at >= work.of;
+  if (full) work.done = true;
+  return { work, full };
+}
+
 /** Starts something that takes steps: building, travelling, healing, a siege, a rising flood. */
 export function addWork(world, raw, { now = 0 } = {}) {
   const name = str(raw?.name, 80);
@@ -272,19 +316,32 @@ export function addWork(world, raw, { now = 0 } = {}) {
     ...(every > 0 ? { every, last: now } : {}),
   };
   work.at = int(raw.at, 0, work.of, 0);
+  if (list(raw.parts).length) addParts(work, raw.parts);
   world.works.push(work);
   return work;
 }
 
 export const findWork = (world, ref) => (world.works || []).find((w) => w.id === slug(ref)) || (world.works || []).find((w) => slug(w.name) === slug(ref)) || null;
 
-/** Moves a piece of work on (or back). Returns `{ work, full }`. */
+/**
+ * Moves a piece of work on (or back). Returns `{ work, full, parts }`.
+ * One with named parts moves by its parts, in their order: the next open one is done, or the last done one is open again.
+ */
 export function stepWork(world, work, by) {
-  if (work.done || work.dropped) return { work, full: false };
-  work.at = Math.max(0, Math.min(work.of, work.at + by));
+  if (work.done || work.dropped) return { work, full: false, parts: [] };
+  const parts = [];
+  if (work.parts?.length) {
+    for (let n = Math.abs(by); n > 0; n--) {
+      const part = by > 0 ? work.parts.find((p) => !p.done) : work.parts.findLast((p) => p.done);
+      if (!part) break;
+      part.done = by > 0;
+      parts.push(part);
+    }
+    countParts(work);
+  } else work.at = Math.max(0, Math.min(work.of, work.at + by));
   const full = work.at >= work.of;
   if (full) work.done = true;
-  return { work, full };
+  return { work, full, parts };
 }
 
 /** Lets what moves by itself catch up with the time. Returns those that moved: `[{ work, steps, full }]`. */
@@ -296,13 +353,16 @@ export function advanceWorks(world, now) {
     if (steps <= 0) continue;
     work.last = (work.last || 0) + steps * work.every;
     const before = work.at;
-    const { full } = stepWork(world, work, steps);
-    if (work.at !== before) moved.push({ work, steps: work.at - before, full });
+    const { full, parts } = stepWork(world, work, steps);
+    if (work.at !== before) moved.push({ work, steps: work.at - before, full, parts });
   }
   return moved;
 }
 
-export const workLine = (world, w) => `${w.name}: ${w.at} von ${w.of}${w.done ? " (voll)" : ""}${w.every ? `, rückt von selbst vor, alle ${spanWords(w.every)}` : ""}${w.text ? `. ${w.text}` : ""}${w.ends ? ` Wenn voll: ${w.ends}` : ""}`;
+/** The parts of a piece of work in one line: `[x]` done, `[ ]` open. */
+export const partsLine = (w) => (w.parts || []).map((p) => `[${p.done ? "x" : " "}] ${p.name}`).join("; ");
+
+export const workLine = (world, w) => `${w.name}: ${w.at} von ${w.of}${w.done ? " (voll)" : ""}${w.every ? `, rückt von selbst vor, alle ${spanWords(w.every)}` : ""}${w.parts?.length ? `. Teile: ${partsLine(w)}` : ""}${w.text ? `. ${w.text}` : ""}${w.ends ? ` Wenn voll: ${w.ends}` : ""}`;
 
 // ---- What holds for the world as a whole ---------------------------------------------------
 

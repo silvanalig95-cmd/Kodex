@@ -209,7 +209,7 @@ const WORDS = {
   when: ["Wann", "Wann das war, in den Worten dieser Welt, und wie lange vor Beginn deiner Geschichte."],
   past: ["Was vorher war", "Ereignisse aus der Zeit vor deiner Geschichte, soweit deine Figur von ihnen weiss, die ältesten zuerst."],
   wording: ["Wortlaut", "Was hier wörtlich geschrieben steht oder gesungen wird. Du siehst ihn, sobald deine Figur ihn gelesen oder gehört hat."],
-  work: ["Vorhaben", "Etwas, das mehrere Schritte braucht: ein Bau, eine Reise, eine Heilung, das Vertrauen von jemandem. Der Balken zeigt, wie weit es ist. Was es voranbringt, ergibt sich aus dem, was deine Figur tut."],
+  work: ["Vorhaben", "Etwas, das mehrere Schritte braucht: ein Bau, eine Reise, eine Heilung, das Vertrauen von jemandem. Der Balken zeigt, wie weit es ist. Besteht es aus einzelnen Teilen, stehen sie darunter, jeder offen oder erledigt. Was es voranbringt, ergibt sich aus dem, was deine Figur tut."],
   threat: ["Bedrohung", "Etwas, das näher rückt, ob deine Figur hinsieht oder nicht. Ist der Balken voll, tritt es ein. Manche Bedrohung lässt sich aufhalten oder abwenden."],
   moves: ["Rückt von selbst vor", "Das Programm zählt mit der Zeit der Welt mit: Nach jeder Frist kommt ein Schritt dazu, auch wenn deine Figur gerade etwas anderes tut."],
   condition: ["Was überall gilt", "Umstände, die für die ganze Welt gelten: Wetter, Jahreszeit, Krieg, Seuche, ein Erlass. Der Erzähler rechnet mit ihnen, solange sie anhalten."],

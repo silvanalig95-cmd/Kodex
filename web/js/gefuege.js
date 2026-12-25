@@ -4,7 +4,7 @@
 // shows that the figure does not know, except behind the curtain, where it is marked.
 
 import { formClass, formOf, iconOf, insideOf, presentAt, tiesOf, trailOf } from "./book.js";
-import { glyph, h } from "./dom.js";
+import { glyph, h, line, LINES } from "./dom.js";
 import { wordTip } from "./explain.js";
 import { link, rich } from "./links.js";
 import { term } from "./peek.js";
@@ -169,7 +169,14 @@ export function wordingSection(book, e) {
   return null;
 }
 
-/** Something under way: its name, how far it is, and whose it is. */
+/** The named parts of something under way, one by one: open ones first as they stand, each with its mark. */
+function partList(w) {
+  const said = w.kind === "threat" ? "eingetreten" : "erledigt";
+  return h("ul", { class: "teile" }, w.parts.map((p) => h("li", { class: p.done ? "erledigt" : "offen" },
+    line(p.done ? LINES.check : LINES.ring, p.done ? "w" : "leise"), h("span", {}, p.name), h("span", { class: "leise stand-teil" }, p.done ? said : "offen"))));
+}
+
+/** Something under way: its name, how far it is, what it consists of, and whose it is. */
 export function workCard(book, w, fresh = null) {
   const by = w.by && book.byId.get(w.by), about = w.about && book.byId.get(w.about);
   const mine = by && by.id === book.figure?.id;
@@ -178,6 +185,7 @@ export function workCard(book, w, fresh = null) {
       h("span", { class: "leise" }, joined([term(w.kind === "threat" ? "Bedrohung" : "Vorhaben", wordTip(w.kind === "threat" ? "threat" : "work")), w.moves && term("rückt von selbst vor", wordTip("moves")), w.done && (w.kind === "threat" ? "eingetreten" : "abgeschlossen")])),
       !w.known && sealedMark(), h("b", { class: "stand" }, `${w.at} / ${w.of}`)),
     h("span", { class: "balken", role: "img", "aria-label": `${w.at} von ${w.of}` }, Array.from({ length: Math.min(w.of, 24) }, (_, i) => h("i", { class: i < w.at ? "an" : "" }))),
+    w.parts.length > 0 && partList(w),
     w.text && h("p", {}, rich(book, w.text)),
     (about || (by && !mine)) && h("p", { class: "leise" }, joined([by && !mine && ["von ", link(book, by)], about && ["betrifft ", link(book, about)]], " · ")));
 }

@@ -94,7 +94,7 @@ export function readBook(world) {
       // A debt or an offer: how much, in what, and how long a deadline still runs (negative: it is past).
       amount: typeof t.amount === "number" ? t.amount : null, unit: t.unit || "", trait: t.trait || null, price: t.price || "", stock: typeof t.stock === "number" ? t.stock : null,
       left: typeof t.left === "number" ? t.left : typeof t.until === "number" && typeof world.now === "number" ? t.until - world.now : null })),
-    works: list(world.works).filter((w) => !w.dropped).map((w) => ({ id: w.id, name: w.name || "", text: w.text || "", kind: w.kind === "threat" ? "threat" : "work", at: Number(w.at) || 0, of: Math.max(1, Number(w.of) || 1), by: w.by || null, about: w.about || null, done: !!w.done, moves: !!(w.moves || w.every), known: w.known !== false })),
+    works: list(world.works).filter((w) => !w.dropped).map((w) => ({ id: w.id, name: w.name || "", text: w.text || "", kind: w.kind === "threat" ? "threat" : "work", at: Number(w.at) || 0, of: Math.max(1, Number(w.of) || 1), by: w.by || null, about: w.about || null, done: !!w.done, moves: !!(w.moves || w.every), known: w.known !== false, parts: list(w.parts).map((p) => ({ id: p.id, name: p.name || "", done: !!p.done })).filter((p) => p.name) })),
     conditions: list(world.conditions).map((x) => ({ id: x.id, name: x.name || "", text: x.text || "", effect: x.effect || "", until: x.until || "", tone: ["harm", "help", "mark"].includes(x.tone) ? x.tone : "mark", grade: Math.min(3, Math.max(1, Math.round(Number(x.grade)) || 1)), since: x.since ?? null, icon: x.icon || null })),
     abilities: list(world.abilities).map(readAbility),
     written: world.written && typeof world.written === "object" ? world.written : null,
