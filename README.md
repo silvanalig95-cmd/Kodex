@@ -198,7 +198,7 @@ Was sonst gilt:
   Figur in klein daneben: Name, Zustände, Kernwerte mit Balken, Können als Knöpfe, Vorräte am Ort,
   darunter Eigenschaften, Fertigkeiten und Ansehen. Ganz breit stehen Figur, Geschichte und
   «In dieser Szene» nebeneinander; wird es enger (ein Fenster ist offen), weicht «In dieser Szene»
-  und die Figur bleibt; wird es schmal, steht wie bisher eine Zeile über dem Eingabefeld.
+  und die Figur bleibt links stehen; wird es schmal, steht wie bisher eine Zeile über dem Eingabefeld.
 - **Neues ohne Zähler.** Das Menü zeigt keine Zahlen. Was seit dem letzten Blick dazukam, trägt in
   Kodex, Personen, Orten, Gepäck, Aufgaben und Chronik das Wort «neu»; hast du ein Register
   angesehen, verschwinden seine Marken mit dem nächsten Zug.
