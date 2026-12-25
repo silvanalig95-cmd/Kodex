@@ -194,6 +194,11 @@ Was sonst gilt:
   Zustände und Können als Karten. Die Überschriften gibt die Spielweise der Welt vor
   (`group` an jedem Wert, `base` an einer Fertigkeit); die Seite wählt die Darstellung nach Form
   und Spanne. Welten, die vor dieser Gliederung geschrieben wurden, zeigen die Werte als Liste.
+- **Die Figur neben der Geschichte.** Wo das Geschichtsfenster Platz hat, steht der Bogen deiner
+  Figur in klein daneben: Name, Zustände, Kernwerte mit Balken, Können als Knöpfe, Vorräte am Ort,
+  darunter Eigenschaften, Fertigkeiten und Ansehen. Ganz breit stehen Figur, Geschichte und
+  «In dieser Szene» nebeneinander; wird es enger (ein Fenster ist offen), weicht «In dieser Szene»
+  und die Figur bleibt; wird es schmal, steht wie bisher eine Zeile über dem Eingabefeld.
 - **Neues ohne Zähler.** Das Menü zeigt keine Zahlen. Was seit dem letzten Blick dazukam, trägt in
   Kodex, Personen, Orten, Gepäck, Aufgaben und Chronik das Wort «neu»; hast du ein Register
   angesehen, verschwinden seine Marken mit dem nächsten Zug.
@@ -362,6 +367,7 @@ startet den Server und schickt eine kurze echte Anfrage an Claude.
 | `web/js/wuerfel.js`, `web/css/wuerfel.css` | die Würfel und wie sie fallen |
 | `web/js/tisch.js` | Darstellungen am Spieltisch: Duell, Karten, Leiste, Uhr, Strecke, Waage, Gebot |
 | `web/js/vorgaben.js` | was sich vorab setzen lässt: Führung, Vorgaben zur Welt, Wünsche zur Figur |
+| `web/css/nebenfigur.css` | die Figur neben der Geschichte: ihr Bogen in klein, wo das Fenster Platz hat |
 | `server/ingredients.mjs` | die Zutatenstapel |
 | `server/store.mjs` | Spielstände |
 | `web/` | die Seiten |
